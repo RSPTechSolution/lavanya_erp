@@ -36,11 +36,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const mTo = `${wm.year}-${String(wm.month).padStart(2, "0")}-31`;
   const monthOver = now > new Date(wm.year, wm.month, 0, 23, 59, 59);
 
-  const [settings, employees, todayDays, openMp, loans, lastRun, noUan, noIp, devices, holiday, generalShift] = await Promise.all([
+  const [settings, employees, todayDays, openMp, openMpAll, loans, lastRun, noUan, noIp, devices, holiday, generalShift] = await Promise.all([
     getSettingsMap(),
     prisma.employee.findMany({ where: { ...scope, active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
     prisma.attendanceDay.findMany({ where: { date: today, employee: scope } }),
     prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom, lte: mTo }, employee: scope } }),
+    prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom }, employee: scope } }),
     prisma.loan.findMany({ where: { status: "OPEN", employee: scope }, select: { balance: true, employeeId: true } }),
     prisma.payrollRun.findFirst({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: { where: { employee: scope } } } }),
     prisma.employee.count({ where: { ...scope, active: true, pfApplicable: true, OR: [{ uan: null }, { uan: "" }] } }),
@@ -53,10 +54,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // Today
   const rec = new Map(todayDays.map((d) => [d.employeeId, d]));
   const weeklyOff = Number(settings["attendance.weeklyOff"]) === now.getDay();
+  // Once the shift has ended on a working day, no punch at all means absent.
+  const dayOver = !holiday && !weeklyOff && now >= new Date(`${today}T${generalShift?.end ?? "17:00"}:00`);
   const count = { P: 0, HD: 0, MP: 0, A: 0, L: 0, none: 0 };
   for (const e of employees) {
     const d = rec.get(e.id);
-    if (!d) count.none++;
+    if (!d) count[dayOver ? "A" : "none"]++;
     else if (d.status === "P") count.P++;
     else if (d.status === "HD") count.HD++;
     else if (d.status === "MP") count.MP++;
@@ -138,9 +141,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <i style={{ width: pct(count.A), background: "#6b7a70" }} />
             <i style={{ width: pct(count.L), background: "#c7d1ca" }} />
           </div>
-          <em style={{ display: "block", marginTop: 8 }}>{count.P + count.HD} in · {count.MP} missed punch · {count.A} absent · {count.L} leave{count.none ? ` · ${count.none} no punch yet` : ""}</em>
+          <em style={{ display: "block", marginTop: 8 }}>{count.P + count.HD} in · {count.MP} missed punch · {count.A} absent · {count.L} leave{count.none ? ` · ${count.none} not in yet` : ""}</em>
         </Link>
-        <Link className="st" href="/attendance/exceptions"><small>Missed punches</small><b className={`n${openMp ? " warn" : ""}`}>{openMp}</b><em>{openMp ? `In ${MONTHS[wm.month - 1]} · fix before payroll` : `None open in ${MONTHS[wm.month - 1]}`}</em></Link>
+        <Link className="st" href="/attendance/exceptions"><small>Missed punches</small><b className={`n${openMpAll ? " warn" : ""}`}>{openMpAll}</b><em>{openMpAll ? "Fix before payroll" : "None open"}</em></Link>
         <div className="st"><small>Overtime today</small><b className="n">{otToday ? fmtMinutes(otToday) : "0h"}</b><em>{otPeople} {otPeople === 1 ? "employee" : "employees"}</em></div>
         <Link className="st" href="/loans"><small>Loans outstanding</small><b className="n">{inr(loanTotal)}</b><em>{loanPeople} {loanPeople === 1 ? "employee" : "employees"}</em></Link>
       </section>
@@ -171,7 +174,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <td className="t">{fmtTime(d?.inTime)}</td>
                   <td className="t">{fmtTime(d?.outTime)}</td>
                   <td className="t">{fmtMinutes(d?.workedMinutes ?? 0)}</td>
-                  <td><StatusChip d={d} /></td>
+                  <td><StatusChip d={d} dayOver={dayOver} /></td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -222,8 +225,8 @@ function rank(d: Day) {
   return ({ MP: 0, A: 1, HD: 3 } as Record<string, number>)[d.status] ?? (d.lateMinutes > 0 ? 4 : 5);
 }
 
-function StatusChip({ d }: { d: Day }) {
-  if (!d) return <span className="chip">No punch yet</span>;
+function StatusChip({ d, dayOver }: { d: Day; dayOver: boolean }) {
+  if (!d) return dayOver ? <span className="chip r">Absent</span> : <span className="chip">Not in yet</span>;
   if (d.status === "MP") return <span className="chip o">Missed punch</span>;
   if (d.status === "A") return <span className="chip r">Absent</span>;
   if (d.status === "HD") return <span className="chip y">Half day</span>;

@@ -9,7 +9,8 @@ type SessionData = { userId?: number };
 export const sessionOptions: SessionOptions = {
   password: process.env.SESSION_SECRET ?? "dev-secret-dev-secret-dev-secret-0000",
   cookieName: "lavanya_session",
-  cookieOptions: { secure: process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false", httpOnly: true, sameSite: "lax" },
+  // The office LAN is plain http, so the cookie is Secure only when COOKIE_SECURE=true (behind HTTPS).
+  cookieOptions: { secure: process.env.COOKIE_SECURE === "true", httpOnly: true, sameSite: "lax" },
 };
 
 export async function getSession() {

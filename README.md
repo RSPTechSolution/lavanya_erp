@@ -30,6 +30,8 @@ SESSION_SECRET="<at least 32 random characters>"
 
 Change `SESSION_SECRET` to your own random value before first use. Changing it later signs everyone out.
 
+The app runs over plain http on the office network. If you ever put it behind HTTPS, also add `COOKIE_SECURE="true"`.
+
 ## First login
 
 Sign in as **admin** with password **admin123**. You must choose a new password straight away. Then:
