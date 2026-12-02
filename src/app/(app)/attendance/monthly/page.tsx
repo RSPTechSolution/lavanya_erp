@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { employeeScope } from "@/lib/access";
+import { getSettingsMap } from "@/lib/settings";
+import { monthDates, summarizeMonth, dayStatus } from "@/lib/attendance/summary";
+import { monthName, fmtMinutes, ymd } from "@/lib/format";
+
+const CELL: Record<string, { t: string; bg: string; c: string }> = {
+  P: { t: "P", bg: "var(--sage-l)", c: "var(--sage-d)" },
+  HD: { t: "½", bg: "var(--amber-l)", c: "var(--amber-d)" },
+  L: { t: "L", bg: "#e8eef7", c: "#3d5a80" },
+  A: { t: "A", bg: "transparent", c: "var(--s4)" },
+  WO: { t: "–", bg: "var(--s1)", c: "var(--s4)" },
+  H: { t: "H", bg: "var(--s1)", c: "var(--s5)" },
+  MP: { t: "!", bg: "var(--orange-l)", c: "var(--orange2)" },
+};
+
+export default async function MonthlyPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const user = await requireUser();
+  const { month: m } = await searchParams;
+  const ym = m && /^\d{4}-\d{2}$/.test(m) ? m : ymd(new Date()).slice(0, 7);
+  const year = Number(ym.slice(0, 4));
+  const month = Number(ym.slice(5, 7));
+  const dates = monthDates(year, month);
+  const today = ymd(new Date());
+  const [employees, days, hol, settings] = await Promise.all([
+    prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
+    prisma.attendanceDay.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] }, employee: employeeScope(user) } }),
+    prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
+    getSettingsMap(),
+  ]);
+  const holidays = new Set(hol.map((h) => h.date));
+  const weeklyOff = Number(settings["attendance.weeklyOff"]);
+  const prev = new Date(year, month - 2, 1);
+  const next = new Date(year, month, 1);
+  const k = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return (
+    <>
+      <div className="ph-head">
+        <div><h1>{monthName(year, month)}</h1><div className="sub"><Link href="/attendance">Attendance</Link> · monthly grid</div></div>
+        <span className="sp" />
+        <Link className="btn" href={`?month=${k(prev)}`}>← {monthName(prev.getFullYear(), prev.getMonth() + 1)}</Link>
+        <Link className="btn" href={`?month=${k(next)}`}>{monthName(next.getFullYear(), next.getMonth() + 1)} →</Link>
+        <a className="btn" href={`/api/reports/attendance?month=${ym}`}>Download register</a>
+      </div>
+      <section className="panel">
+        <div className="panel-h"><h2>Register</h2><span className="m">P present · ½ half day · L leave · A absent · – weekly off · H holiday · ! missed punch. Click a day to edit it.</span></div>
+        <div className="tbl-wrap"><table className="tbl" style={{ fontSize: 12 }}>
+          <thead><tr><th>Employee</th>{dates.map((d) => <th key={d} style={{ padding: "8px 0", textAlign: "center", width: 26 }}>{Number(d.slice(8))}</th>)}<th className="r">P</th><th className="r">½</th><th className="r">L</th><th className="r">A</th><th className="r">!</th><th className="r">OT</th></tr></thead>
+          <tbody>
+            {employees.map((e) => {
+              const mine = days.filter((d) => d.employeeId === e.id);
+              const rec = new Map(mine.map((d) => [d.date, d.status]));
+              const s = summarizeMonth({ year, month, days: mine, holidays, weeklyOff, doj: e.doj, dol: e.dol });
+              return (
+                <tr key={e.id}>
+                  <td><span className="code">{e.empCode}</span> {e.name}</td>
+                  {dates.map((d) => {
+                    const future = d > today;
+                    const st = future && !rec.get(d) ? null : dayStatus(d, rec.get(d), holidays, weeklyOff);
+                    const c = st ? CELL[st] : null;
+                    return (
+                      <td key={d} style={{ padding: 2, textAlign: "center" }}>
+                        <Link href={`/attendance?date=${d}`} title={`${e.name} · ${d}`} style={{ display: "block", borderRadius: 5, padding: "4px 0", fontWeight: 700, textDecoration: "none", background: c?.bg, color: c?.c }}>{c?.t ?? "·"}</Link>
+                      </td>
+                    );
+                  })}
+                  <td className="t r">{s.present}</td><td className="t r">{s.halfDays}</td><td className="t r">{s.paidLeave}</td><td className="t r">{s.absent}</td>
+                  <td className="t r">{s.missedPunch ? <span className="chip o">{s.missedPunch}</span> : 0}</td><td className="t r">{fmtMinutes(s.otMinutes)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table></div>
+        {employees.length === 0 && <div className="empty"><b>No active employees</b></div>}
+      </section>
+    </>
+  );
+}

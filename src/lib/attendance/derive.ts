@@ -1,0 +1,58 @@
+export type DayStatus = "P" | "A" | "HD" | "L" | "WO" | "H" | "MP";
+
+export type ShiftRule = {
+  start: string; // "09:00"
+  end: string; // "17:00" (earlier than start = ends next day)
+  fullDayHours: number;
+  halfDayHours: number;
+  graceMinutes: number;
+  otAllowed: boolean;
+  otAfterHours: number;
+};
+
+export type DerivedDay = {
+  inTime: Date | null;
+  outTime: Date | null;
+  workedMinutes: number;
+  status: DayStatus;
+  otMinutes: number;
+  lateMinutes: number;
+};
+
+/** Punches closer than this are the same punch (people press twice). */
+const DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
+
+function at(date: string, hhmm: string): Date {
+  return new Date(`${date}T${hhmm}:00`);
+}
+
+/**
+ * Minutes needed to count as a full present day: halfway between the half-day and full-day marks
+ * (6h for an 8h shift with a 4h half day). Below that but at least the half-day mark is HD.
+ */
+export function presentThresholdMinutes(shift: ShiftRule): number {
+  return Math.round(((shift.halfDayHours + shift.fullDayHours) / 2) * 60);
+}
+
+export function deriveDay(punches: Date[], shift: ShiftRule, date: string, isHoliday: boolean, isWeeklyOff: boolean): DerivedDay {
+  const sorted = [...punches].sort((a, b) => a.getTime() - b.getTime());
+  const distinct: Date[] = [];
+  for (const p of sorted) {
+    const last = distinct[distinct.length - 1];
+    if (!last || p.getTime() - last.getTime() > DUPLICATE_WINDOW_MS) distinct.push(p);
+  }
+  if (distinct.length === 0) {
+    return { inTime: null, outTime: null, workedMinutes: 0, otMinutes: 0, lateMinutes: 0, status: isHoliday ? "H" : isWeeklyOff ? "WO" : "A" };
+  }
+  const inTime = distinct[0];
+  const shiftStart = at(date, shift.start);
+  const late = inTime.getTime() - shiftStart.getTime() > shift.graceMinutes * 60_000 ? Math.round((inTime.getTime() - shiftStart.getTime()) / 60_000) : 0;
+  if (distinct.length === 1) {
+    return { inTime, outTime: null, workedMinutes: 0, otMinutes: 0, lateMinutes: late, status: "MP" };
+  }
+  const outTime = distinct[distinct.length - 1];
+  const worked = Math.round((outTime.getTime() - inTime.getTime()) / 60_000);
+  const ot = shift.otAllowed ? Math.max(0, worked - Math.round(shift.otAfterHours * 60)) : 0;
+  const status: DayStatus = worked >= presentThresholdMinutes(shift) ? "P" : worked >= shift.halfDayHours * 60 ? "HD" : "A";
+  return { inTime, outTime, workedMinutes: worked, otMinutes: ot, lateMinutes: late, status };
+}
