@@ -21,6 +21,17 @@ const people: [string, string, string, number][] = [
   ["1063", "Simranjeet Kaur", "Quality", 18900],
 ];
 
+const uncovered: [string, string, string, number][] = [
+  ["2001", "Ramesh Yadav", "Forging", 9500],
+  ["2002", "Sunil Kumar", "Grinding", 9200],
+  ["2003", "Baljit Singh", "Packing", 8800],
+  ["2004", "Pooja Rani", "Packing", 8600],
+  ["2005", "Vikram Thakur", "Dispatch", 9800],
+  ["2006", "Lakhwinder Singh", "Forging", 10100],
+  ["2007", "Anil Sharma", "Accounts", 24000],
+  ["2008", "Deepak Arora", "Sales", 28000],
+];
+
 const at = (d: string, t: string) => new Date(`${d}T${t}:00`);
 
 async function main() {
@@ -38,6 +49,23 @@ async function main() {
     });
     emps.push(e);
   }
+  for (const [code, name, dept, basic] of uncovered) {
+    emps.push(await prisma.employee.create({
+      data: { empCode: code, name, department: dept, designation: basic > 20000 ? "Executive" : "Helper", deviceUserId: code, doj: new Date("2024-06-01"),
+        pfEsiCovered: false, pfApplicable: false, esiApplicable: false,
+        salaries: { create: { effectiveFrom: new Date("2024-06-01"), basic, hra: Math.round(basic * 0.1), conveyance: 800, otRatePerHour: 60 } } },
+    }));
+  }
+  // A leaver: worked until mid-November, so the November run includes a part month.
+  const leaver = await prisma.employee.create({
+    data: { empCode: "1070", name: "Harpreet Gill", department: "Grinding", designation: "Operator", deviceUserId: "1070", doj: new Date("2022-01-10"), dol: new Date("2026-11-14"), active: false,
+      uan: "101234567999", esiIp: "6900099999", salaries: { create: { effectiveFrom: new Date("2022-01-10"), basic: 11500, hra: 1150, conveyance: 800 } } },
+  });
+  await prisma.holiday.createMany({ data: [
+    { date: "2026-11-05", name: "Guru Nanak Jayanti" },
+    { date: "2026-12-25", name: "Christmas" },
+  ] });
+  await prisma.loan.create({ data: { employeeId: emps[16].id, type: "ADVANCE", amount: 3000, emi: 3000, startMonth: "2026-12", balance: 3000, remarks: "Festival advance" } });
   await prisma.loan.create({ data: { employeeId: emps[2].id, type: "LOAN", amount: 60000, emi: 5000, startMonth: "2026-10", balance: 50000 } });
   await prisma.loan.create({ data: { employeeId: emps[7].id, type: "ADVANCE", amount: 8000, emi: 4000, startMonth: "2026-11", balance: 8000 } });
 
@@ -53,16 +81,32 @@ async function main() {
       ] });
     }
   }
+  for (let day = 1; day <= 14; day++) {
+    const d = `2026-11-${String(day).padStart(2, "0")}`;
+    if (new Date(`${d}T12:00:00`).getDay() === 0) continue;
+    await prisma.punch.createMany({ data: [
+      { employeeId: leaver.id, timestamp: at(d, "08:58"), source: "DEVICE", deviceSerial: "CQZ7232460081" },
+      { employeeId: leaver.id, timestamp: at(d, "17:02"), source: "DEVICE", deviceSerial: "CQZ7232460081" },
+    ] });
+  }
+  await rebuildDays(leaver.id, "2026-11-01", "2026-11-14");
   const today: Record<number, string[]> = {
+    14: ["08:56", "17:01"], 15: ["09:05", "17:30"], 16: ["08:59"], 17: ["08:50", "17:00"], 18: [], 19: ["09:00", "18:15"], 20: ["09:40", "17:10"], 21: ["09:02", "17:05"],
     0: ["09:21", "17:02"], 1: ["09:02"], 2: ["08:55", "18:30"], 3: [], 4: ["09:00", "13:10"], 5: ["08:52", "17:05"], 6: ["08:58", "17:01"],
     7: ["08:57"], 8: ["08:59", "17:03"], 9: ["09:16", "17:20"], 10: ["08:54", "17:00"], 11: ["09:11", "17:04"], 12: [], 13: ["08:50", "19:10"],
   };
   for (const [i, ts] of Object.entries(today)) {
-    for (const t of ts) await prisma.punch.create({ data: { employeeId: emps[Number(i)].id, timestamp: at("2026-12-01", t), source: "DEVICE", deviceSerial: "CQZ7232460081" } });
-    for (const t of ts) await prisma.punch.create({ data: { employeeId: emps[Number(i)].id, timestamp: at("2026-12-02", t), source: "DEVICE", deviceSerial: "CQZ7232460081" } });
+    const e = emps[Number(i)];
+    // 1-2 Dec: normal days, except one missed out-punch left open on the 2nd to fix in Exceptions.
+    for (const d of ["2026-12-01", "2026-12-02"]) {
+      const day = d === "2026-12-02" && Number(i) === 7 ? ["08:57"] : ["08:57", "17:03"];
+      for (const t of day) await prisma.punch.create({ data: { employeeId: e.id, timestamp: at(d, t), source: "DEVICE", deviceSerial: "CQZ7232460081" } });
+    }
+    for (const t of ts) await prisma.punch.create({ data: { employeeId: e.id, timestamp: at("2026-12-03", t), source: "DEVICE", deviceSerial: "CQZ7232460081" } });
   }
   await prisma.shift.updateMany({ data: { otAllowed: true } });
-  for (const e of emps) await rebuildDays(e.id, "2026-11-01", "2026-12-02");
+  await prisma.shift.create({ data: { name: "Night", start: "21:00", end: "05:00", fullDayHours: 8, halfDayHours: 4, graceMinutes: 15, otAllowed: true, otAfterHours: 8 } });
+  for (const e of emps) await rebuildDays(e.id, "2026-11-01", "2026-12-03");
 
   const admin = { id: 1, name: "Admin", role: "ADMIN" as const };
   const run = await createOrRefreshRun(2026, 11, admin);
