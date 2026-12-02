@@ -1,0 +1,126 @@
+import { prisma } from "@/lib/db";
+import { employeeScope } from "@/lib/access";
+import { getSettingsMap } from "@/lib/settings";
+import { audit } from "@/lib/audit";
+import { emiDue } from "@/lib/loans";
+import { ForbiddenError, type SessionUser } from "@/lib/session";
+import { monthDates, summarizeMonth } from "@/lib/attendance/summary";
+import { calcPayslip, ratesFromSettings } from "./calc";
+import { assertMonthOpen, MonthLockedError } from "./lock";
+
+type U = Pick<SessionUser, "id" | "role">;
+export const ym = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
+
+export class RunStateError extends Error {}
+
+/**
+ * Build (or rebuild) the DRAFT run for a month: one payslip per employee employed in the month with a salary in force.
+ * Company-wide on purpose: HR and admin share the same run; what each sees is filtered by payslipsForUser.
+ */
+export async function createOrRefreshRun(year: number, month: number, user: U) {
+  await assertMonthOpen(year, month);
+  const existing = await prisma.payrollRun.findUnique({ where: { year_month: { year, month } } });
+  if (existing && existing.status !== "DRAFT") throw new RunStateError("This month is already finalized. Reopen it to recalculate.");
+  const dates = monthDates(year, month);
+  const monthStart = new Date(`${dates[0]}T00:00:00`);
+  const monthEnd = new Date(`${dates[dates.length - 1]}T23:59:59`);
+  const settings = await getSettingsMap();
+  const rates = ratesFromSettings(settings);
+  const weeklyOff = Number(settings["attendance.weeklyOff"] ?? 0);
+  const holidays = new Set((await prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } })).map((h) => h.date));
+  const employees = await prisma.employee.findMany({
+    where: {
+      OR: [{ doj: null }, { doj: { lte: monthEnd } }],
+      AND: [{ OR: [{ active: true }, { dol: { gte: monthStart } }] }],
+    },
+    include: {
+      salaries: { where: { effectiveFrom: { lte: monthEnd } }, orderBy: { effectiveFrom: "desc" }, take: 1 },
+      loans: { where: { status: "OPEN" } },
+      days: { where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } },
+    },
+    orderBy: { empCode: "asc" },
+  });
+  const run = existing ?? (await prisma.payrollRun.create({ data: { year, month, createdBy: user.id } }));
+  const keptOther = new Map((await prisma.payslip.findMany({ where: { runId: run.id } })).map((p) => [p.employeeId, p.otherDeduction]));
+  const skipped: { id: number; name: string; empCode: string }[] = [];
+  const key = ym(year, month);
+  await prisma.$transaction(async (tx) => {
+    await tx.payslip.deleteMany({ where: { runId: run.id } });
+    for (const e of employees) {
+      const sal = e.salaries[0];
+      if (!sal) {
+        skipped.push({ id: e.id, name: e.name, empCode: e.empCode });
+        continue;
+      }
+      const sum = summarizeMonth({ year, month, days: e.days, holidays, weeklyOff, doj: e.doj, dol: e.dol });
+      const loanDed = e.loans.filter((l) => l.type === "LOAN").reduce((t, l) => t + emiDue(l, key), 0);
+      const advDed = e.loans.filter((l) => l.type === "ADVANCE").reduce((t, l) => t + emiDue(l, key), 0);
+      const c = calcPayslip(sal, sum, { pfApplicable: e.pfApplicable, esiApplicable: e.esiApplicable }, rates, loanDed, advDed, keptOther.get(e.id) ?? 0);
+      const { warnings, ...money } = c;
+      if (sum.missedPunch > 0) warnings.push(`MISSED_PUNCH:${sum.missedPunch}`);
+      await tx.payslip.create({ data: { runId: run.id, employeeId: e.id, ...money, warnings: warnings.join(",") } });
+    }
+  }, { timeout: 60_000 });
+  await audit(user.id, "PayrollRun", run.id, "UPDATE", { recalculated: key, employees: employees.length - skipped.length });
+  return { ...run, skipped };
+}
+
+export async function setOtherDeduction(runId: number, employeeId: number, amount: number, user: U) {
+  const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status !== "DRAFT") throw new RunStateError("Only a draft can be edited.");
+  const p = await prisma.payslip.findUniqueOrThrow({ where: { runId_employeeId: { runId, employeeId } } });
+  const totalDeductions = p.totalDeductions - p.otherDeduction + amount;
+  const net = p.gross - totalDeductions;
+  await prisma.payslip.update({ where: { id: p.id }, data: { otherDeduction: amount, totalDeductions, netPay: Math.max(0, net) } });
+  await audit(user.id, "Payslip", p.id, "UPDATE", { otherDeduction: { from: p.otherDeduction, to: amount } });
+}
+
+/** DRAFT → FINAL. Recovers loan EMIs exactly as the draft deducted them; refuses if loans changed since. */
+export async function finalizeRun(runId: number, user: U) {
+  const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status !== "DRAFT") throw new RunStateError("Only a draft can be finalized.");
+  const key = ym(run.year, run.month);
+  const slips = await prisma.payslip.findMany({ where: { runId }, include: { employee: { include: { loans: { where: { status: "OPEN" } } } } } });
+  await prisma.$transaction(async (tx) => {
+    for (const p of slips) {
+      const due = p.employee.loans.map((l) => ({ l, amt: emiDue(l, key) })).filter((x) => x.amt > 0);
+      const total = due.reduce((t, x) => t + x.amt, 0);
+      if (total !== p.loanDeduction + p.advanceDeduction) {
+        throw new RunStateError(`Loans for ${p.employee.name} changed after this draft was calculated. Recalculate the draft, check it, then finalize.`);
+      }
+      for (const { l, amt } of due) {
+        await tx.loanRepayment.create({ data: { loanId: l.id, payrollRunId: runId, amount: amt } });
+        const balance = l.balance - amt;
+        await tx.loan.update({ where: { id: l.id }, data: { balance, status: balance <= 0 ? "CLOSED" : "OPEN" } });
+      }
+    }
+    await tx.payrollRun.update({ where: { id: runId }, data: { status: "FINAL", finalizedAt: new Date() } });
+  });
+  await audit(user.id, "PayrollRun", runId, "UPDATE", { status: "FINAL" });
+}
+
+/** FINAL → DRAFT, giving back every EMI the finalize recovered. A locked month never reopens. */
+export async function reopenRun(runId: number, user: U) {
+  const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status === "LOCKED") throw new MonthLockedError(run.year, run.month);
+  if (run.status !== "FINAL") throw new RunStateError("Only a finalized month can be reopened.");
+  const reps = await prisma.loanRepayment.findMany({ where: { payrollRunId: runId } });
+  await prisma.$transaction(async (tx) => {
+    for (const r of reps) await tx.loan.update({ where: { id: r.loanId }, data: { balance: { increment: r.amount }, status: "OPEN" } });
+    await tx.loanRepayment.deleteMany({ where: { payrollRunId: runId } });
+    await tx.payrollRun.update({ where: { id: runId }, data: { status: "DRAFT", finalizedAt: null } });
+  });
+  await audit(user.id, "PayrollRun", runId, "UPDATE", { status: "DRAFT", reopened: true });
+}
+
+export async function lockRun(runId: number, user: U) {
+  if (user.role !== "ADMIN") throw new ForbiddenError();
+  const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status !== "FINAL") throw new RunStateError("Finalize the month before locking it.");
+  await prisma.payrollRun.update({ where: { id: runId }, data: { status: "LOCKED" } });
+  await audit(user.id, "PayrollRun", runId, "UPDATE", { status: "LOCKED" });
+}
+
+export async function payslipsForUser(user: Pick<SessionUser, "role">, runId: number) {
+  return prisma.payslip.findMany({ where: { runId, employee: employeeScope(user) }, include: { employee: true }, orderBy: { employee: { empCode: "asc" } } });
+}
