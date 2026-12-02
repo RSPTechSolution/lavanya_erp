@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/db";
-import { employeeScope } from "@/lib/access";
+import { employeeScope, getEmployeeForUser } from "@/lib/access";
 import { getSettingsMap } from "@/lib/settings";
 import { audit } from "@/lib/audit";
 import { emiDue } from "@/lib/loans";
 import { ForbiddenError, type SessionUser } from "@/lib/session";
 import { monthDates, summarizeMonth } from "@/lib/attendance/summary";
-import { calcPayslip, ratesFromSettings } from "./calc";
+import { calcPayslip, capRecovery, ratesFromSettings } from "./calc";
 import { assertMonthOpen, MonthLockedError } from "./lock";
 
 type U = Pick<SessionUser, "id" | "role">;
@@ -55,7 +55,7 @@ export async function createOrRefreshRun(year: number, month: number, user: U) {
       const sum = summarizeMonth({ year, month, days: e.days, holidays, weeklyOff, doj: e.doj, dol: e.dol });
       const loanDed = e.loans.filter((l) => l.type === "LOAN").reduce((t, l) => t + emiDue(l, key), 0);
       const advDed = e.loans.filter((l) => l.type === "ADVANCE").reduce((t, l) => t + emiDue(l, key), 0);
-      const c = calcPayslip(sal, sum, { pfApplicable: e.pfApplicable, esiApplicable: e.esiApplicable }, rates, loanDed, advDed, keptOther.get(e.id) ?? 0);
+      const c = calcPayslip(sal, sum, { pfApplicable: e.pfEsiCovered && e.pfApplicable, esiApplicable: e.pfEsiCovered && e.esiApplicable }, rates, loanDed, advDed, keptOther.get(e.id) ?? 0);
       const { warnings, ...money } = c;
       if (sum.missedPunch > 0) warnings.push(`MISSED_PUNCH:${sum.missedPunch}`);
       await tx.payslip.create({ data: { runId: run.id, employeeId: e.id, ...money, warnings: warnings.join(",") } });
@@ -68,10 +68,13 @@ export async function createOrRefreshRun(year: number, month: number, user: U) {
 export async function setOtherDeduction(runId: number, employeeId: number, amount: number, user: U) {
   const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
   if (run.status !== "DRAFT") throw new RunStateError("Only a draft can be edited.");
-  const p = await prisma.payslip.findUniqueOrThrow({ where: { runId_employeeId: { runId, employeeId } } });
-  const totalDeductions = p.totalDeductions - p.otherDeduction + amount;
-  const net = p.gross - totalDeductions;
-  await prisma.payslip.update({ where: { id: p.id }, data: { otherDeduction: amount, totalDeductions, netPay: Math.max(0, net) } });
+  await getEmployeeForUser(user, employeeId);
+  const p = await prisma.payslip.findUniqueOrThrow({ where: { runId_employeeId: { runId, employeeId } }, include: { employee: { include: { loans: { where: { status: "OPEN" } } } } } });
+  const key = ym(run.year, run.month);
+  const due = (t: "LOAN" | "ADVANCE") => p.employee.loans.filter((l) => l.type === t).reduce((s, l) => s + emiDue(l, key), 0);
+  const rec = capRecovery(p.gross - p.pfEmployee - p.esiEmployee - p.lwfEmployee - amount, due("LOAN"), due("ADVANCE"));
+  const totalDeductions = p.pfEmployee + p.esiEmployee + p.lwfEmployee + rec.loan + rec.advance + amount;
+  await prisma.payslip.update({ where: { id: p.id }, data: { otherDeduction: amount, loanDeduction: rec.loan, advanceDeduction: rec.advance, totalDeductions, netPay: Math.max(0, p.gross - totalDeductions) } });
   await audit(user.id, "Payslip", p.id, "UPDATE", { otherDeduction: { from: p.otherDeduction, to: amount } });
 }
 
@@ -84,11 +87,18 @@ export async function finalizeRun(runId: number, user: U) {
   await prisma.$transaction(async (tx) => {
     for (const p of slips) {
       const due = p.employee.loans.map((l) => ({ l, amt: emiDue(l, key) })).filter((x) => x.amt > 0);
-      const total = due.reduce((t, x) => t + x.amt, 0);
-      if (total !== p.loanDeduction + p.advanceDeduction) {
-        throw new RunStateError(`Loans for ${p.employee.name} changed after this draft was calculated. Recalculate the draft, check it, then finalize.`);
+      const dueOf = (t: string) => due.filter((x) => x.l.type === t).reduce((s, x) => s + x.amt, 0);
+      const want = capRecovery(p.gross - p.pfEmployee - p.esiEmployee - p.lwfEmployee - p.otherDeduction, dueOf("LOAN"), dueOf("ADVANCE"));
+      if (want.loan !== p.loanDeduction || want.advance !== p.advanceDeduction) {
+        throw new RunStateError(`Loans for employee ${p.employee.empCode} changed after this draft was calculated. Recalculate the draft, check it, then finalize.`);
       }
-      for (const { l, amt } of due) {
+      // Recover what the slip actually deducted, oldest loan first.
+      const left: Record<string, number> = { LOAN: p.loanDeduction, ADVANCE: p.advanceDeduction };
+      for (const x of due) {
+        x.amt = Math.min(x.amt, left[x.l.type]);
+        left[x.l.type] -= x.amt;
+      }
+      for (const { l, amt } of due.filter((x) => x.amt > 0)) {
         await tx.loanRepayment.create({ data: { loanId: l.id, payrollRunId: runId, amount: amt } });
         const balance = l.balance - amt;
         await tx.loan.update({ where: { id: l.id }, data: { balance, status: balance <= 0 ? "CLOSED" : "OPEN" } });

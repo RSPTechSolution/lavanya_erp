@@ -28,9 +28,9 @@ DATABASE_URL="file:./dev.db"
 SESSION_SECRET="<at least 32 random characters>"
 ```
 
-Change `SESSION_SECRET` to your own random value before first use. Changing it later signs everyone out.
+Change `SESSION_SECRET` to your own random value before first use; the app refuses to start without one of at least 32 characters. Changing it later signs everyone out.
 
-The app runs over plain http on the office network. If you ever put it behind HTTPS, also add `COOKIE_SECURE="true"`.
+The app runs over plain http on the office network, so passwords and sessions cross the network unencrypted: keep it on the office LAN only. If you ever put it behind HTTPS, also add `COOKIE_SECURE="true"`.
 
 ## First login
 

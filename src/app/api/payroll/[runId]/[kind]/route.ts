@@ -40,14 +40,16 @@ export async function GET(_: Request, { params }: { params: Promise<{ runId: str
     const pdf = await buildSlipPdf({ name: settings["company.name"], address: settings["company.address"] }, month, only);
     return file(pdf, "application/pdf", kind === "slips.pdf" ? `salary-slips-${tag}.pdf` : `slip-${only[0].empCode}-${tag}.pdf`);
   }
+  // Filing files are the same for Admin and HR: every PF/ESI-covered payslip in the run.
+  const covered = kind === "ecr.txt" || kind === "esi.xlsx" ? await payslipsForUser({ role: "HR" }, run.id) : [];
   if (kind === "ecr.txt") {
-    const pf = slips.filter((p) => p.employee.pfApplicable && p.pfWage > 0);
+    const pf = covered.filter((p) => p.employee.pfApplicable && p.pfWage > 0);
     const { text, missingUan } = buildEcrLines(pf.map((p) => ({ uan: p.employee.uan, name: p.employee.name, gross: p.gross, pfWage: p.pfWage, epsWage: p.pfWage, edliWage: p.pfWage, pfEmployee: p.pfEmployee, eps: p.eps, pfEmployerEpf: p.pfEmployerEpf, ncpDays: p.ncpDays, refund: 0 })));
     if (missingUan.length) return new Response(`Add a UAN for these employees before downloading the ECR: ${missingUan.join(", ")}`, { status: 400 });
     return file(text, "text/plain; charset=utf-8", `ECR-${tag}.txt`);
   }
   if (kind === "esi.xlsx") {
-    const { rows: esi, missingIp } = buildEsiRows(slips.filter((p) => p.employee.esiApplicable).map((p) => ({ esiIp: p.employee.esiIp, name: p.employee.name, paidDays: p.paidDays, esiWage: p.esiWage, esiEmployee: p.esiEmployee, dol: p.employee.dol, month: tag })));
+    const { rows: esi, missingIp } = buildEsiRows(covered.filter((p) => p.employee.esiApplicable).map((p) => ({ esiIp: p.employee.esiIp, name: p.employee.name, paidDays: p.paidDays, esiWage: p.esiWage, esiEmployee: p.esiEmployee, dol: p.employee.dol, month: tag })));
     if (missingIp.length) return new Response(`Add an ESI IP number for these employees before downloading: ${missingIp.join(", ")}`, { status: 400 });
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Sheet1");

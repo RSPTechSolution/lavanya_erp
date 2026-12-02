@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+// An employee with no punches in 2030 is paid only the Sundays, so the EMI is kept small enough for that pay to cover.
 import { prisma } from "@/lib/db";
 import { createOrRefreshRun, finalizeRun, reopenRun, lockRun, payslipsForUser } from "@/lib/payroll/run";
 import { MonthLockedError } from "@/lib/payroll/lock";
@@ -18,7 +19,7 @@ describe("payroll runs", () => {
     await prisma.employee.updateMany({ data: { active: false } }); // isolate from other test files' employees
     const e = await employeeWithSalary();
     empId = e.id;
-    loanId = (await prisma.loan.create({ data: { employeeId: e.id, type: "LOAN", amount: 10000, emi: 2000, startMonth: "2030-01", balance: 10000 } })).id;
+    loanId = (await prisma.loan.create({ data: { employeeId: e.id, type: "LOAN", amount: 10000, emi: 1000, startMonth: "2030-01", balance: 10000 } })).id;
   });
 
   it("refreshing a draft twice keeps one payslip per employee and leaves loans alone", async () => {
@@ -26,14 +27,14 @@ describe("payroll runs", () => {
     await createOrRefreshRun(2030, 1, ADMIN);
     const slips = await prisma.payslip.findMany({ where: { runId: run.id, employeeId: empId } });
     expect(slips).toHaveLength(1);
-    expect(slips[0].loanDeduction).toBe(2000);
+    expect(slips[0].loanDeduction).toBe(1000);
     expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(10000);
   });
 
   it("finalizing deducts the EMI once; reopening gives it back", async () => {
     const run = await prisma.payrollRun.findUniqueOrThrow({ where: { year_month: { year: 2030, month: 1 } } });
     await finalizeRun(run.id, ADMIN);
-    expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(8000);
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(9000);
     await reopenRun(run.id, ADMIN);
     expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(10000);
     expect((await prisma.payrollRun.findUniqueOrThrow({ where: { id: run.id } })).status).toBe("DRAFT");

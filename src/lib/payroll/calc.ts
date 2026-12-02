@@ -36,14 +36,21 @@ export function ratesFromSettings(s: Record<string, string>): Rates {
 }
 
 const r = (x: number) => Math.round(x);
+
+/** Loans first, then advances, never more than the pay left after statutory and other deductions. */
+export function capRecovery(available: number, loanDue: number, advanceDue: number) {
+  const loan = Math.min(loanDue, Math.max(0, available));
+  const advance = Math.min(advanceDue, Math.max(0, available - loan));
+  return { loan, advance };
+}
 /** Round up, ignoring floating-point dust (16000 × 0.0075 must stay 120, not 121). */
 const up = (x: number) => Math.ceil(x - 1e-9);
 
 export function calcPayslip(s: SalaryInput, a: AttendanceSummary, f: Flags, rates: Rates, loanDeduction: number, advanceDeduction: number, otherDeduction: number): PayslipCalc {
   const warnings: string[] = [];
   const paidDays = a.present + 0.5 * a.halfDays + a.paidLeave + a.weeklyOffs + a.holidays;
-  const basisDays = rates.dayBasis === 26 ? 26 : a.daysInMonth;
-  const ratio = Math.min(paidDays, basisDays) / basisDays;
+  // 26-day basis: every unpaid day (absent, missed punch, half of a half day, not yet employed) costs 1/26.
+  const ratio = rates.dayBasis === 26 ? Math.max(0, 26 - (a.daysInMonth - paidDays)) / 26 : Math.min(paidDays, a.daysInMonth) / a.daysInMonth;
   const earn = (x: number) => r(x * ratio);
   const basic = earn(s.basic), da = earn(s.da), hra = earn(s.hra), conveyance = earn(s.conveyance), otherAllowance = earn(s.otherAllowance);
   const otPay = r((a.otMinutes / 60) * s.otRatePerHour);
@@ -64,6 +71,10 @@ export function calcPayslip(s: SalaryInput, a: AttendanceSummary, f: Flags, rate
   const lwfEmployee = paidDays > 0 ? rates.lwfEmployee : 0;
   const lwfEmployer = paidDays > 0 ? rates.lwfEmployer : 0;
 
+  const rec = capRecovery(gross - pfEmployee - esiEmployee - lwfEmployee - otherDeduction, loanDeduction, advanceDeduction);
+  if (rec.loan < loanDeduction || rec.advance < advanceDeduction) warnings.push("LOAN_CAPPED");
+  loanDeduction = rec.loan;
+  advanceDeduction = rec.advance;
   const totalDeductions = pfEmployee + esiEmployee + lwfEmployee + loanDeduction + advanceDeduction + otherDeduction;
   let netPay = gross - totalDeductions;
   if (netPay < 0) {

@@ -40,7 +40,7 @@ describe("calcPayslip", () => {
   });
 
   it("26-day basis pays in full at 26 paid days", () => {
-    const p = calcPayslip(sal(), { ...full, present: 26, weeklyOffs: 0 }, flags, { ...DEFAULT_RATES, dayBasis: 26 }, 0, 0, 0);
+    const p = calcPayslip(sal(), full, flags, { ...DEFAULT_RATES, dayBasis: 26 }, 0, 0, 0);
     expect(p.gross).toBe(16000);
   });
 
@@ -50,8 +50,8 @@ describe("calcPayslip", () => {
     expect(p.totalDeductions).toBe(1440 + 120 + 5 + 2600);
   });
 
-  it("never pays a negative net and flags it", () => {
-    const p = calcPayslip(sal(), full, flags, DEFAULT_RATES, 50000, 0, 0);
+  it("never pays a negative net and flags it (other deductions are not capped)", () => {
+    const p = calcPayslip(sal(), full, flags, DEFAULT_RATES, 0, 0, 50000);
     expect(p.netPay).toBe(0);
     expect(p.warnings).toContain("NEGATIVE_NET");
   });

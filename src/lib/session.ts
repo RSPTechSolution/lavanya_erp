@@ -6,8 +6,19 @@ import { prisma } from "./db";
 export type SessionUser = { id: number; name: string; role: "ADMIN" | "HR"; mustChangePassword?: boolean };
 type SessionData = { userId?: number };
 
+const DEV_SECRET = "dev-secret-dev-secret-dev-secret-0000";
+
+/** In production a missing, short or placeholder secret would let anyone forge a login, so refuse to run. */
+export function getSessionSecret(): string {
+  const s = process.env.SESSION_SECRET ?? "";
+  if (process.env.NODE_ENV === "production" && (s.length < 32 || s === DEV_SECRET || s.includes("random characters"))) {
+    throw new Error("SESSION_SECRET in .env must be at least 32 random characters. See README, Install.");
+  }
+  return s || DEV_SECRET;
+}
+
 export const sessionOptions: SessionOptions = {
-  password: process.env.SESSION_SECRET ?? "dev-secret-dev-secret-dev-secret-0000",
+  get password() { return getSessionSecret(); },
   cookieName: "lavanya_session",
   // The office LAN is plain http, so the cookie is Secure only when COOKIE_SECURE=true (behind HTTPS).
   cookieOptions: { secure: process.env.COOKIE_SECURE === "true", httpOnly: true, sameSite: "lax" },

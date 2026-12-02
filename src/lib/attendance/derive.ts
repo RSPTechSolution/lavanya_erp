@@ -47,12 +47,15 @@ export function deriveDay(punches: Date[], shift: ShiftRule, date: string, isHol
   const inTime = distinct[0];
   const shiftStart = at(date, shift.start);
   const late = inTime.getTime() - shiftStart.getTime() > shift.graceMinutes * 60_000 ? Math.round((inTime.getTime() - shiftStart.getTime()) / 60_000) : 0;
+  const offDay: DayStatus | null = isHoliday ? "H" : isWeeklyOff ? "WO" : null;
   if (distinct.length === 1) {
-    return { inTime, outTime: null, workedMinutes: 0, otMinutes: 0, lateMinutes: late, status: "MP" };
+    return { inTime, outTime: null, workedMinutes: 0, otMinutes: 0, lateMinutes: offDay ? 0 : late, status: offDay ?? "MP" };
   }
   const outTime = distinct[distinct.length - 1];
   const worked = Math.round((outTime.getTime() - inTime.getTime()) / 60_000);
   const ot = shift.otAllowed ? Math.max(0, worked - Math.round(shift.otAfterHours * 60)) : 0;
   const status: DayStatus = worked >= presentThresholdMinutes(shift) ? "P" : worked >= shift.halfDayHours * 60 ? "HD" : "A";
+  // Coming in on a paid day off is recorded but never makes the day worth less than staying home.
+  if (offDay) return { inTime, outTime, workedMinutes: worked, otMinutes: ot, lateMinutes: 0, status: offDay };
   return { inTime, outTime, workedMinutes: worked, otMinutes: ot, lateMinutes: late, status };
 }

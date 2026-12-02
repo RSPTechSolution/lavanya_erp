@@ -20,6 +20,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const noSalary = await prisma.employee.findMany({ where: { ...employeeScope(user), active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: { id: true, name: true, empCode: true } });
   const missed = slips.filter((p) => p.warnings.includes("MISSED_PUNCH"));
   const negative = slips.filter((p) => p.warnings.includes("NEGATIVE_NET"));
+  const capped = slips.filter((p) => p.warnings.includes("LOAN_CAPPED"));
   const sum = (k: keyof (typeof slips)[number]) => slips.reduce((t, p) => t + (p[k] as number), 0);
   const draft = run.status === "DRAFT";
   const [l, c] = STATUS[run.status];
@@ -47,6 +48,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       {draft && missed.length > 0 && <div className="notice warn">{missed.length} employee{missed.length > 1 ? "s have" : " has"} missed punches this month. Those days are unpaid until fixed in <Link href="/attendance/exceptions">Exceptions</Link>; then press Recalculate.</div>}
       {noSalary.length > 0 && <div className="notice warn">No salary set, so not in this run: {noSalary.map((e, i) => <span key={e.id}>{i ? ", " : ""}<Link href={`/employees/${e.id}?tab=salary`}>{e.name}</Link></span>)}.</div>}
       {negative.length > 0 && <div className="notice err">Deductions are larger than pay for: {negative.map((p) => p.employee.name).join(", ")}. Net pay was set to ₹0; reduce their loan EMI or other deduction.</div>}
+      {capped.length > 0 && <div className="notice warn">Pay this month does not cover the full loan or advance EMI for: {capped.map((p) => p.employee.name).join(", ")}. Only what the pay covers is recovered; the rest stays on the loan balance.</div>}
       {!draft && (
         <section className="panel"><div className="panel-h"><h2>Downloads</h2><span className="m">Made from this month&apos;s finalized figures</span>
           <div className="r">
