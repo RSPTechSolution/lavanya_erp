@@ -236,6 +236,7 @@ model Device {
   name     String?
   enabled  Boolean   @default(false)
   lastSeen DateTime?
+  unmappedPins String @default("")
 }
 
 model AuditLog {
