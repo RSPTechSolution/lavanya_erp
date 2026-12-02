@@ -1,0 +1,21 @@
+"use client";
+import { useActionState } from "react";
+import { changePassword } from "./actions";
+import { LogoMark } from "@/components/Logo";
+
+export default function ChangePasswordPage() {
+  const [state, action, pending] = useActionState(changePassword, undefined);
+  return (
+    <div className="login-form" style={{ minHeight: "100vh" }}>
+      <form action={action}>
+        <LogoMark size={44} />
+        <div><h1 style={{ fontSize: 24, margin: 0 }}>Set a new password</h1><p className="muted" style={{ margin: "4px 0 0" }}>Replace the starting password before you continue.</p></div>
+        {state?.error && <div className="notice err" role="alert">{state.error}</div>}
+        <div className="field"><label htmlFor="current">Current password</label><input className="input" id="current" name="current" type="password" required /></div>
+        <div className="field"><label htmlFor="next">New password</label><input className="input" id="next" name="next" type="password" minLength={8} required /></div>
+        <div className="field"><label htmlFor="confirm">Repeat new password</label><input className="input" id="confirm" name="confirm" type="password" minLength={8} required /></div>
+        <button className="btn p" disabled={pending} style={{ justifyContent: "center", height: 42 }}>{pending ? "Saving…" : "Save and continue"}</button>
+      </form>
+    </div>
+  );
+}
