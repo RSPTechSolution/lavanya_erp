@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { getEmployeeForUser } from "@/lib/access";
+import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
+import { getHrAttendanceDays } from "@/lib/hr/attendance";
 import { inr, fmtDate, fmtTime, fmtMinutes } from "@/lib/format";
 import { EmployeeForm } from "../EmployeeForm";
 import { SalaryForm } from "../SalaryForm";
@@ -19,13 +20,28 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const user = await requireUser();
   const { id } = await params;
   const { tab = "personal" } = await searchParams;
-  const e = await getEmployeeForUser(user, Number(id));
-  const [shifts, salaries, loans, days] = await Promise.all([
-    prisma.shift.findMany({ select: { id: true, name: true } }),
-    prisma.salaryStructure.findMany({ where: { employeeId: e.id }, orderBy: { effectiveFrom: "desc" } }),
-    prisma.loan.findMany({ where: { employeeId: e.id }, orderBy: { createdAt: "desc" } }),
-    prisma.attendanceDay.findMany({ where: { employeeId: e.id }, orderBy: { date: "desc" }, take: 31 }),
-  ]);
+  const isHr = user.role === "HR";
+
+  const [e, shifts, salaries, loans, days] = await (async () => {
+    if (isHr) {
+      const hrEmp = await getHrEmployeeForUser(user, Number(id));
+      const [sh, sal, ln, d] = await Promise.all([
+        prisma.shift.findMany({ select: { id: true, name: true } }),
+        prisma.hrSalaryStructure.findMany({ where: { hrEmployeeId: hrEmp.id }, orderBy: { effectiveFrom: "desc" } }),
+        prisma.hrLoan.findMany({ where: { hrEmployeeId: hrEmp.id }, orderBy: { createdAt: "desc" } }),
+        getHrAttendanceDays([hrEmp]).then((all) => all.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 31)),
+      ]);
+      return [hrEmp, sh, sal, ln, d] as const;
+    }
+    const emp = await getEmployeeForUser(user, Number(id));
+    const [sh, sal, ln, d] = await Promise.all([
+      prisma.shift.findMany({ select: { id: true, name: true } }),
+      prisma.salaryStructure.findMany({ where: { employeeId: emp.id }, orderBy: { effectiveFrom: "desc" } }),
+      prisma.loan.findMany({ where: { employeeId: emp.id }, orderBy: { createdAt: "desc" } }),
+      prisma.attendanceDay.findMany({ where: { employeeId: emp.id }, orderBy: { date: "desc" }, take: 31 }),
+    ]);
+    return [emp, sh, sal, ln, d] as const;
+  })();
   const cur = salaries[0];
   const formTab = tab === "personal" || tab === "statutory" || tab === "bank";
   return (
@@ -65,7 +81,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         {tab === "attendance" && (
           days.length === 0 ? <div className="empty"><b>No attendance yet</b>Punches from the eSSL machine or manual entries will show here.</div> : (
             <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Date</th><th>In</th><th>Out</th><th>Worked</th><th>Overtime</th><th>Status</th></tr></thead><tbody>
-              {days.map((d) => <tr key={d.id}><td>{fmtDate(d.date)}</td><td className="t">{fmtTime(d.inTime)}</td><td className="t">{fmtTime(d.outTime)}</td><td className="t">{fmtMinutes(d.workedMinutes)}</td><td className="t">{fmtMinutes(d.otMinutes)}</td><td>{d.status}</td></tr>)}
+              {days.map((d) => <tr key={d.date}><td>{fmtDate(d.date)}</td><td className="t">{fmtTime(d.inTime)}</td><td className="t">{fmtTime(d.outTime)}</td><td className="t">{fmtMinutes(d.workedMinutes)}</td><td className="t">{fmtMinutes(d.otMinutes)}</td><td>{d.status}</td></tr>)}
             </tbody></table></div>
           )
         )}

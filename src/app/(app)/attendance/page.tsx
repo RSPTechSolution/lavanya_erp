@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
+import { getHrAttendanceDays } from "@/lib/hr/attendance";
 import { isMonthLocked } from "@/lib/payroll/lock";
 import { addDays } from "@/lib/attendance/rebuild";
 import { fmtTime, fmtMinutes, ymd } from "@/lib/format";
@@ -12,13 +13,28 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : ymd(new Date());
   const show = sp.show ?? "all";
-  const [employees, days, locked, holiday] = await Promise.all([
-    prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
-    prisma.attendanceDay.findMany({ where: { date, employee: employeeScope(user) } }),
-    isMonthLocked(Number(date.slice(0, 4)), Number(date.slice(5, 7))),
-    prisma.holiday.findUnique({ where: { date } }),
-  ]);
-  const byEmp = new Map(days.map((d) => [d.employeeId, d]));
+  const isHr = user.role === "HR";
+
+  const [employees, byEmp, locked, holiday] = await (async () => {
+    const year = Number(date.slice(0, 4));
+    const month = Number(date.slice(5, 7));
+    if (isHr) {
+      const [emps, lck, hol] = await Promise.all([
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" } }),
+        isMonthLocked(year, month, "HR"),
+        prisma.holiday.findUnique({ where: { date } }),
+      ]);
+      const days = await getHrAttendanceDays(emps, { date });
+      return [emps, new Map(days.map((d) => [d.hrEmployeeId, d])), lck, hol] as const;
+    }
+    const [emps, days, lck, hol] = await Promise.all([
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
+      prisma.attendanceDay.findMany({ where: { date, employee: employeeScope(user) } }),
+      isMonthLocked(year, month, "ADMIN"),
+      prisma.holiday.findUnique({ where: { date } }),
+    ]);
+    return [emps, new Map(days.map((d) => [d.employeeId, d])), lck, hol] as const;
+  })();
   let rows: DayRowData[] = employees.map((e) => {
     const d = byEmp.get(e.id);
     return {

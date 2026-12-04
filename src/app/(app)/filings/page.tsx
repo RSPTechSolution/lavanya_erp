@@ -7,11 +7,18 @@ import { inr, monthName } from "@/lib/format";
 export default async function FilingsPage() {
   const user = await requireUser();
   const scope = employeeScope(user);
-  const [runs, noUan, noIp] = await Promise.all([
-    prisma.payrollRun.findMany({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: { where: { employee: scope } } } }),
-    prisma.employee.findMany({ where: { ...scope, active: true, pfApplicable: true, OR: [{ uan: null }, { uan: "" }] }, select: { id: true, name: true, empCode: true } }),
-    prisma.employee.findMany({ where: { ...scope, active: true, esiApplicable: true, OR: [{ esiIp: null }, { esiIp: "" }] }, select: { id: true, name: true, empCode: true } }),
-  ]);
+  const [runs, noUan, noIp] =
+    user.role === "HR"
+      ? await Promise.all([
+          prisma.hrPayrollRun.findMany({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: true } }),
+          prisma.hrEmployee.findMany({ where: { active: true, pfApplicable: true, OR: [{ uan: null }, { uan: "" }] }, select: { id: true, name: true, empCode: true } }),
+          prisma.hrEmployee.findMany({ where: { active: true, esiApplicable: true, OR: [{ esiIp: null }, { esiIp: "" }] }, select: { id: true, name: true, empCode: true } }),
+        ])
+      : await Promise.all([
+          prisma.payrollRun.findMany({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: { where: { employee: scope } } } }),
+          prisma.employee.findMany({ where: { ...scope, active: true, pfApplicable: true, OR: [{ uan: null }, { uan: "" }] }, select: { id: true, name: true, empCode: true } }),
+          prisma.employee.findMany({ where: { ...scope, active: true, esiApplicable: true, OR: [{ esiIp: null }, { esiIp: "" }] }, select: { id: true, name: true, empCode: true } }),
+        ]);
   return (
     <>
       <div className="ph-head"><div><h1>PF / ESI filings</h1><div className="sub">ECR for EPFO and contribution file for ESIC, from finalized months</div></div></div>

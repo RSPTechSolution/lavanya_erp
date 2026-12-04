@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
+import { getHrAttendanceDays } from "@/lib/hr/attendance";
 import { getSettingsMap } from "@/lib/settings";
 import { monthDates, summarizeMonth, dayStatus } from "@/lib/attendance/summary";
 import { monthName, fmtMinutes, ymd } from "@/lib/format";
@@ -24,12 +25,24 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
   const month = Number(ym.slice(5, 7));
   const dates = monthDates(year, month);
   const today = ymd(new Date());
-  const [employees, days, hol, settings] = await Promise.all([
-    prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
-    prisma.attendanceDay.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] }, employee: employeeScope(user) } }),
-    prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
-    getSettingsMap(),
-  ]);
+  const isHr = user.role === "HR";
+  const [employees, days, hol, settings] = await (async () => {
+    if (isHr) {
+      const [emps, h, s] = await Promise.all([
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" } }),
+        prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
+        getSettingsMap(),
+      ]);
+      const d = await getHrAttendanceDays(emps, { from: dates[0], to: dates[dates.length - 1] });
+      return [emps, d.map((x) => ({ ...x, employeeId: x.hrEmployeeId })), h, s] as const;
+    }
+    return Promise.all([
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
+      prisma.attendanceDay.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] }, employee: employeeScope(user) } }),
+      prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
+      getSettingsMap(),
+    ]);
+  })();
   const holidays = new Set(hol.map((h) => h.date));
   const weeklyOff = Number(settings["attendance.weeklyOff"]);
   const prev = new Date(year, month - 2, 1);

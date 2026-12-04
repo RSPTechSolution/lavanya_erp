@@ -2,14 +2,26 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
+import { getHrLateArrivals, getHrMissedPunches } from "@/lib/hr/attendance";
 import { fmtDate, fmtTime } from "@/lib/format";
 
 export default async function ExceptionsPage() {
   const user = await requireUser();
-  const [missed, late] = await Promise.all([
-    prisma.attendanceDay.findMany({ where: { status: "MP", employee: employeeScope(user) }, include: { employee: true }, orderBy: { date: "desc" } }),
-    prisma.attendanceDay.findMany({ where: { lateMinutes: { gt: 0 }, employee: employeeScope(user) }, include: { employee: true }, orderBy: { date: "desc" }, take: 50 }),
-  ]);
+  const [missed, late] = await (async () => {
+    if (user.role === "HR") {
+      const hrEmps = await prisma.hrEmployee.findMany({ select: { id: true, sourceEmployeeId: true, empCode: true, name: true, department: true } });
+      const byId = new Map(hrEmps.map((e) => [e.id, e]));
+      const [mp, lt] = await Promise.all([getHrMissedPunches(hrEmps), getHrLateArrivals(hrEmps, 50)]);
+      return [
+        mp.map((d) => ({ id: `${d.hrEmployeeId}-${d.date}`, date: d.date, inTime: d.inTime, employee: byId.get(d.hrEmployeeId)! })),
+        lt.map((d) => ({ id: `${d.hrEmployeeId}-${d.date}`, date: d.date, inTime: d.inTime, lateMinutes: d.lateMinutes, employee: byId.get(d.hrEmployeeId)! })),
+      ] as const;
+    }
+    return Promise.all([
+      prisma.attendanceDay.findMany({ where: { status: "MP", employee: employeeScope(user) }, include: { employee: true }, orderBy: { date: "desc" } }),
+      prisma.attendanceDay.findMany({ where: { lateMinutes: { gt: 0 }, employee: employeeScope(user) }, include: { employee: true }, orderBy: { date: "desc" }, take: 50 }),
+    ]);
+  })();
   return (
     <>
       <div className="ph-head"><div><h1>Exceptions</h1><div className="sub"><Link href="/attendance">Attendance</Link> · fix these before running payroll</div></div></div>

@@ -16,7 +16,7 @@ export async function importEmployees(_: ImportState, form: FormData): Promise<I
   if (rows.length === 0) return { errors: [{ row: 0, message: "The file has no employee rows under the header." }] };
   const r = await applyEmployeeImport(rows, user);
   if (r.errors) return { errors: r.errors };
-  await audit(user.id, "Employee", 0, "UPDATE", { import: { created: r.created, updated: r.updated, file: file.name } });
+  await audit(user.id, user.role === "HR" ? "HrEmployee" : "Employee", 0, "UPDATE", { import: { created: r.created, updated: r.updated, file: file.name } });
   revalidatePath("/employees");
   return { ok: `Imported ${rows.length} rows: ${r.created} new, ${r.updated} updated. Changed salaries apply from ${r.effectiveFrom!.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}.` };
 }

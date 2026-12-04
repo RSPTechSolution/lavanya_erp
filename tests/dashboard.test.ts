@@ -82,10 +82,12 @@ describe("gateFeed", () => {
   it("shows HR only covered employees' punches, newest first", async () => {
     const { prisma } = await import("@/lib/db");
     const { gateFeed } = await import("@/lib/gate");
+    const { generateHrEmployees } = await import("@/lib/hr/generate");
     const { makeEmployee, ADMIN, HR } = await import("./helpers");
     const now = new Date(2031, 0, 6, 12, 0);
     const cov = await makeEmployee({ name: "Covered One", pfEsiCovered: true });
     const unc = await makeEmployee({ name: "Uncovered One", pfEsiCovered: false });
+    await generateHrEmployees(HR.id);
     await prisma.punch.createMany({ data: [
       { employeeId: cov.id, timestamp: new Date(2031, 0, 6, 9, 0), source: "MANUAL" },
       { employeeId: unc.id, timestamp: new Date(2031, 0, 6, 9, 5), source: "MANUAL" },

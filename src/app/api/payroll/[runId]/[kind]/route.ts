@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { payslipsForUser } from "@/lib/payroll/run";
+import { payslipsForHrRun } from "@/lib/hr/payroll";
 import { getSettingsMap } from "@/lib/settings";
 import { monthName } from "@/lib/format";
 import { assertDownloadable, NotDownloadableError } from "@/lib/reports/guard";
@@ -17,7 +18,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ runId: str
   const user = await getSessionUser();
   if (!user) return new Response("Sign in first", { status: 401 });
   const { runId, kind } = await params;
-  const run = await prisma.payrollRun.findUnique({ where: { id: Number(runId) } });
+  const isHr = user.role === "HR";
+  const run = isHr
+    ? await prisma.hrPayrollRun.findUnique({ where: { id: Number(runId) } })
+    : await prisma.payrollRun.findUnique({ where: { id: Number(runId) } });
   if (!run) return new Response("Not found", { status: 404 });
   try {
     assertDownloadable(run);
@@ -25,7 +29,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ runId: str
     if (e instanceof NotDownloadableError) return new Response(e.message, { status: 400 });
     throw e;
   }
-  const slips = await payslipsForUser(user, run.id);
+  const slips = isHr
+    ? (await payslipsForHrRun(run.id)).map((p) => ({ ...p, employeeId: p.hrEmployeeId, employee: p.hrEmployee }))
+    : await payslipsForUser(user, run.id);
   const settings = await getSettingsMap();
   const month = monthName(run.year, run.month);
   const tag = `${run.year}-${String(run.month).padStart(2, "0")}`;
@@ -40,8 +46,13 @@ export async function GET(_: Request, { params }: { params: Promise<{ runId: str
     const pdf = await buildSlipPdf({ name: settings["company.name"], address: settings["company.address"] }, month, only);
     return file(pdf, "application/pdf", kind === "slips.pdf" ? `salary-slips-${tag}.pdf` : `slip-${only[0].empCode}-${tag}.pdf`);
   }
-  // Filing files are the same for Admin and HR: every PF/ESI-covered payslip in the run.
-  const covered = kind === "ecr.txt" || kind === "esi.xlsx" ? await payslipsForUser({ role: "HR" }, run.id) : [];
+  // Filing files: Admin uses all PF/ESI-covered payslips in main run; HR uses HR's own generated payslips.
+  const covered =
+    kind === "ecr.txt" || kind === "esi.xlsx"
+      ? isHr
+        ? slips.filter((p) => p.employee.pfEsiCovered)
+        : await payslipsForUser({ role: "HR" }, run.id)
+      : [];
   if (kind === "ecr.txt") {
     const pf = covered.filter((p) => p.employee.pfApplicable && p.pfWage > 0);
     const { text, missingUan } = buildEcrLines(pf.map((p) => ({ uan: p.employee.uan, name: p.employee.name, gross: p.gross, pfWage: p.pfWage, epsWage: p.pfWage, edliWage: p.pfWage, pfEmployee: p.pfEmployee, eps: p.eps, pfEmployerEpf: p.pfEmployerEpf, ncpDays: p.ncpDays, refund: 0 })));

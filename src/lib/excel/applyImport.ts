@@ -12,23 +12,52 @@ export async function applyEmployeeImport(rows: Rows, user: Pick<SessionUser, "i
   const unknownShift = rows.find((r) => r.shiftName && !shifts.some((s) => s.name.toLowerCase() === r.shiftName!.toLowerCase()));
   if (unknownShift) return { errors: [{ row: unknownShift.row, message: `Shift "${unknownShift.shiftName}" does not exist. Create it under Shifts first, or leave the cell empty.` }] };
 
-  // HR may not touch employees outside their scope, even by empCode.
-  if (user.role === "HR") {
-    const codes = rows.map((r) => r.employee.empCode);
-    const hidden = await prisma.employee.findFirst({ where: { empCode: { in: codes }, pfEsiCovered: false } });
-    if (hidden) {
-      const r = rows.find((x) => x.employee.empCode === hidden.empCode)!;
-      return { errors: [{ row: r.row, message: `EmpCode ${hidden.empCode} belongs to an employee you can't edit. Ask an admin.` }] };
-    }
-  }
-
   const effectiveFrom = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let created = 0;
   let updated = 0;
+
+  if (user.role === "HR") {
+    await prisma.$transaction(
+      async (tx) => {
+        for (const r of rows) {
+          const data = {
+            ...r.employee,
+            pfEsiCovered: true,
+            shiftId: r.shiftName ? shifts.find((s) => s.name.toLowerCase() === r.shiftName!.toLowerCase())!.id : null,
+          };
+          const existing = await tx.hrEmployee.findUnique({
+            where: { empCode: data.empCode },
+            include: { salaries: { orderBy: { effectiveFrom: "desc" }, take: 1 } },
+          });
+          const { active: _a, dol: _d, ...updateData } = data;
+          const e = existing ? await tx.hrEmployee.update({ where: { id: existing.id }, data: updateData }) : await tx.hrEmployee.create({ data });
+          if (existing) updated++;
+          else created++;
+          if (r.salary) {
+            const cur = existing?.salaries[0];
+            const same =
+              cur &&
+              cur.basic === r.salary.basic &&
+              cur.da === r.salary.da &&
+              cur.hra === r.salary.hra &&
+              cur.conveyance === r.salary.conveyance &&
+              cur.otherAllowance === r.salary.otherAllowance;
+            if (!same) {
+              await tx.hrSalaryStructure.create({
+                data: { hrEmployeeId: e.id, effectiveFrom, ...r.salary, otRatePerHour: cur?.otRatePerHour ?? 0 },
+              });
+            }
+          }
+        }
+      },
+      { timeout: 60_000 },
+    );
+    return { created, updated, effectiveFrom };
+  }
+
   await prisma.$transaction(async (tx) => {
     for (const r of rows) {
       const data = { ...r.employee, shiftId: r.shiftName ? shifts.find((s) => s.name.toLowerCase() === r.shiftName!.toLowerCase())!.id : null };
-      if (user.role === "HR") data.pfEsiCovered = true;
       const existing = await tx.employee.findUnique({ where: { empCode: data.empCode }, include: { salaries: { orderBy: { effectiveFrom: "desc" }, take: 1 } } });
       // The sheet has no Active or DOL column: an update keeps whatever the employee record says.
       const { active: _a, dol: _d, ...updateData } = data;

@@ -10,7 +10,16 @@ const STATUS: Record<string, [string, string]> = { DRAFT: ["Draft", "chip y"], F
 export default async function PayrollPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const user = await requireUser();
   const { error } = await searchParams;
-  const runs = await prisma.payrollRun.findMany({ orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: { where: { employee: employeeScope(user) }, select: { gross: true, netPay: true, pfEmployee: true, esiEmployee: true } } } });
+  const runs =
+    user.role === "HR"
+      ? await prisma.hrPayrollRun.findMany({
+          orderBy: [{ year: "desc" }, { month: "desc" }],
+          include: { payslips: { select: { gross: true, netPay: true, pfEmployee: true, esiEmployee: true } } },
+        })
+      : await prisma.payrollRun.findMany({
+          orderBy: [{ year: "desc" }, { month: "desc" }],
+          include: { payslips: { where: { employee: employeeScope(user) }, select: { gross: true, netPay: true, pfEmployee: true, esiEmployee: true } } },
+        });
   const now = new Date();
   const last = new Date(now.getFullYear(), now.getMonth() - (now.getDate() < 20 ? 1 : 0), 1);
   const defMonth = ymd(last).slice(0, 7);

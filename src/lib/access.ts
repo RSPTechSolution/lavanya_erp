@@ -13,3 +13,9 @@ export async function getEmployeeForUser(user: Pick<SessionUser, "role">, id: nu
   if (!e) notFound();
   return e;
 }
+
+export async function getHrEmployeeForUser(_user: Pick<SessionUser, "role">, id: number) {
+  const e = await prisma.hrEmployee.findUnique({ where: { id } });
+  if (!e) notFound();
+  return e;
+}

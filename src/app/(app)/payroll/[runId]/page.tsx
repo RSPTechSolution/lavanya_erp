@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { payslipsForUser } from "@/lib/payroll/run";
+import { payslipsForHrRun } from "@/lib/hr/payroll";
 import { inr, monthName } from "@/lib/format";
 import { recalc, finalize, reopen, lock, otherDeduction } from "../actions";
 
@@ -13,11 +14,18 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const user = await requireUser();
   const { runId } = await params;
   const { error } = await searchParams;
-  const run = await prisma.payrollRun.findUnique({ where: { id: Number(runId) } });
+  const isHr = user.role === "HR";
+  const run = isHr
+    ? await prisma.hrPayrollRun.findUnique({ where: { id: Number(runId) } })
+    : await prisma.payrollRun.findUnique({ where: { id: Number(runId) } });
   if (!run) notFound();
-  const slips = await payslipsForUser(user, run.id);
+  const slips = isHr
+    ? (await payslipsForHrRun(run.id)).map((p) => ({ ...p, employeeId: p.hrEmployeeId, employee: p.hrEmployee }))
+    : await payslipsForUser(user, run.id);
   const monthEnd = new Date(run.year, run.month, 0, 23, 59, 59);
-  const noSalary = await prisma.employee.findMany({ where: { ...employeeScope(user), active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: { id: true, name: true, empCode: true } });
+  const noSalary = isHr
+    ? await prisma.hrEmployee.findMany({ where: { active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: { id: true, name: true, empCode: true } })
+    : await prisma.employee.findMany({ where: { ...employeeScope(user), active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: { id: true, name: true, empCode: true } });
   const missed = slips.filter((p) => p.warnings.includes("MISSED_PUNCH"));
   const negative = slips.filter((p) => p.warnings.includes("NEGATIVE_NET"));
   const capped = slips.filter((p) => p.warnings.includes("LOAN_CAPPED"));

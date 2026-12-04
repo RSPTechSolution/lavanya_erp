@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
+import { getHrAttendanceDays, getHrMissedPunches } from "@/lib/hr/attendance";
+import { generateEmployeesAction } from "./employees/actions";
 import { getSettingsMap } from "@/lib/settings";
 import { Icon } from "@/components/Icon";
 import { CountUp, DueRing, Embers, Gauge, GateFeed, MonthChart, PayFlow } from "@/components/Dash";
@@ -19,8 +21,19 @@ function greeting(d: Date) {
 }
 
 /** The month whose payroll is being worked on: last month until it is locked, then this month. */
-async function workingMonth(now: Date) {
+async function workingMonth(now: Date, isHr: boolean) {
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  if (isHr) {
+    const last = await prisma.hrPayrollRun.findUnique({ where: { year_month: { year: prev.getFullYear(), month: prev.getMonth() + 1 } } });
+    if (last && last.status === "LOCKED") {
+      return {
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
+        run: await prisma.hrPayrollRun.findUnique({ where: { year_month: { year: now.getFullYear(), month: now.getMonth() + 1 } } }),
+      };
+    }
+    return { year: prev.getFullYear(), month: prev.getMonth() + 1, run: last };
+  }
   const last = await prisma.payrollRun.findUnique({ where: { year_month: { year: prev.getFullYear(), month: prev.getMonth() + 1 } } });
   if (last && last.status === "LOCKED") return { year: now.getFullYear(), month: now.getMonth() + 1, run: await prisma.payrollRun.findUnique({ where: { year_month: { year: now.getFullYear(), month: now.getMonth() + 1 } } }) };
   return { year: prev.getFullYear(), month: prev.getMonth() + 1, run: last };
@@ -42,39 +55,97 @@ function spark(values: number[]) {
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const user = await requireUser();
+  const isHr = user.role === "HR";
   const scope = employeeScope(user);
   const { view: v } = await searchParams;
   const view: View = v === "all" || v === "ot" ? v : "attention";
   const now = new Date();
   const today = ymd(now);
 
-  const wm = await workingMonth(now);
+  const wm = await workingMonth(now, isHr);
   const mStart = new Date(wm.year, wm.month - 1, 1);
   const mEnd = new Date(wm.year, wm.month, 0);
   const mFrom = ymd(mStart), mTo = ymd(mEnd);
   const monthOver = now > new Date(wm.year, wm.month, 0, 23, 59, 59);
   const twoWeeks = dateRange(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13), now);
 
-  const [settings, employees, todayDays, openMp, openMpAll, loans, lastRun, wmSlips, noUan, noIp, devices, holiday, generalShift, monthDays, recentDays, holidays, recovery, feed] = await Promise.all([
-    getSettingsMap(),
-    prisma.employee.findMany({ where: { ...scope, active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
-    prisma.attendanceDay.findMany({ where: { date: today, employee: scope } }),
-    prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom, lte: mTo }, employee: scope } }),
-    prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom }, employee: scope } }),
-    prisma.loan.findMany({ where: { status: "OPEN", employee: scope }, select: { balance: true, emi: true, employeeId: true } }),
-    prisma.payrollRun.findFirst({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: { where: { employee: scope } } } }),
-    wm.run ? prisma.payslip.findMany({ where: { runId: wm.run.id, employee: scope } }) : Promise.resolve([]),
-    prisma.employee.count({ where: { ...scope, active: true, pfApplicable: true, OR: [{ uan: null }, { uan: "" }] } }),
-    prisma.employee.count({ where: { ...scope, active: true, esiApplicable: true, OR: [{ esiIp: null }, { esiIp: "" }] } }),
-    prisma.device.findMany({ where: { enabled: true }, select: { lastSeen: true } }),
-    prisma.holiday.findUnique({ where: { date: today } }),
-    prisma.shift.findFirst({ orderBy: { id: "asc" } }),
-    prisma.attendanceDay.findMany({ where: { date: { gte: mFrom, lte: mTo }, employee: { ...scope, active: true } }, select: { date: true, status: true, lateMinutes: true, otMinutes: true } }),
-    prisma.attendanceDay.findMany({ where: { date: { gte: twoWeeks[0], lte: today }, employee: { ...scope, active: true } }, select: { date: true, status: true, lateMinutes: true, otMinutes: true } }),
-    prisma.holiday.findMany({ where: { date: { gte: twoWeeks[0] < mFrom ? twoWeeks[0] : mFrom, lte: today > mTo ? today : mTo } } }),
-    prisma.payslip.groupBy({ by: ["runId"], where: { employee: scope, run: { status: { in: ["FINAL", "LOCKED"] } } }, _sum: { loanDeduction: true, advanceDeduction: true } }),
-    gateFeed(user, now),
-  ]);
+  const [settings, employees, todayDays, openMp, openMpAll, loans, lastRun, wmSlips, noUan, noIp, devices, holiday, generalShift, monthDays, recentDays, holidays, recovery, feed, mpMap, runMonths] =
+    await (async () => {
+      if (isHr) {
+        const [s, emps, ls, lr, ws, nu, ni, devs, hol, gs, hols, rec, gf] = await Promise.all([
+          getSettingsMap(),
+          prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
+          prisma.hrLoan.findMany({ where: { status: "OPEN" }, select: { balance: true, emi: true, hrEmployeeId: true } }),
+          prisma.hrPayrollRun.findFirst({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: true } }),
+          wm.run ? prisma.hrPayslip.findMany({ where: { runId: wm.run.id } }) : Promise.resolve([]),
+          prisma.hrEmployee.count({ where: { active: true, pfApplicable: true, OR: [{ uan: null }, { uan: "" }] } }),
+          prisma.hrEmployee.count({ where: { active: true, esiApplicable: true, OR: [{ esiIp: null }, { esiIp: "" }] } }),
+          prisma.device.findMany({ where: { enabled: true }, select: { lastSeen: true } }),
+          prisma.holiday.findUnique({ where: { date: today } }),
+          prisma.shift.findFirst({ orderBy: { id: "asc" } }),
+          prisma.holiday.findMany({ where: { date: { gte: twoWeeks[0] < mFrom ? twoWeeks[0] : mFrom, lte: today > mTo ? today : mTo } } }),
+          prisma.hrPayslip.groupBy({ by: ["runId"], where: { run: { status: { in: ["FINAL", "LOCKED"] } } }, _sum: { loanDeduction: true, advanceDeduction: true } }),
+          gateFeed(user, now),
+        ]);
+        const [td, md, rd, mpList, rm] = await Promise.all([
+          getHrAttendanceDays(emps, { date: today }),
+          getHrAttendanceDays(emps, { from: mFrom, to: mTo }),
+          getHrAttendanceDays(emps, { from: twoWeeks[0], to: today }),
+          getHrMissedPunches(emps, { from: mFrom }),
+          prisma.hrPayrollRun.findMany({ where: { id: { in: rec.map((r) => r.runId) } }, select: { id: true, year: true, month: true } }),
+        ]);
+        const mpByDayMap = new Map<string, number>();
+        for (const d of mpList) {
+          if (d.date >= twoWeeks[7]) mpByDayMap.set(d.date, (mpByDayMap.get(d.date) ?? 0) + 1);
+        }
+        return [
+          s,
+          emps,
+          td.map((d) => ({ ...d, employeeId: d.hrEmployeeId })),
+          mpList.filter((d) => d.date <= mTo).length,
+          mpList.length,
+          ls.map((l) => ({ balance: l.balance, emi: l.emi, employeeId: l.hrEmployeeId })),
+          lr,
+          ws,
+          nu,
+          ni,
+          devs,
+          hol,
+          gs,
+          md,
+          rd,
+          hols,
+          rec,
+          gf,
+          mpByDayMap,
+          rm,
+        ] as const;
+      }
+
+      const [s, emps, td, om, oma, ls, lr, ws, nu, ni, devs, hol, gs, md, rd, hols, rec, gf, mpByDay] = await Promise.all([
+        getSettingsMap(),
+        prisma.employee.findMany({ where: { ...scope, active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
+        prisma.attendanceDay.findMany({ where: { date: today, employee: scope } }),
+        prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom, lte: mTo }, employee: scope } }),
+        prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom }, employee: scope } }),
+        prisma.loan.findMany({ where: { status: "OPEN", employee: scope }, select: { balance: true, emi: true, employeeId: true } }),
+        prisma.payrollRun.findFirst({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: { where: { employee: scope } } } }),
+        wm.run ? prisma.payslip.findMany({ where: { runId: wm.run.id, employee: scope } }) : Promise.resolve([]),
+        prisma.employee.count({ where: { ...scope, active: true, pfApplicable: true, OR: [{ uan: null }, { uan: "" }] } }),
+        prisma.employee.count({ where: { ...scope, active: true, esiApplicable: true, OR: [{ esiIp: null }, { esiIp: "" }] } }),
+        prisma.device.findMany({ where: { enabled: true }, select: { lastSeen: true } }),
+        prisma.holiday.findUnique({ where: { date: today } }),
+        prisma.shift.findFirst({ orderBy: { id: "asc" } }),
+        prisma.attendanceDay.findMany({ where: { date: { gte: mFrom, lte: mTo }, employee: { ...scope, active: true } }, select: { date: true, status: true, lateMinutes: true, otMinutes: true } }),
+        prisma.attendanceDay.findMany({ where: { date: { gte: twoWeeks[0], lte: today }, employee: { ...scope, active: true } }, select: { date: true, status: true, lateMinutes: true, otMinutes: true } }),
+        prisma.holiday.findMany({ where: { date: { gte: twoWeeks[0] < mFrom ? twoWeeks[0] : mFrom, lte: today > mTo ? today : mTo } } }),
+        prisma.payslip.groupBy({ by: ["runId"], where: { employee: scope, run: { status: { in: ["FINAL", "LOCKED"] } } }, _sum: { loanDeduction: true, advanceDeduction: true } }),
+        gateFeed(user, now),
+        prisma.attendanceDay.groupBy({ by: ["date"], where: { status: "MP", date: { gte: twoWeeks[7] }, employee: scope }, _count: true }),
+      ]);
+      const rm = await prisma.payrollRun.findMany({ where: { id: { in: rec.map((r) => r.runId) } }, select: { id: true, year: true, month: true } });
+      return [s, emps, td, om, oma, ls, lr, ws, nu, ni, devs, hol, gs, md, rd, hols, rec, gf, new Map(mpByDay.map((r) => [r.date, r._count])), rm] as const;
+    })();
 
   // Today
   const rec = new Map(todayDays.map((d) => [d.employeeId, d]));
@@ -112,11 +183,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const rateDelta = rate != null && prevRate != null ? rate - prevRate : null;
   const presentSpark = spark(thisWeek.filter((p) => !p.off).map((p) => p.present));
   const otSpark = spark(thisWeek.map((p) => p.otMinutes));
-  const mpByDay = await prisma.attendanceDay.groupBy({ by: ["date"], where: { status: "MP", date: { gte: twoWeeks[7] }, employee: scope }, _count: true });
-  const mpMap = new Map(mpByDay.map((r) => [r.date, r._count]));
   const mpBars = twoWeeks.slice(7).map((d) => mpMap.get(d) ?? 0);
   const mpMax = Math.max(1, ...mpBars);
-  const runMonths = await prisma.payrollRun.findMany({ where: { id: { in: recovery.map((r) => r.runId) } }, select: { id: true, year: true, month: true } });
   const recoverySeries = recovery
     .map((r) => ({ key: (runMonths.find((m) => m.id === r.runId)?.year ?? 0) * 12 + (runMonths.find((m) => m.id === r.runId)?.month ?? 0), v: (r._sum.loanDeduction ?? 0) + (r._sum.advanceDeduction ?? 0) }))
     .sort((a, b) => a.key - b.key)
@@ -185,8 +253,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {nudge}
           </p>
           <div className="actions">
+            {isHr && headcount === 0 && <form action={generateEmployeesAction}><button className="btn p">Generate Employee</button></form>}
             {openMpAll > 0 && <Link className="btn p" href="/attendance/exceptions">Fix {openMpAll} missed {openMpAll === 1 ? "punch" : "punches"}</Link>}
-            <Link className={`btn${openMpAll ? "" : " p"}`} href="/payroll">Run payroll</Link>
+            <Link className={`btn${openMpAll || (isHr && headcount === 0) ? "" : " p"}`} href="/payroll">Run payroll</Link>
             <Link className="btn" href={`/attendance?date=${today}`}>Add attendance</Link>
             <form action="/employees" style={{ position: "relative", width: 230 }}>
               <span style={{ position: "absolute", left: 11, top: 11, color: "var(--s4)" }}><Icon name="search" size={16} /></span>
@@ -286,7 +355,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
         </div>
         {rows.length === 0 ? (
-          <div className="empty"><b>{headcount === 0 ? "No employees yet" : view === "ot" ? "No overtime today" : "Nothing needs attention"}</b>{headcount === 0 ? <><Link href="/employees/import">Import employees</Link> from Excel to get started.</> : "Everyone punched in and out normally."}</div>
+          <div className="empty">
+            <b>{headcount === 0 ? (isHr ? "No HR employees generated yet" : "No employees yet") : view === "ot" ? "No overtime today" : "Nothing needs attention"}</b>
+            {headcount === 0 ? (
+              isHr ? (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
+                  <span>Generate PF/ESI employees from the main table to manage them separately.</span>
+                  <form action={generateEmployeesAction}><button className="btn p">Generate Employee</button></form>
+                </div>
+              ) : (
+                <><Link href="/employees/import">Import employees</Link> from Excel to get started.</>
+              )
+            ) : (
+              "Everyone punched in and out normally."
+            )}
+          </div>
         ) : (
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>Code</th><th>Employee</th><th>Department</th><th>In</th><th>Out</th><th>Worked</th><th>Status</th></tr></thead>

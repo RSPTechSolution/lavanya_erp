@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { employeeScope, getEmployeeForUser } from "@/lib/access";
+import { employeeScope, getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { inr, ymd } from "@/lib/format";
 
@@ -10,12 +10,23 @@ async function addLoan(form: FormData) {
   "use server";
   const user = await requireUser();
   const employeeId = Number(form.get("employeeId"));
-  await getEmployeeForUser(user, employeeId);
   const type = form.get("type") === "ADVANCE" ? "ADVANCE" : "LOAN";
   const amount = Number(form.get("amount"));
   const emi = type === "ADVANCE" && !Number(form.get("emi")) ? amount : Number(form.get("emi"));
   const startMonth = String(form.get("startMonth"));
   if (!(amount > 0) || !(emi > 0) || !/^\d{4}-\d{2}$/.test(startMonth)) return;
+
+  if (user.role === "HR") {
+    await getHrEmployeeForUser(user, employeeId);
+    const l = await prisma.hrLoan.create({
+      data: { hrEmployeeId: employeeId, type, amount, emi: Math.min(emi, amount), startMonth, balance: amount, remarks: String(form.get("remarks") ?? "") || null },
+    });
+    await audit(user.id, "HrLoan", l.id, "CREATE", { hrEmployeeId: employeeId, type, amount, emi, startMonth });
+    revalidatePath("/loans");
+    return;
+  }
+
+  await getEmployeeForUser(user, employeeId);
   const l = await prisma.loan.create({ data: { employeeId, type, amount, emi: Math.min(emi, amount), startMonth, balance: amount, remarks: String(form.get("remarks") ?? "") || null } });
   await audit(user.id, "Loan", l.id, "CREATE", { employeeId, type, amount, emi, startMonth });
   revalidatePath("/loans");
@@ -25,6 +36,14 @@ async function closeLoan(form: FormData) {
   "use server";
   const user = await requireUser();
   const id = Number(form.get("id"));
+  if (user.role === "HR") {
+    const l = await prisma.hrLoan.findUniqueOrThrow({ where: { id } });
+    await getHrEmployeeForUser(user, l.hrEmployeeId);
+    await prisma.hrLoan.update({ where: { id }, data: { status: "CLOSED" } });
+    await audit(user.id, "HrLoan", id, "UPDATE", { status: "CLOSED", balanceWrittenOff: l.balance });
+    revalidatePath("/loans");
+    return;
+  }
   const l = await prisma.loan.findUniqueOrThrow({ where: { id } });
   await getEmployeeForUser(user, l.employeeId);
   await prisma.loan.update({ where: { id }, data: { status: "CLOSED" } });
@@ -36,10 +55,19 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   const sp = await searchParams;
   const show = sp.show ?? "open";
-  const [employees, loans] = await Promise.all([
-    prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true } }),
-    prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true }, orderBy: { createdAt: "desc" } }),
-  ]);
+  const [employees, loans] = await (async () => {
+    if (user.role === "HR") {
+      const [emps, ls] = await Promise.all([
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true } }),
+        prisma.hrLoan.findMany({ where: show === "open" ? { status: "OPEN" } : {}, include: { hrEmployee: true, repayments: true }, orderBy: { createdAt: "desc" } }),
+      ]);
+      return [emps, ls.map((l) => ({ ...l, employeeId: l.hrEmployeeId, employee: l.hrEmployee }))] as const;
+    }
+    return Promise.all([
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true } }),
+      prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true }, orderBy: { createdAt: "desc" } }),
+    ]);
+  })();
   const outstanding = loans.filter((l) => l.status === "OPEN").reduce((t, l) => t + l.balance, 0);
   const thisMonth = ymd(new Date()).slice(0, 7);
   return (
