@@ -1,15 +1,12 @@
 import { prisma } from "@/lib/db";
 import { getSettingsMap } from "@/lib/settings";
 import { isMonthLocked } from "@/lib/payroll/lock";
-import { deriveDay, type ShiftRule } from "./derive";
+import { deriveDay, punchesForDay, type ShiftRule } from "./derive";
+import { addDays } from "./dates";
 
 export const DEFAULT_SHIFT: ShiftRule = { start: "09:00", end: "17:00", fullDayHours: 8, halfDayHours: 4, graceMinutes: 15, otAllowed: false, otAfterHours: 8 };
 
-export function addDays(date: string, n: number): string {
-  const d = new Date(`${date}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+export { addDays };
 
 /** Punches that belong to a shift day. Night shifts (end before start) take punches from noon to next noon. */
 export function shiftWindow(date: string, shift: ShiftRule): [Date, Date] {
@@ -40,7 +37,7 @@ export async function rebuildDays(employeeId: number, from: string, to: string):
     const prev = existing.get(date);
     if (prev?.manualOverride) continue;
     const [a, b] = shiftWindow(date, shift);
-    const mine = punches.filter((p) => p.timestamp >= a && p.timestamp < b).map((p) => p.timestamp);
+    const mine = punchesForDay(punches.filter((p) => p.timestamp >= a && p.timestamp < b));
     if (mine.length === 0) {
       if (prev) await prisma.attendanceDay.delete({ where: { id: prev.id } });
       continue;

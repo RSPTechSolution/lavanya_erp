@@ -59,3 +59,13 @@ export function deriveDay(punches: Date[], shift: ShiftRule, date: string, isHol
   if (offDay) return { inTime, outTime, workedMinutes: worked, otMinutes: ot, lateMinutes: 0, status: offDay };
   return { inTime, outTime, workedMinutes: worked, otMinutes: ot, lateMinutes: late, status };
 }
+
+/**
+ * The punches a day is worked out from. When both times were typed by hand they replace the machine's
+ * for that day; otherwise a typed later in-time would lose to the earlier machine punch and never stick.
+ * A single typed punch only fills the missing side (a forgotten out-punch), so it joins the machine's.
+ */
+export function punchesForDay(punches: { timestamp: Date; source: string }[]): Date[] {
+  const manual = punches.filter((p) => p.source === "MANUAL");
+  return (manual.length >= 2 ? manual : punches).map((p) => p.timestamp);
+}

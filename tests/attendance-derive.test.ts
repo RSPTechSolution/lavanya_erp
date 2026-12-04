@@ -42,3 +42,25 @@ describe("deriveDay", () => {
     expect(deriveDay([t("09:00"), new Date(`${D}T09:00:20`)], shift, D, false, false).status).toBe("MP");
   });
 });
+
+describe("punchesForDay: times typed by hand win over the machine for that day", () => {
+  const t = (hm: string) => new Date(`2026-11-03T${hm}:00`);
+  it("uses only the typed punches when both times were typed", async () => {
+    const { punchesForDay } = await import("@/lib/attendance/derive");
+    const got = punchesForDay([
+      { timestamp: t("08:48"), source: "DEVICE" },
+      { timestamp: t("17:09"), source: "DEVICE" },
+      { timestamp: t("09:00"), source: "MANUAL" },
+      { timestamp: t("18:00"), source: "MANUAL" },
+    ]);
+    expect(got.map((d) => d.getHours() * 60 + d.getMinutes())).toEqual([540, 1080]);
+  });
+  it("adds a single typed punch to the machine's, to fill a missed out-punch", async () => {
+    const { punchesForDay } = await import("@/lib/attendance/derive");
+    expect(punchesForDay([{ timestamp: t("08:48"), source: "DEVICE" }, { timestamp: t("17:30"), source: "MANUAL" }])).toHaveLength(2);
+  });
+  it("uses the machine punches when nothing was typed", async () => {
+    const { punchesForDay } = await import("@/lib/attendance/derive");
+    expect(punchesForDay([{ timestamp: t("08:48"), source: "DEVICE" }, { timestamp: t("17:09"), source: "DEVICE" }])).toHaveLength(2);
+  });
+});

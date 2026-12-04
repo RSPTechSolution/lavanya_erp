@@ -4,9 +4,9 @@ import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { getHrAttendanceDays } from "@/lib/hr/attendance";
 import { isMonthLocked } from "@/lib/payroll/lock";
-import { addDays } from "@/lib/attendance/rebuild";
 import { fmtTime, fmtMinutes, ymd } from "@/lib/format";
 import { DayRow, type DayRowData } from "./DayRow";
+import { DateNav } from "./DateNav";
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string }> }) {
   const user = await requireUser();
@@ -54,9 +54,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       <div className="ph-head">
         <div><h1>Attendance</h1><div className="sub">{nice}{holiday ? ` · Holiday: ${holiday.name}` : ""}</div></div>
         <span className="sp" />
-        <Link className="btn" href={`?date=${addDays(date, -1)}&show=${show}`} aria-label="Previous day">←</Link>
-        <form><input className="input" type="date" name="date" defaultValue={date} style={{ width: 160 }} aria-label="Date" /><input type="hidden" name="show" value={show} /></form>
-        <Link className="btn" href={`?date=${addDays(date, 1)}&show=${show}`} aria-label="Next day">→</Link>
+        <DateNav date={date} show={show} />
         <Link className="btn" href={`/attendance/monthly?month=${date.slice(0, 7)}`}>Monthly grid</Link>
         <Link className="btn" href="/attendance/exceptions">Exceptions</Link>
       </div>

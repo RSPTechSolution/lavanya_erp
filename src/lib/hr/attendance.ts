@@ -2,7 +2,7 @@ import type { DayStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSettingsMap } from "@/lib/settings";
 import { isMonthLocked } from "@/lib/payroll/lock";
-import { deriveDay, type ShiftRule } from "@/lib/attendance/derive";
+import { deriveDay, punchesForDay, type ShiftRule } from "@/lib/attendance/derive";
 import { addDays, DEFAULT_SHIFT, shiftWindow } from "@/lib/attendance/rebuild";
 
 export type HrEmployeeRef = {
@@ -246,7 +246,7 @@ export async function rebuildHrDays(hrEmployeeId: number, from: string, to: stri
   ]);
 
   const byDateExisting = new Map(existing.map((d) => [d.date, d]));
-  const allPunches = [...hrPunches.map((p) => p.timestamp), ...mainDevicePunches.map((p) => p.timestamp)];
+  const allPunches = [...hrPunches, ...mainDevicePunches].map((p) => ({ timestamp: p.timestamp, source: p.source }));
   const lockCache = new Map<string, boolean>();
 
   for (let date = from; date <= to; date = addDays(date, 1)) {
@@ -256,7 +256,7 @@ export async function rebuildHrDays(hrEmployeeId: number, from: string, to: stri
     const prev = byDateExisting.get(date);
     if (prev?.manualOverride) continue;
     const [a, b] = shiftWindow(date, shift);
-    const mine = allPunches.filter((ts) => ts >= a && ts < b);
+    const mine = punchesForDay(allPunches.filter((p) => p.timestamp >= a && p.timestamp < b));
     if (mine.length === 0) {
       if (prev) await prisma.hrAttendanceDay.delete({ where: { id: prev.id } });
       continue;

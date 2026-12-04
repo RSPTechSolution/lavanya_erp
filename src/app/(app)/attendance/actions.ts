@@ -6,6 +6,7 @@ import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { assertMonthOpen, MonthLockedError } from "@/lib/payroll/lock";
 import { rebuildDays, shiftWindow, DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
+import { typedPunchTimes } from "@/lib/attendance/dates";
 import { rebuildHrDays } from "@/lib/hr/attendance";
 
 export type RowState = { error?: string; ok?: boolean } | undefined;
@@ -32,18 +33,13 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
 
     const [a, b] = shiftWindow(date, shift);
     const night = shift.end < shift.start;
-    const toTs = (hhmm: string, isOut: boolean) => {
-      const base = new Date(`${date}T${hhmm}:00`);
-      if (night && isOut && hhmm < shift.start) base.setDate(base.getDate() + 1);
-      return base;
-    };
     if (inT && outT && !night && outT <= inT) return { error: "Out time must be after in time." };
+    const typed = typedPunchTimes(date, inT, outT, shift);
+    const times = [typed.in, typed.out].filter((t): t is Date => t !== null);
 
     if (isHr) {
       await prisma.hrPunch.deleteMany({ where: { hrEmployeeId: employeeId, source: "MANUAL", timestamp: { gte: a, lt: b } } });
-      for (const [v, isOut] of [[inT, false], [outT, true]] as const) {
-        if (!/^\d{2}:\d{2}$/.test(v)) continue;
-        const ts = toTs(v, isOut);
+      for (const ts of times) {
         const dupe = await prisma.hrPunch.findUnique({ where: { hrEmployeeId_timestamp: { hrEmployeeId: employeeId, timestamp: ts } } });
         if (!dupe) await prisma.hrPunch.create({ data: { hrEmployeeId: employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id } });
       }
@@ -66,9 +62,7 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
     // ADMIN path: main Punch & AttendanceDay tables (unchanged)
     // Replace this day's manual punches with what was typed; device punches stay untouched.
     await prisma.punch.deleteMany({ where: { employeeId, source: "MANUAL", timestamp: { gte: a, lt: b } } });
-    for (const [v, isOut] of [[inT, false], [outT, true]] as const) {
-      if (!/^\d{2}:\d{2}$/.test(v)) continue;
-      const ts = toTs(v, isOut);
+    for (const ts of times) {
       const dupe = await prisma.punch.findUnique({ where: { employeeId_timestamp: { employeeId, timestamp: ts } } });
       if (!dupe) await prisma.punch.create({ data: { employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id } });
     }
