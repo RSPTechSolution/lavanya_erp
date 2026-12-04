@@ -40,6 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div><b>{user.name}</b>{user.role === "ADMIN" ? "Admin · all employees" : "HR · PF/ESI employees"}</div>
           <form action={logout}><button title="Sign out">Sign out</button></form>
         </div>
+        <div className="stripes" aria-hidden="true"><i className="o" /><i className="s" /></div>
       </aside>
       <main className="main">{children}</main>
     </div>

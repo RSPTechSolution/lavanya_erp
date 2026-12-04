@@ -9,7 +9,7 @@ import { monthName, fmtMinutes, ymd } from "@/lib/format";
 const CELL: Record<string, { t: string; bg: string; c: string }> = {
   P: { t: "P", bg: "var(--sage-l)", c: "var(--sage-d)" },
   HD: { t: "½", bg: "var(--amber-l)", c: "var(--amber-d)" },
-  L: { t: "L", bg: "#e8eef7", c: "#3d5a80" },
+  L: { t: "L", bg: "#6f9ad024", c: "#a9c6f0" },
   A: { t: "A", bg: "transparent", c: "var(--s4)" },
   WO: { t: "–", bg: "var(--s1)", c: "var(--s4)" },
   H: { t: "H", bg: "var(--s1)", c: "var(--s5)" },
