@@ -20,7 +20,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     const month = Number(date.slice(5, 7));
     if (isHr) {
       const [emps, lck, hol] = await Promise.all([
-        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" } }),
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
         isMonthLocked(year, month, "HR"),
         prisma.holiday.findUnique({ where: { date } }),
       ]);
@@ -28,7 +28,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       return [emps, new Map(days.map((d) => [d.hrEmployeeId, d])), lck, hol] as const;
     }
     const [emps, days, lck, hol] = await Promise.all([
-      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
       prisma.attendanceDay.findMany({ where: { date, employee: employeeScope(user) } }),
       isMonthLocked(year, month, "ADMIN"),
       prisma.holiday.findUnique({ where: { date } }),
@@ -39,6 +39,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     const d = byEmp.get(e.id);
     return {
       employeeId: e.id, empCode: e.empCode, name: e.name, department: e.department,
+      shift: e.shift ? { name: e.shift.name, start: e.shift.start, end: e.shift.end, night: e.shift.end < e.shift.start } : null,
       inTime: d?.inTime ? fmtTime(d.inTime) : "", outTime: d?.outTime ? fmtTime(d.outTime) : "",
       worked: d ? fmtMinutes(d.workedMinutes) : "—", status: d?.status ?? null, override: d?.manualOverride ?? false,
       late: d?.lateMinutes ?? 0, ot: d?.otMinutes ? fmtMinutes(d.otMinutes) : "", remarks: d?.remarks ?? "",

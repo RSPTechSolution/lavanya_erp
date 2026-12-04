@@ -10,6 +10,7 @@ const LABEL: Record<string, [string, string]> = {
 
 export type DayRowData = {
   employeeId: number; empCode: string; name: string; department: string | null;
+  shift: { name: string; start: string; end: string; night: boolean } | null;
   inTime: string; outTime: string; worked: string; status: string | null; override: boolean; late: number; ot: string; remarks: string;
 };
 
@@ -31,7 +32,17 @@ export function DayRow({ r, date, locked }: { r: DayRowData; date: string; locke
   return (
     <tr>
       <td><span className="code">{r.empCode}</span></td>
-      <td><b style={{ fontWeight: 600 }}>{r.name}</b><div className="muted" style={{ fontSize: 12 }}>{r.department ?? ""}</div></td>
+      <td>
+        <b style={{ fontWeight: 600 }}>{r.name}</b>
+        <div className="muted" style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          {r.department ?? ""}
+          {r.shift && r.shift.name !== "General" && (
+            <span className={r.shift.night ? "chip shift-night" : "chip"} title={r.shift.night ? "Shift crosses midnight: an out-time before the in-time is the next morning" : undefined}>
+              {r.shift.night ? "☾ " : ""}{r.shift.name} · {r.shift.start}–{r.shift.end}
+            </span>
+          )}
+        </div>
+      </td>
       <td><input form={fid} className="input sm" type="time" name="in" defaultValue={r.inTime} disabled={locked} style={{ width: 124, padding: "0 8px" }} aria-label={`In time for ${r.name}`} /></td>
       <td><input form={fid} className="input sm" type="time" name="out" defaultValue={r.outTime} disabled={locked} style={{ width: 124, padding: "0 8px" }} aria-label={`Out time for ${r.name}`} /></td>
       <td className="t">{r.worked}</td>
