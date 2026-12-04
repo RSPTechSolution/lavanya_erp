@@ -1,57 +1,42 @@
-import { prisma } from "@/lib/db";
-import { rebuildDays } from "@/lib/attendance/rebuild";
+/** Parsers for what eSSL / ZKTeco machines send in ADMS ("cloud server") push mode. No database access here. */
 
-const MAX_UNMAPPED = 50;
+export type AttlogRecord = { deviceUserId: string; timestamp: string; status: string; verify: string };
 
-export type AttlogRecord = { deviceUserId: string; timestamp: string };
-
-/** ATTLOG body from an eSSL/ZKTeco device in ADMS push mode: "PIN<TAB>YYYY-MM-DD HH:MM:SS<TAB>status<TAB>verify…" per line. */
+/** ATTLOG body: "PIN<TAB>YYYY-MM-DD HH:MM:SS<TAB>status<TAB>verify…" per line. Malformed lines are skipped. */
 export function parseAttlog(body: string): AttlogRecord[] {
   const out: AttlogRecord[] = [];
   for (const line of body.split(/\r?\n/)) {
-    const [pin, ts] = line.split("\t");
-    if (!pin || !ts || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(ts.trim())) continue;
-    out.push({ deviceUserId: pin.trim(), timestamp: ts.trim() });
+    const [pin, ts, status, verify] = line.split("\t");
+    if (!pin?.trim() || !ts || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(ts.trim())) continue;
+    out.push({ deviceUserId: pin.trim(), timestamp: ts.trim(), status: (status ?? "").trim(), verify: (verify ?? "").trim() });
   }
   return out;
 }
 
-/** Store punches from one device push. Unknown devices are registered but ignored until an admin enables them. */
-export async function receiveAttlog(serial: string, body: string): Promise<{ received: number; stored: number; unmapped: string[] }> {
-  const device = await prisma.device.upsert({ where: { serial }, create: { serial, lastSeen: new Date() }, update: { lastSeen: new Date() } });
-  const records = parseAttlog(body);
-  if (!device.enabled) return { received: records.length, stored: 0, unmapped: [] };
-  const pins = [...new Set(records.map((r) => r.deviceUserId))];
-  const employees = await prisma.employee.findMany({ where: { deviceUserId: { in: pins } }, select: { id: true, deviceUserId: true } });
-  const byPin = new Map(employees.map((e) => [e.deviceUserId!, e.id]));
-  const unmapped = pins.filter((p) => !byPin.has(p));
-  const touched = new Map<number, Set<string>>();
-  let stored = 0;
-  const latest = Date.now() + 24 * 60 * 60 * 1000; // a device clock a little fast is fine; days ahead is not
-  for (const r of records) {
-    const employeeId = byPin.get(r.deviceUserId);
-    if (!employeeId) continue;
-    const timestamp = new Date(r.timestamp.replace(" ", "T"));
-    if (isNaN(timestamp.getTime()) || timestamp.getTime() > latest) continue;
-    const exists = await prisma.punch.findUnique({ where: { employeeId_timestamp: { employeeId, timestamp } } });
-    if (exists) continue;
-    await prisma.punch.create({ data: { employeeId, timestamp, source: "DEVICE", deviceSerial: serial } });
-    stored++;
-    if (!touched.has(employeeId)) touched.set(employeeId, new Set());
-    touched.get(employeeId)!.add(r.timestamp.slice(0, 10));
+/** "Key=Value<TAB>Key=Value…" after a leading word such as "USER". */
+function fields(rest: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of rest.split("\t")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
   }
-  for (const [employeeId, dates] of touched) {
-    const sorted = [...dates].sort();
-    // a punch after midnight may close yesterday's night shift, so rebuild from the day before
-    const from = new Date(`${sorted[0]}T00:00:00`);
-    from.setDate(from.getDate() - 1);
-    const f = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, "0")}-${String(from.getDate()).padStart(2, "0")}`;
-    await rebuildDays(employeeId, f, sorted[sorted.length - 1]);
+  return out;
+}
+
+/** USER lines from an OPERLOG (or USERINFO) push: the people enrolled on the machine. Other lines are ignored. */
+export function parseUsers(body: string): { pin: string; name: string }[] {
+  const out: { pin: string; name: string }[] = [];
+  for (const line of body.split(/\r?\n/)) {
+    const m = /^USER\s+(.*)$/.exec(line);
+    if (!m) continue;
+    const f = fields(m[1]);
+    if (f.PIN) out.push({ pin: f.PIN, name: f.Name ?? "" });
   }
-  if (unmapped.length) {
-    const prev = new Set(device.unmappedPins.split(",").filter(Boolean));
-    unmapped.forEach((p) => prev.add(p));
-    await prisma.device.update({ where: { id: device.id }, data: { unmappedPins: [...prev].slice(0, MAX_UNMAPPED).join(",") } });
-  }
-  return { received: records.length, stored, unmapped };
+  return out;
+}
+
+/** How the person was recognised, from the ATTLOG verify column (ZKTeco codes, used by eSSL). */
+export function verifyLabel(code: string): string {
+  const map: Record<string, string> = { "0": "Password", "1": "Finger", "2": "Card", "3": "Password", "4": "Card", "15": "Face", "25": "Palm" };
+  return map[code.trim()] ?? (code.trim() ? `Code ${code.trim()}` : "");
 }

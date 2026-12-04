@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { processDeviceLogs } from "@/lib/essl/device";
 import type { SessionUser } from "@/lib/session";
 import type { parseEmployeeWorkbook } from "./employees";
 
@@ -41,5 +42,7 @@ export async function applyEmployeeImport(rows: Rows, user: Pick<SessionUser, "i
       }
     }
   }, { timeout: 60_000 });
+  const pins = rows.map((r) => r.employee.deviceUserId).filter((p): p is string => !!p);
+  if (pins.length) await processDeviceLogs({ pins });
   return { created, updated, effectiveFrom };
 }

@@ -242,7 +242,7 @@ export function GateFeed({ initial }: { initial: Feed }) {
           {feed.items.map((p, i) => (
             <li key={p.id} style={{ animationDelay: `${0.5 + i * 0.08}s` }}>
               <i className="av" style={{ background: AV[p.employeeId % AV.length] }}>{p.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</i>
-              <div>{p.name}<br /><span>{p.dept} · {p.kind}</span></div>
+              <div>{p.name}<br /><span>{p.dept} · {p.kind}{p.via ? ` · ${p.via}` : ""}</span></div>
               <time>{p.time}</time>
             </li>
           ))}

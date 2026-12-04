@@ -1,4 +1,5 @@
 "use server";
+import { processDeviceLogs } from "@/lib/essl/device";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -42,11 +43,14 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
       if (String(b ?? "") !== String(v ?? "")) changes[k] = { from: b, to: v };
     }
     await audit(user.id, "Employee", id, "UPDATE", changes);
+    // punches the machine sent for this ID before it was linked are applied now
+    if (data.deviceUserId) await processDeviceLogs({ pins: [data.deviceUserId] });
     revalidatePath(`/employees/${id}`);
     return { ok: "Saved." };
   }
   const e = await prisma.employee.create({ data });
   await audit(user.id, "Employee", e.id, "CREATE", data);
+  if (data.deviceUserId) await processDeviceLogs({ pins: [data.deviceUserId] });
   redirect(`/employees/${e.id}?tab=salary`);
 }
 

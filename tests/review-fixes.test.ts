@@ -5,7 +5,7 @@ import { applyEmployeeImport } from "@/lib/excel/applyImport";
 import { createOrRefreshRun, finalizeRun, setOtherDeduction } from "@/lib/payroll/run";
 import { calcPayslip, DEFAULT_RATES } from "@/lib/payroll/calc";
 import { deriveDay } from "@/lib/attendance/derive";
-import { receiveAttlog } from "@/lib/essl/parse";
+import { receiveAttlog, unknownUsers } from "@/lib/essl/device";
 import { makeEmployee, ADMIN, HR } from "./helpers";
 
 const SAL = { basic: 26000, da: 0, hra: 0, conveyance: 0, otherAllowance: 0, otRatePerHour: 0 };
@@ -117,8 +117,10 @@ describe("I2: device pushes are bounded", () => {
   it("keeps the unknown-ID list short", async () => {
     await prisma.device.create({ data: { serial: "DEV-SPAM", enabled: true } });
     const body = Array.from({ length: 200 }, (_, i) => `${90000 + i}\t2026-12-01 09:00:00\t0\t15`).join("\n");
+    await prisma.deviceUser.create({ data: { serial: "DEV-SPAM", pin: "90001", name: "Known Name" } });
     await receiveAttlog("DEV-SPAM", body);
-    const d = await prisma.device.findUniqueOrThrow({ where: { serial: "DEV-SPAM" } });
-    expect(d.unmappedPins.split(",").length).toBeLessThanOrEqual(50);
+    const list = await unknownUsers("DEV-SPAM");
+    expect(list.length).toBe(50);
+    expect(list.find((u) => u.pin === "90001")).toMatchObject({ name: "Known Name", waiting: 1 });
   });
 });

@@ -237,6 +237,55 @@ model Device {
   enabled  Boolean   @default(false)
   lastSeen DateTime?
   unmappedPins String @default("")
+  attlogStamp  String    @default("None") // last ATTLOG stamp the device reported; sent back so it does not resend everything
+  operlogStamp String    @default("None")
+  info         String    @default("") // firmware details from the handshake
+  lastPunchAt  DateTime? // device-clock time of the newest punch it sent
+  clockOffset  Int? // minutes the device clock is ahead (+) or behind (-) this PC, from real-time punches
+}
+
+/// Every attendance line a device sends, kept as received. Lines become Punches once the device
+/// is switched on and the user ID belongs to an employee; until then they wait here.
+model DeviceLog {
+  id          Int       @id @default(autoincrement())
+  serial      String
+  pin         String
+  timestamp   String // device local time, "YYYY-MM-DD HH:MM:SS"
+  status      String    @default("")
+  verify      String    @default("")
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  employeeId  Int?
+
+  @@unique([serial, pin, timestamp])
+  @@index([processedAt])
+  @@index([pin])
+}
+
+/// Users enrolled on a device, as the device reports them.
+model DeviceUser {
+  id        Int      @id @default(autoincrement())
+  serial    String
+  pin       String
+  name      String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@unique([serial, pin])
+}
+
+/// Commands waiting for a device to collect on its next poll.
+model DeviceCommand {
+  id        Int       @id @default(autoincrement())
+  serial    String
+  command   String
+  label     String    @default("")
+  status    String    @default("QUEUED") // QUEUED | SENT | DONE | FAILED
+  result    String?
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  doneAt    DateTime?
+
+  @@index([serial, status])
 }
 
 model AuditLog {

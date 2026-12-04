@@ -49,14 +49,16 @@ Sign in as **admin** with password **admin123**. You must choose a new password 
 4. **PF / ESI filings**: download the ECR (upload it to the EPFO portal) and the ESI file (upload it to the ESIC portal) by the 15th.
 5. Admin **locks** the month. A locked month's attendance and payroll can no longer change.
 
-## eSSL face machines
+## eSSL face/finger machines
 
-The machines push punches to this app by themselves (ADMS / cloud server mode). No software is needed on the machine side.
+The machines push punches to this app by themselves (ADMS / cloud server mode). No software is needed on the machine side. **Step-by-step setup and test checklist: [docs/device-setup-guide.md](docs/device-setup-guide.md).**
 
 1. On the machine: **Menu → Comm. → Cloud Server Setting** (called ADMS on some models).
-2. Server address = the office PC's IP, port = `3000`, HTTPS off, domain name off.
-3. Restart the machine. Within a minute it appears under **eSSL devices**. Tick **Receive punches** for it. Punches from a machine that is not ticked are ignored.
-4. User IDs that the machine sends but no employee has are listed on the devices page. Fix them by setting the employee's *Device user ID*.
+2. Server address and port = what the **eSSL devices** page shows under "Type this into the machine". HTTPS off, domain name off. Allow the port through Windows Firewall with `scriptsllow-device-port.ps1` (run as administrator).
+3. Restart the machine. Within a minute it appears under **eSSL devices**. Tick **Receive punches** for it. Punches it sends before that are kept and applied when you tick it.
+4. User IDs the machine sends that no employee has are listed on the devices page with the name from the machine. **Link** them to an employee and their waiting punches go into attendance.
+5. From the devices page you can also ask a machine to resend punches since a date, send its user list, or receive every employee's ID and name ready for face/finger enrolment. "What the machines sent" at the bottom shows each request, for troubleshooting.
+6. No machine yet? `npm run device:fake -- --server http://localhost:3000` runs a pretend one (type `p 1012` to punch).
 
 The office PC needs a fixed IP (set it in the router or in Windows), or the machines lose it after a restart.
 
