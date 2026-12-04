@@ -4,7 +4,7 @@ import { isMonthLocked } from "@/lib/payroll/lock";
 import { belongsToDay, deriveDay, punchesForDay, type ShiftRule } from "./derive";
 import { addDays } from "./dates";
 
-export const DEFAULT_SHIFT: ShiftRule = { start: "09:00", end: "17:00", fullDayHours: 8, halfDayHours: 4, graceMinutes: 15, otAllowed: false, otAfterHours: 8 };
+export const DEFAULT_SHIFT: ShiftRule = { start: "09:00", end: "17:00", fullDayHours: 8, halfDayHours: 4, graceMinutes: 15, otAllowed: false, otAfterHours: 8, breakMinutes: 30 };
 
 export { addDays };
 

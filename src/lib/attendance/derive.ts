@@ -8,6 +8,8 @@ export type ShiftRule = {
   graceMinutes: number;
   otAllowed: boolean;
   otAfterHours: number;
+  /** Unpaid break taken out of the day, e.g. 30 for lunch. Left out = no break. */
+  breakMinutes?: number;
 };
 
 export type DerivedDay = {
@@ -21,6 +23,17 @@ export type DerivedDay = {
 
 /** Punches closer than this are the same punch (people press twice). */
 const DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
+
+/** The break is taken only after this much time in (Factories Act: rest after 5 hours of work). */
+const BREAK_AFTER_MINUTES = 5 * 60;
+
+/**
+ * Minutes worked from the time between first in and last out, less the shift's break. Nobody short of
+ * 5 hours loses anything, and just past 5 hours only the extra is taken, so a few minutes more never pays less.
+ */
+export function workedAfterBreak(spanMinutes: number, breakMinutes = 0): number {
+  return spanMinutes - Math.min(breakMinutes, Math.max(0, spanMinutes - BREAK_AFTER_MINUTES));
+}
 
 function at(date: string, hhmm: string): Date {
   return new Date(`${date}T${hhmm}:00`);
@@ -52,7 +65,7 @@ export function deriveDay(punches: Date[], shift: ShiftRule, date: string, isHol
     return { inTime, outTime: null, workedMinutes: 0, otMinutes: 0, lateMinutes: offDay ? 0 : late, status: offDay ?? "MP" };
   }
   const outTime = distinct[distinct.length - 1];
-  const worked = Math.round((outTime.getTime() - inTime.getTime()) / 60_000);
+  const worked = workedAfterBreak(Math.round((outTime.getTime() - inTime.getTime()) / 60_000), shift.breakMinutes);
   const ot = shift.otAllowed ? Math.max(0, worked - Math.round(shift.otAfterHours * 60)) : 0;
   const status: DayStatus = worked >= presentThresholdMinutes(shift) ? "P" : worked >= shift.halfDayHours * 60 ? "HD" : "A";
   // Coming in on a paid day off is recorded but never makes the day worth less than staying home.

@@ -67,6 +67,7 @@ model Shift {
   graceMinutes  Int        @default(15)
   otAllowed     Boolean    @default(false)
   otAfterHours  Float        @default(8)
+  breakMinutes  Int          @default(30) // unpaid break taken out of the day's hours
   employees     Employee[]
   hrEmployees   HrEmployee[]
 }

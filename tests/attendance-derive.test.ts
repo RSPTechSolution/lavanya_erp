@@ -64,3 +64,25 @@ describe("punchesForDay: times typed by hand win over the machine for that day",
     expect(punchesForDay([{ timestamp: t("08:48"), source: "DEVICE" }, { timestamp: t("17:09"), source: "DEVICE" }])).toHaveLength(2);
   });
 });
+
+describe("deriveDay with a break", () => {
+  const withBreak: ShiftRule = { ...shift, breakMinutes: 30 };
+  it("takes the break out of a full day", () => {
+    expect(deriveDay([t("09:00"), t("17:00")], withBreak, D, false, false)).toMatchObject({ workedMinutes: 450, status: "P", otMinutes: 0 });
+  });
+  it("counts overtime after the break is taken out", () => {
+    expect(deriveDay([t("09:00"), t("19:00")], withBreak, D, false, false).otMinutes).toBe(90);
+  });
+  it("takes nothing from a stay of 5 hours or less", () => {
+    expect(deriveDay([t("09:00"), t("13:30")], withBreak, D, false, false)).toMatchObject({ workedMinutes: 270, status: "HD" });
+    expect(deriveDay([t("09:00"), t("14:00")], withBreak, D, false, false).workedMinutes).toBe(300);
+  });
+  it("takes only the time past 5 hours when that is less than the break", () => {
+    expect(deriveDay([t("09:00"), t("14:10")], withBreak, D, false, false).workedMinutes).toBe(300);
+    expect(deriveDay([t("09:00"), t("14:40")], withBreak, D, false, false).workedMinutes).toBe(310);
+  });
+  it("night shift loses the break too", () => {
+    const night = { ...withBreak, start: "21:00", end: "05:00" };
+    expect(deriveDay([t("21:00"), t("05:00", "2026-12-03")], night, D, false, false).workedMinutes).toBe(450);
+  });
+});
