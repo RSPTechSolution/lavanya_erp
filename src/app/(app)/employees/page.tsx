@@ -113,7 +113,7 @@ export default async function EmployeesPage({
                     <td><span className="code">{e.empCode}</span></td>
                     <td><Link className="row-link" href={`/employees/${e.id}`}>{e.name}</Link>{!e.active && <span className="chip g" style={{ marginLeft: 8 }}>Left</span>}</td>
                     <td>{e.department ?? "—"}</td><td>{e.designation ?? "—"}</td>
-                    <td className="t">{e.uan ?? <span className="chip o">Missing</span>}</td>
+                    <td className="t">{e.uan ?? (!e.pfEsiCovered ? "—" : <span className="chip o">Missing</span>)}</td>
                     <td className="t">{e.esiIp ?? "—"}</td>
                     <td className="t r">{gross ? "₹" + gross.toLocaleString("en-IN") : <span className="chip y">No salary</span>}</td>
                     <td>{e.pfEsiCovered ? <span className="chip">Covered</span> : <span className="chip g">Not covered</span>}</td>
