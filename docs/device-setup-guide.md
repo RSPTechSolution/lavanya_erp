@@ -17,7 +17,7 @@ This guide gets the attendance machine sending punches to the payroll app, then 
    ```powershell
    cd D:\lavanya-erp
    npm run build
-   $env:DATABASE_URL="file:./demo.db"; npx next start -p 8081
+   $env:DATABASE_URL="file:./demo.db"; npm start -- -p 8081
    ```
 
    Leave this window open. The app is now running on **port 8081**, which is the port eSSL machines usually use.
@@ -136,7 +136,7 @@ Look at **"What the machines sent"** at the bottom of the eSSL devices page. It 
 
    ```powershell
    cd D:\lavanya-erp
-   npx next start -p 8081
+   npm start -- -p 8081
    ```
 
 3. The machine reconnects by itself and shows up as a new machine. Tick **Receive punches** and Save, then use **Send punches again since** to collect anything punched in the meantime.

@@ -1,4 +1,5 @@
 "use client";
+import { keepValues } from "@/components/keepForm";
 import { useActionState } from "react";
 import { login } from "./actions";
 import { LogoMark } from "@/components/Logo";
@@ -19,7 +20,7 @@ export default function LoginPage() {
         </div>
       </div>
       <div className="login-form">
-        <form action={action}>
+        <form onSubmit={keepValues(action)}>
           <div><h1 style={{ fontSize: 24, margin: 0, letterSpacing: "-.02em" }}>Sign in</h1><p className="muted" style={{ margin: "4px 0 0" }}>Use the account your admin gave you.</p></div>
           {state?.error && <div className="notice err" role="alert">{state.error}</div>}
           <div className="field"><label htmlFor="username">Username</label><input className="input" id="username" name="username" autoComplete="username" required autoFocus /></div>

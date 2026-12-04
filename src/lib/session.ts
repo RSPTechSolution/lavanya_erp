@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "./db";
 
-export type SessionUser = { id: number; name: string; role: "ADMIN" | "HR"; mustChangePassword?: boolean };
+export type SessionUser = { id: number; name: string; role: "ADMIN" | "HR"; mustChangePassword?: boolean; photoAt?: Date | null; designation?: string | null };
 type SessionData = { userId?: number };
 
 const DEV_SECRET = "dev-secret-dev-secret-dev-secret-0000";
@@ -31,9 +31,10 @@ export async function getSession() {
 export async function getSessionUser(): Promise<SessionUser | null> {
   const s = await getSession();
   if (!s.userId) return null;
-  const u = await prisma.user.findUnique({ where: { id: s.userId } });
+  // Never load the photo bytes here: this runs on every page.
+  const u = await prisma.user.findUnique({ where: { id: s.userId }, select: { id: true, name: true, role: true, active: true, mustChangePassword: true, photoAt: true, designation: true } });
   if (!u || !u.active) return null;
-  return { id: u.id, name: u.name, role: u.role, mustChangePassword: u.mustChangePassword };
+  return { id: u.id, name: u.name, role: u.role, mustChangePassword: u.mustChangePassword, photoAt: u.photoAt, designation: u.designation };
 }
 
 export async function requireUser(): Promise<SessionUser> {

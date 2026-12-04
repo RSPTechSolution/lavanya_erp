@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { requireAdmin } from "@/lib/session";
 import { audit } from "@/lib/audit";
+import { updateProfile } from "@/lib/profile";
+import type { ProfileState } from "@/components/ProfileForm";
 
 export async function createUser(_: { error?: string; ok?: string } | undefined, form: FormData) {
   const me = await requireAdmin();
@@ -39,4 +41,24 @@ export async function resetPassword(form: FormData) {
   await prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true } });
   await audit(me.id, "User", id, "UPDATE", { passwordReset: true });
   revalidatePath("/users");
+}
+
+/** Admin edits another user's details, photo and role. An admin cannot change their own role. */
+export async function saveUserProfile(_: ProfileState, form: FormData): Promise<ProfileState> {
+  const me = await requireAdmin();
+  const id = Number(form.get("id"));
+  const s = (k: string) => (typeof form.get(k) === "string" ? (form.get(k) as string) : undefined);
+  const r = await updateProfile(me.id, id, { name: s("name"), email: s("email"), mobile: s("mobile"), designation: s("designation"), photo: s("photo"), removePhoto: s("removePhoto") });
+  if (!r.ok) return { error: r.error, fieldErrors: r.fieldErrors };
+  const role = form.get("role");
+  if (id !== me.id && (role === "ADMIN" || role === "HR")) {
+    const before = await prisma.user.findUniqueOrThrow({ where: { id }, select: { role: true } });
+    if (before.role !== role) {
+      await prisma.user.update({ where: { id }, data: { role } });
+      await audit(me.id, "User", id, "UPDATE", { role: { from: before.role, to: role } });
+    }
+  }
+  revalidatePath("/users");
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }

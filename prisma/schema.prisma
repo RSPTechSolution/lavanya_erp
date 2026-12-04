@@ -46,6 +46,13 @@ model User {
   role               Role       @default(HR)
   active             Boolean    @default(true)
   mustChangePassword Boolean    @default(false)
+  email              String?
+  mobile             String?
+  designation        String?
+  /// Profile photo, resized in the browser to a small square before upload.
+  photo              Bytes?
+  photoType          String?
+  photoAt            DateTime?
   createdAt          DateTime   @default(now())
   auditLogs          AuditLog[]
 }

@@ -1,0 +1,7 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "designation" TEXT;
+ALTER TABLE "User" ADD COLUMN "email" TEXT;
+ALTER TABLE "User" ADD COLUMN "mobile" TEXT;
+ALTER TABLE "User" ADD COLUMN "photo" BLOB;
+ALTER TABLE "User" ADD COLUMN "photoAt" DATETIME;
+ALTER TABLE "User" ADD COLUMN "photoType" TEXT;

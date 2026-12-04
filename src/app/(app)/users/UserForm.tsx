@@ -1,11 +1,12 @@
 "use client";
+import { keepValues } from "@/components/keepForm";
 import { useActionState } from "react";
 import { createUser } from "./actions";
 
 export function UserForm() {
   const [state, action, pending] = useActionState(createUser, undefined);
   return (
-    <form action={action} className="panel-b" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <form key={state?.ok} onSubmit={keepValues(action)} className="panel-b" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {state?.error && <div className="notice err">{state.error}</div>}
       {state?.ok && <div className="notice">{state.ok}</div>}
       <div className="field"><label htmlFor="u-name">Full name</label><input className="input" id="u-name" name="name" required /></div>

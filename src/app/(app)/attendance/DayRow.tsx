@@ -1,4 +1,5 @@
 "use client";
+import { keepValues } from "@/components/keepForm";
 import { useActionState } from "react";
 import { saveDay } from "./actions";
 
@@ -41,7 +42,7 @@ export function DayRow({ r, date, locked }: { r: DayRowData; date: string; locke
         </select>
       </td>
       <td>
-        <form id={fid} action={action} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <form id={fid} onSubmit={keepValues(action)} style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="hidden" name="employeeId" value={r.employeeId} /><input type="hidden" name="date" value={date} />
           <input className="input sm" name="remarks" defaultValue={r.remarks} placeholder="Note" disabled={locked} style={{ width: 96 }} aria-label={`Note for ${r.name}`} />
           <button className="btn sm" disabled={pending || locked}>{pending ? "…" : "Save"}</button>

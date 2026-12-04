@@ -6,6 +6,8 @@ import { employeeScope } from "@/lib/access";
 import { getHrMissedPunches } from "@/lib/hr/attendance";
 import { LogoMark } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
+import { Avatar } from "@/components/Avatar";
+import { RouteProgress } from "@/components/RouteProgress";
 import { logout } from "../login/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -36,12 +38,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       : [];
   return (
     <div className="app">
+      <RouteProgress />
       <aside className="rail">
         <Link href="/" className="brand"><LogoMark /><div><b>lavanya</b><small>INTERNATIONAL</small></div></Link>
         <Nav main={main} monthEnd={monthEnd} admin={admin} />
         <div className="who">
-          <i>{user.name.slice(0, 1).toUpperCase()}</i>
-          <div><b>{user.name}</b>{user.role === "ADMIN" ? "Admin · all employees" : "HR · PF/ESI employees"}</div>
+          <Link href="/profile" className="who-me" title="My profile">
+            <Avatar user={user} size={34} />
+            <div><b>{user.name}</b>{user.designation || (user.role === "ADMIN" ? "Admin · all employees" : "HR · PF/ESI employees")}</div>
+          </Link>
           <form action={logout}><button title="Sign out">Sign out</button></form>
         </div>
         <div className="stripes" aria-hidden="true"><i className="o" /><i className="s" /></div>

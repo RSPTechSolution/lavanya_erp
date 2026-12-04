@@ -1,4 +1,5 @@
 "use client";
+import { keepValues } from "@/components/keepForm";
 import { useActionState } from "react";
 import { saveEmployee, type FormState } from "./actions";
 
@@ -23,7 +24,7 @@ export function EmployeeForm({ employee, shifts, role, section }: { employee: E;
   const e = employee;
   const show = (x: string) => section === "all" || section === x;
   return (
-    <form action={action} className="panel-b" style={{ paddingTop: 16 }}>
+    <form onSubmit={keepValues(action)} className="panel-b" style={{ paddingTop: 16 }}>
       {e.id && <input type="hidden" name="id" value={e.id} />}
       {s?.error && <div className="notice err" style={{ marginBottom: 14 }}>{s.error}</div>}
       {s?.ok && <div className="notice" style={{ marginBottom: 14 }}>{s.ok}</div>}

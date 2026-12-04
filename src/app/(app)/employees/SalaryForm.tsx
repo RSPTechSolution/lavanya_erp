@@ -1,4 +1,5 @@
 "use client";
+import { keepValues } from "@/components/keepForm";
 import { useActionState } from "react";
 import { saveSalaryStructure } from "./actions";
 
@@ -12,7 +13,7 @@ export function SalaryForm({ employeeId, current }: { employeeId: number; curren
     </div>
   );
   return (
-    <form action={action} className="panel-b" style={{ paddingTop: 12 }}>
+    <form onSubmit={keepValues(action)} className="panel-b" style={{ paddingTop: 12 }}>
       <input type="hidden" name="employeeId" value={employeeId} />
       {s?.error && <div className="notice err" style={{ marginBottom: 12 }}>{s.error}</div>}
       {s?.ok && <div className="notice" style={{ marginBottom: 12 }}>{s.ok}</div>}
