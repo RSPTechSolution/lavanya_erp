@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { getSettingsMap } from "@/lib/settings";
 import { isMonthLocked } from "@/lib/payroll/lock";
-import { deriveDay, punchesForDay, type ShiftRule } from "./derive";
+import { belongsToDay, deriveDay, punchesForDay, type ShiftRule } from "./derive";
 import { addDays } from "./dates";
 
 export const DEFAULT_SHIFT: ShiftRule = { start: "09:00", end: "17:00", fullDayHours: 8, halfDayHours: 4, graceMinutes: 15, otAllowed: false, otAfterHours: 8 };
@@ -26,7 +26,7 @@ export async function rebuildDays(employeeId: number, from: string, to: string):
   const holidays = new Set((await prisma.holiday.findMany({ where: { date: { gte: from, lte: to } } })).map((h) => h.date));
   const [winStart] = shiftWindow(from, shift);
   const [, winEnd] = shiftWindow(to, shift);
-  const punches = await prisma.punch.findMany({ where: { employeeId, timestamp: { gte: winStart, lt: winEnd } } });
+  const punches = await prisma.punch.findMany({ where: { employeeId, OR: [{ timestamp: { gte: winStart, lt: winEnd } }, { forDate: { gte: from, lte: to } }] } });
   const existing = new Map((await prisma.attendanceDay.findMany({ where: { employeeId, date: { gte: from, lte: to } } })).map((d) => [d.date, d]));
   const lockCache = new Map<string, boolean>();
 
@@ -37,7 +37,7 @@ export async function rebuildDays(employeeId: number, from: string, to: string):
     const prev = existing.get(date);
     if (prev?.manualOverride) continue;
     const [a, b] = shiftWindow(date, shift);
-    const mine = punchesForDay(punches.filter((p) => p.timestamp >= a && p.timestamp < b));
+    const mine = punchesForDay(punches.filter((p) => belongsToDay(p, date, a, b)));
     if (mine.length === 0) {
       if (prev) await prisma.attendanceDay.delete({ where: { id: prev.id } });
       continue;

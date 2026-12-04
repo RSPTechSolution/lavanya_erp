@@ -131,9 +131,12 @@ model Punch {
   source       PunchSource
   deviceSerial String?
   createdBy    Int?
+  /// Times typed by hand carry the day they were typed for, so a night-shift window never moves them.
+  forDate      String?
   createdAt    DateTime    @default(now())
 
   @@unique([employeeId, timestamp])
+  @@index([employeeId, forDate])
 }
 
 model AttendanceDay {
@@ -371,9 +374,12 @@ model HrPunch {
   source       PunchSource
   deviceSerial String?
   createdBy    Int?
+  /// Times typed by hand carry the day they were typed for, so a night-shift window never moves them.
+  forDate      String?
   createdAt    DateTime    @default(now())
 
   @@unique([hrEmployeeId, timestamp])
+  @@index([hrEmployeeId, forDate])
 }
 
 model HrAttendanceDay {

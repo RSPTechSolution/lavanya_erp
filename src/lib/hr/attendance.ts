@@ -2,7 +2,7 @@ import type { DayStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSettingsMap } from "@/lib/settings";
 import { isMonthLocked } from "@/lib/payroll/lock";
-import { deriveDay, punchesForDay, type ShiftRule } from "@/lib/attendance/derive";
+import { belongsToDay, deriveDay, punchesForDay, type ShiftRule } from "@/lib/attendance/derive";
 import { addDays, DEFAULT_SHIFT, shiftWindow } from "@/lib/attendance/rebuild";
 
 export type HrEmployeeRef = {
@@ -236,7 +236,7 @@ export async function rebuildHrDays(hrEmployeeId: number, from: string, to: stri
   const [, winEnd] = shiftWindow(to, shift);
 
   const [hrPunches, mainDevicePunches, existing] = await Promise.all([
-    prisma.hrPunch.findMany({ where: { hrEmployeeId, timestamp: { gte: winStart, lt: winEnd } } }),
+    prisma.hrPunch.findMany({ where: { hrEmployeeId, OR: [{ timestamp: { gte: winStart, lt: winEnd } }, { forDate: { gte: from, lte: to } }] } }),
     emp.sourceEmployeeId != null
       ? prisma.punch.findMany({
           where: { employeeId: emp.sourceEmployeeId, source: "DEVICE", timestamp: { gte: winStart, lt: winEnd } },
@@ -246,7 +246,7 @@ export async function rebuildHrDays(hrEmployeeId: number, from: string, to: stri
   ]);
 
   const byDateExisting = new Map(existing.map((d) => [d.date, d]));
-  const allPunches = [...hrPunches, ...mainDevicePunches].map((p) => ({ timestamp: p.timestamp, source: p.source }));
+  const allPunches = [...hrPunches, ...mainDevicePunches].map((p) => ({ timestamp: p.timestamp, source: p.source, forDate: p.forDate }));
   const lockCache = new Map<string, boolean>();
 
   for (let date = from; date <= to; date = addDays(date, 1)) {
@@ -256,7 +256,7 @@ export async function rebuildHrDays(hrEmployeeId: number, from: string, to: stri
     const prev = byDateExisting.get(date);
     if (prev?.manualOverride) continue;
     const [a, b] = shiftWindow(date, shift);
-    const mine = punchesForDay(allPunches.filter((p) => p.timestamp >= a && p.timestamp < b));
+    const mine = punchesForDay(allPunches.filter((p) => belongsToDay(p, date, a, b)));
     if (mine.length === 0) {
       if (prev) await prisma.hrAttendanceDay.delete({ where: { id: prev.id } });
       continue;

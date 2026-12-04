@@ -38,10 +38,10 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
     const times = [typed.in, typed.out].filter((t): t is Date => t !== null);
 
     if (isHr) {
-      await prisma.hrPunch.deleteMany({ where: { hrEmployeeId: employeeId, source: "MANUAL", timestamp: { gte: a, lt: b } } });
+      await prisma.hrPunch.deleteMany({ where: { hrEmployeeId: employeeId, source: "MANUAL", OR: [{ forDate: date }, { forDate: null, timestamp: { gte: a, lt: b } }] } });
       for (const ts of times) {
         const dupe = await prisma.hrPunch.findUnique({ where: { hrEmployeeId_timestamp: { hrEmployeeId: employeeId, timestamp: ts } } });
-        if (!dupe) await prisma.hrPunch.create({ data: { hrEmployeeId: employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id } });
+        if (!dupe) await prisma.hrPunch.create({ data: { hrEmployeeId: employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id, forDate: date } });
       }
       await prisma.hrAttendanceDay.updateMany({ where: { hrEmployeeId: employeeId, date }, data: { manualOverride: false } });
       await rebuildHrDays(employeeId, date, date);
@@ -60,11 +60,11 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
     }
 
     // ADMIN path: main Punch & AttendanceDay tables (unchanged)
-    // Replace this day's manual punches with what was typed; device punches stay untouched.
-    await prisma.punch.deleteMany({ where: { employeeId, source: "MANUAL", timestamp: { gte: a, lt: b } } });
+    // Replace this day's typed punches with what was typed now; device punches stay untouched.
+    await prisma.punch.deleteMany({ where: { employeeId, source: "MANUAL", OR: [{ forDate: date }, { forDate: null, timestamp: { gte: a, lt: b } }] } });
     for (const ts of times) {
       const dupe = await prisma.punch.findUnique({ where: { employeeId_timestamp: { employeeId, timestamp: ts } } });
-      if (!dupe) await prisma.punch.create({ data: { employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id } });
+      if (!dupe) await prisma.punch.create({ data: { employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id, forDate: date } });
     }
 
     // Clear any override, rebuild from punches, then apply a chosen status on top.

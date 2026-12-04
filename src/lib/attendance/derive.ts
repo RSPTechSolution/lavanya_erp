@@ -69,3 +69,8 @@ export function punchesForDay(punches: { timestamp: Date; source: string }[]): D
   const manual = punches.filter((p) => p.source === "MANUAL");
   return (manual.length >= 2 ? manual : punches).map((p) => p.timestamp);
 }
+
+/** Whether a punch counts towards a day: a typed punch by the day it was typed for, others by the shift window [a, b). */
+export function belongsToDay(p: { timestamp: Date; forDate?: string | null }, date: string, a: Date, b: Date): boolean {
+  return p.forDate ? p.forDate === date : p.timestamp >= a && p.timestamp < b;
+}
