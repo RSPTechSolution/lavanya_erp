@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope, getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
-import { inr, ymd } from "@/lib/format";
+import { inr, monthName, ymd } from "@/lib/format";
 
 async function addLoan(form: FormData) {
   "use server";
@@ -59,13 +59,13 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
     if (user.role === "HR") {
       const [emps, ls] = await Promise.all([
         prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true } }),
-        prisma.hrLoan.findMany({ where: show === "open" ? { status: "OPEN" } : {}, include: { hrEmployee: true, repayments: true }, orderBy: { createdAt: "desc" } }),
+        prisma.hrLoan.findMany({ where: show === "open" ? { status: "OPEN" } : {}, include: { hrEmployee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
       ]);
       return [emps, ls.map((l) => ({ ...l, employeeId: l.hrEmployeeId, employee: l.hrEmployee }))] as const;
     }
     return Promise.all([
       prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true } }),
-      prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true }, orderBy: { createdAt: "desc" } }),
+      prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
     ]);
   })();
   const outstanding = loans.filter((l) => l.status === "OPEN").reduce((t, l) => t + l.balance, 0);
@@ -83,7 +83,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
               <tbody>{loans.map((l) => (
                 <tr key={l.id}>
                   <td><span className="code">{l.employee.empCode}</span> <Link className="row-link" href={`/employees/${l.employeeId}?tab=loans`}>{l.employee.name}</Link></td>
-                  <td>{l.type === "LOAN" ? "Loan" : "Advance"}</td><td className="t r">{inr(l.amount)}</td><td className="t r">{inr(l.emi)}</td><td>{l.startMonth}</td>
+                  <td>{l.type === "LOAN" ? "Loan" : "Advance"}</td><td className="t r">{inr(l.amount)}</td><td className="t r">{inr(l.emi)}</td><td>{l.startMonth}{l.skips.length > 0 && <div className="muted" style={{ fontSize: 12 }}>Skipped: {l.skips.map((k) => monthName(Number(k.month.slice(0, 4)), Number(k.month.slice(5, 7)))).join(", ")}</div>}</td>
                   <td className="t r">{inr(l.repayments.reduce((t, r) => t + r.amount, 0))}</td><td className="t r"><b>{inr(l.balance)}</b></td>
                   <td>{l.status === "OPEN" ? <span className="chip o">Open</span> : <span className="chip">Closed</span>}</td>
                   <td className="r">{l.status === "OPEN" && <form action={closeLoan}><input type="hidden" name="id" value={l.id} /><button className="btn sm danger" title="Stop deducting; the remaining balance is written off">Close</button></form>}</td>

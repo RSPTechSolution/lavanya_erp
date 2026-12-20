@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
-import { payslipsForUser } from "@/lib/payroll/run";
+import { payslipsForUser, latestUnlock, laterClosedMonths, ym } from "@/lib/payroll/run";
+import { emiDue } from "@/lib/loans";
 import { payslipsForHrRun } from "@/lib/hr/payroll";
 import { inr, monthName } from "@/lib/format";
-import { recalc, finalize, reopen, lock, otherDeduction } from "../actions";
+import { recalc, finalize, reopen, lock, unlock, otherDeduction, skipEmi } from "../actions";
 
 const STATUS: Record<string, [string, string]> = { DRAFT: ["Draft", "chip y"], FINAL: ["Finalized", "chip"], LOCKED: ["Locked", "chip dk"] };
 
@@ -33,6 +34,19 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const draft = run.status === "DRAFT";
   const [l, c] = STATUS[run.status];
   const hidden = <input type="hidden" name="runId" value={run.id} />;
+  const key = ym(run.year, run.month);
+  // Loans with an EMI due (or skipped) this month, per employee, for the Skip EMI control on a draft.
+  const empIds = slips.map((p) => p.employeeId);
+  const monthLoans = !draft ? [] : isHr
+    ? (await prisma.hrLoan.findMany({ where: { hrEmployeeId: { in: empIds }, status: "OPEN" }, include: { skips: { where: { month: key } } }, orderBy: { id: "asc" } })).map((l) => ({ ...l, employeeId: l.hrEmployeeId }))
+    : await prisma.loan.findMany({ where: { employeeId: { in: empIds }, status: "OPEN" }, include: { skips: { where: { month: key } } }, orderBy: { id: "asc" } });
+  const loansByEmp = new Map<number, typeof monthLoans>();
+  for (const ln of monthLoans) {
+    if (emiDue(ln, key) === 0 && ln.skips.length === 0) continue;
+    loansByEmp.set(ln.employeeId, [...(loansByEmp.get(ln.employeeId) ?? []), ln]);
+  }
+  const unlocked = isHr ? null : await latestUnlock(run.id);
+  const later = !isHr && run.status === "LOCKED" && user.role === "ADMIN" ? await laterClosedMonths(run.year, run.month) : [];
   const stage = draft ? 2 : run.status === "FINAL" ? 3 : 5;
   const stages = ["Run", "Check sheet", "Finalize", "Slips & filings", "Lock"];
   return (
@@ -53,6 +67,21 @@ export default async function RunPage({ params, searchParams }: { params: Promis
         </div>
       </section>
       {error && <div className="notice err">{error}</div>}
+      {unlocked && <div className="muted" style={{ fontSize: 12.5, margin: "-4px 0 12px" }}>Unlocked by {unlocked.by} on {unlocked.at.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}: {unlocked.reason}</div>}
+      {run.status === "LOCKED" && user.role === "ADMIN" && !isHr && (
+        <section className="panel"><div className="panel-b" style={{ paddingTop: 14 }}>
+          <details>
+            <summary className="muted" style={{ fontSize: 13, cursor: "pointer" }}>Unlock month: something needs fixing after locking</summary>
+            <form action={unlock} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12, maxWidth: 560 }}>{hidden}
+              <div className="field"><label htmlFor="reason">Why are you unlocking it?</label>
+                <input className="input" id="reason" name="reason" required minLength={5} placeholder="e.g. Ramesh asked not to cut his EMI this month" /></div>
+              {later.length > 0 && <div className="notice">{later.join(", ")} {later.length === 1 ? "is" : "are"} already finalized. Changes here will not change {later.length === 1 ? "it" : "them"}.</div>}
+              <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>The month goes back to a draft. EMIs deducted in it go back to their loans until you finalize again.</p>
+              <div><button className="btn dark">Unlock and reopen as draft</button></div>
+            </form>
+          </details>
+        </div></section>
+      )}
       {draft && missed.length > 0 && <div className="notice warn">{missed.length} employee{missed.length > 1 ? "s have" : " has"} missed punches this month. Those days are unpaid until fixed in <Link href="/attendance/exceptions">Exceptions</Link>; then press Recalculate.</div>}
       {noSalary.length > 0 && <div className="notice warn">No salary set, so not in this run: {noSalary.map((e, i) => <span key={e.id}>{i ? ", " : ""}<Link href={`/employees/${e.id}?tab=salary`}>{e.name}</Link></span>)}.</div>}
       {negative.length > 0 && <div className="notice err">Deductions are larger than pay for: {negative.map((p) => p.employee.name).join(", ")}. Net pay was set to ₹0; reduce their loan EMI or other deduction.</div>}
@@ -84,7 +113,25 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                     <input className="input sm" name="amount" type="number" min={0} defaultValue={p.otherDeduction} style={{ width: 80, textAlign: "right" }} aria-label={`Other deduction for ${p.employee.name}`} /><button className="btn sm">Set</button></form>
                 ) : p.otherDeduction ? inr(p.otherDeduction) : "—"}</td>
                 <td className="t r"><b>{inr(p.netPay)}</b></td>
-                <td>{!draft && <a className="btn sm" href={`/api/payroll/${run.id}/slip-${p.employeeId}.pdf`}>Slip</a>}</td>
+                <td>{!draft && <a className="btn sm" href={`/api/payroll/${run.id}/slip-${p.employeeId}.pdf`}>Slip</a>}
+                  {draft && loansByEmp.has(p.employeeId) && (
+                    <details style={{ position: "relative" }}>
+                      <summary className="btn sm" style={{ listStyle: "none" }}>Skip EMI</summary>
+                      <div style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", zIndex: 5, display: "flex", flexDirection: "column", gap: 8, padding: 12, background: "#141b17", border: "1px solid #ffffff1f", borderRadius: 12, boxShadow: "0 12px 32px #0008" }}>
+                        {loansByEmp.get(p.employeeId)!.map((ln) => {
+                          const skipped = ln.skips.length > 0;
+                          return (
+                            <form key={ln.id} action={skipEmi} style={{ display: "flex", gap: 8, alignItems: "center", whiteSpace: "nowrap" }}>{hidden}
+                              <input type="hidden" name="loanId" value={ln.id} /><input type="hidden" name="month" value={key} /><input type="hidden" name="skip" value={skipped ? "0" : "1"} />
+                              <span className="muted" style={{ fontSize: 12 }}>{ln.type === "LOAN" ? "Loan" : "Advance"} EMI {inr(ln.emi)}{skipped && " · skipped"}</span>
+                              <button className="btn sm">{skipped ? "Undo skip" : "Skip this month"}</button>
+                            </form>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  )}
+                </td>
               </tr>
             ))}</tbody>
             <tfoot><tr><td></td><td>Total</td><td></td><td className="t r">{inr(sum("gross"))}</td><td className="t r">{inr(sum("otPay"))}</td><td className="t r">{inr(sum("pfEmployee"))}</td><td className="t r">{inr(sum("esiEmployee"))}</td><td className="t r">{inr(sum("lwfEmployee"))}</td><td className="t r">{inr(sum("loanDeduction"))}</td><td className="t r">{inr(sum("advanceDeduction"))}</td><td className="t r">{inr(sum("otherDeduction"))}</td><td className="t r">{inr(sum("netPay"))}</td><td></td></tr></tfoot>

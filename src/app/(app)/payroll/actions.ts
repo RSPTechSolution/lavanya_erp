@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, ForbiddenError } from "@/lib/session";
-import { createOrRefreshRun, finalizeRun, reopenRun, lockRun, setOtherDeduction, RunStateError } from "@/lib/payroll/run";
+import { createOrRefreshRun, finalizeRun, reopenRun, lockRun, unlockRun, setOtherDeduction, RunStateError } from "@/lib/payroll/run";
+import { setEmiSkip } from "@/lib/payroll/skip";
 import { createOrRefreshHrRun, finalizeHrRun, reopenHrRun, setHrOtherDeduction } from "@/lib/hr/payroll";
 import { MonthLockedError } from "@/lib/payroll/lock";
 
@@ -63,4 +64,13 @@ export async function otherDeduction(form: FormData) {
     const amt = Math.max(0, Math.round(Number(form.get("amount")) || 0));
     return u.role === "HR" ? setHrOtherDeduction(id, empId, amt, u) : setOtherDeduction(id, empId, amt, u);
   });
+}
+export async function unlock(form: FormData) {
+  await act(form, (id, u) => unlockRun(id, u, String(form.get("reason") ?? "")));
+}
+/** Skip ("1") or restore ("0") one loan's EMI for the run's month. The side (admin or HR loans) comes from the user. */
+export async function skipEmi(form: FormData) {
+  await act(form, (_id, u) =>
+    setEmiSkip({ loanId: Number(form.get("loanId")), month: String(form.get("month")), skip: form.get("skip") === "1" }, u),
+  );
 }
