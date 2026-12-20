@@ -18,5 +18,7 @@ export async function importEmployees(_: ImportState, form: FormData): Promise<I
   if (r.errors) return { errors: r.errors };
   await audit(user.id, user.role === "HR" ? "HrEmployee" : "Employee", 0, "UPDATE", { import: { created: r.created, updated: r.updated, file: file.name } });
   revalidatePath("/employees");
-  return { ok: `Imported ${rows.length} rows: ${r.created} new, ${r.updated} updated. Changed salaries apply from ${r.effectiveFrom!.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}.` };
+  const month = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const from = r.salaryMonths?.length ? ` Changed salaries apply from ${r.salaryMonths.map(month).join(", ")}.` : "";
+  return { ok: `Imported ${rows.length} rows: ${r.created} new, ${r.updated} updated.${from}` };
 }
