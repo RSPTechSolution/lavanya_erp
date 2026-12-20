@@ -52,7 +52,8 @@ export default async function SettingsPage() {
   const hint = (h: string) => (/^[\d.]+ = /.test(h) ? h : t(h as MsgKey));
   return (
     <>
-      <div className="ph-head"><div><h1>{t("nav.settings")}</h1><div className="sub">{t("set.sub")}</div></div></div>
+      <div className="ph-head"><div><h1>{t("nav.settings")}</h1><div className="sub">{t("set.sub")}</div></div>
+        <a className="btn" href="/api/wording" title={t("set.wordingHint")}>{t("set.wording")}</a></div>
       <section className="panel">
         <form action={save} className="panel-b" style={{ paddingTop: 18 }}>
           <div className="form-grid">

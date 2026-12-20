@@ -25,6 +25,8 @@ export const admin = {
   "shift.addHoliday": { en: "Add holiday", hi: "छुट्टी जोड़ें", pa: "ਛੁੱਟੀ ਜੋੜੋ" },
   "shift.noHolidays": { en: "No holidays added yet.", hi: "अभी कोई छुट्टी नहीं जोड़ी।", pa: "ਹਾਲੇ ਕੋਈ ਛੁੱਟੀ ਨਹੀਂ ਜੋੜੀ।" },
   "set.sub": { en: "Rates apply the next time a draft is calculated; finalized months keep their figures.", hi: "दरें अगली बार ड्राफ़्ट गिनने पर लागू होंगी; फ़ाइनल महीनों के आँकड़े नहीं बदलेंगे।", pa: "ਦਰਾਂ ਅਗਲੀ ਵਾਰ ਡਰਾਫ਼ਟ ਗਿਣਨ 'ਤੇ ਲਾਗੂ ਹੋਣਗੀਆਂ; ਫ਼ਾਈਨਲ ਮਹੀਨਿਆਂ ਦੇ ਅੰਕੜੇ ਨਹੀਂ ਬਦਲਣਗੇ।" },
+  "set.wording": { en: "Download wording (Excel)", hi: "सारे शब्द डाउनलोड करें (Excel)", pa: "ਸਾਰੇ ਸ਼ਬਦ ਡਾਊਨਲੋਡ ਕਰੋ (Excel)" },
+  "set.wordingHint": { en: "Every phrase in English, Hindi and Punjabi, for checking the translations.", hi: "हर वाक्य अंग्रेज़ी, हिन्दी और पंजाबी में, अनुवाद जाँचने के लिए।", pa: "ਹਰ ਵਾਕ ਅੰਗਰੇਜ਼ੀ, ਹਿੰਦੀ ਅਤੇ ਪੰਜਾਬੀ ਵਿੱਚ, ਅਨੁਵਾਦ ਜਾਂਚਣ ਲਈ।" },
   "set.companyName": { en: "Company name", hi: "कंपनी का नाम", pa: "ਕੰਪਨੀ ਦਾ ਨਾਮ" },
   "set.companyAddress": { en: "Company address", hi: "कंपनी का पता", pa: "ਕੰਪਨੀ ਦਾ ਪਤਾ" },
   "set.onSlips": { en: "Printed on salary slips", hi: "वेतन पर्ची पर छपता है", pa: "ਤਨਖਾਹ ਪਰਚੀ 'ਤੇ ਛਪਦਾ ਹੈ" },

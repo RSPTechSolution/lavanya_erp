@@ -1,5 +1,7 @@
 import ExcelJS from "exceljs";
 import { employeeSchema, type EmployeeInput } from "@/lib/validation/employee";
+import { t, type MsgKey } from "@/i18n";
+import { LANGS } from "@/i18n/langs";
 
 /** Columns of the Employees sheet, in template order. Files are read by header name, so any order works. */
 export const EMPLOYEE_COLUMNS = [
@@ -166,45 +168,10 @@ export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: Import
 /** Columns of the Attendance sheet: one line is one person's one day. */
 export const ATTENDANCE_COLUMNS = ["EmpCode", "Date", "In", "Out"] as const;
 
-const NOTES: Record<Col, string> = {
-  EmpCode: "Required. The employee's code, e.g. LI001. A code already in the app updates that employee; a new one adds an employee. Rows starting with EXAMPLE are never imported.",
-  Name: "Required. Full name.",
-  "eSSL ID": "The user ID this person has on the eSSL attendance machine (often a number like 101). Leave empty if not on the machine yet.",
-  FatherName: "Father's (or husband's) name.",
-  DOB: "Date of birth, like 1990-05-21.",
-  Gender: "Male, Female or Other.",
-  DOJ: "Date of joining, like 2024-04-01.",
-  Department: "e.g. Production.",
-  Designation: "e.g. Worker, Helper, Operator.",
-  Mobile: "10-digit mobile number.",
-  Address: "Home address.",
-  BankName: "e.g. Punjab National Bank.",
-  AccountNo: "Bank account number.",
-  IFSC: "11 characters, like PUNB0123400.",
-  PAN: "10 characters, like ABCPK1234L.",
-  Aadhaar: "12 digits.",
-  UAN: "12-digit PF UAN, if any.",
-  PFNo: "PF member number, if any.",
-  ESIIP: "10-digit ESI IP number, if any.",
-  PFESICovered: "Y or N. Is this person covered by PF/ESI? (Empty = Y)",
-  PFApplicable: "Y or N. Deduct PF? (Empty = Y)",
-  ESIApplicable: "Y or N. Deduct ESI? (Empty = Y)",
-  Shift: "Shift name exactly as on the Shifts page, e.g. General. Empty = General.",
-  Basic: "Monthly basic in rupees, no ₹ or commas.",
-  DA: "Monthly DA in rupees.",
-  HRA: "Monthly HRA in rupees.",
-  Conveyance: "Monthly conveyance in rupees.",
-  OtherAllowance: "Any other fixed monthly allowance in rupees.",
-  "OT Rate": "Rupees paid per overtime hour. Empty = keep the current rate.",
-  "Salary From": "Month the salary above starts, like 2026-12. Empty = this month.",
-  "Slip Language": "Language of this worker's salary slip: EN, HI or PA. Empty = the company default.\n\nवेतन पर्ची की भाषा: EN, HI या PA। खाली = कंपनी की डिफ़ॉल्ट भाषा।\n\nਤਨਖਾਹ ਪਰਚੀ ਦੀ ਭਾਸ਼ਾ: EN, HI ਜਾਂ PA। ਖਾਲੀ = ਕੰਪਨੀ ਦੀ ਡਿਫ਼ਾਲਟ ਭਾਸ਼ਾ।",
-};
-const ATT_NOTES: Record<(typeof ATTENDANCE_COLUMNS)[number], string> = {
-  EmpCode: "The employee's code, as on the Employees sheet or in the app.",
-  Date: "The day, like 05-12-2026 (day first) or 2026-12-05.",
-  In: "Time in, like 09:00 or 9:00 AM.",
-  Out: "Time out, like 17:30 or 5:30 PM. For a night shift, the next morning's time (e.g. 06:00).",
-};
+/** A header note in all three languages: English, then Hindi, then Punjabi. Headings themselves stay English. */
+const note = (key: MsgKey) => LANGS.map((l) => t(l, key)).join("\n\n");
+const NOTES = Object.fromEntries(EMPLOYEE_COLUMNS.map((c) => [c, note(`employees.note.${c}` as MsgKey)])) as Record<Col, string>;
+const ATT_NOTES = Object.fromEntries(ATTENDANCE_COLUMNS.map((c) => [c, note(`employees.attNote.${c}` as MsgKey)])) as Record<(typeof ATTENDANCE_COLUMNS)[number], string>;
 const EXAMPLE: Record<Col, string | number> = {
   EmpCode: "EXAMPLE-001", Name: "Ram Kumar", "eSSL ID": "101", FatherName: "Shyam Lal", DOB: "1990-05-21", Gender: "Male", DOJ: "2024-04-01",
   Department: "Production", Designation: "Worker", Mobile: "9876543210", Address: "Basti Sheikh, Jalandhar", BankName: "Punjab National Bank",
