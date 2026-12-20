@@ -1,4 +1,11 @@
-import type ExcelJS from "exceljs";
+import ExcelJS from "exceljs";
+import { prisma } from "@/lib/db";
+import { employeeScope } from "@/lib/access";
+import { isMonthLocked } from "@/lib/payroll/lock";
+import { writeTypedDay } from "@/lib/attendance/typedDay";
+import { DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
+import type { SessionUser } from "@/lib/session";
+import { ATTENDANCE_COLUMNS, cellText, headerIndex, isExampleCode, sheetByName } from "./employees";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -50,4 +57,80 @@ export function parseSheetTime(v: ExcelJS.CellValue): string | null {
     h = (h % 12) + (pm ? 12 : 0);
   } else if (h > 23) return null;
   return `${pad(h)}:${pad(min)}`;
+}
+
+export type AttendanceRow = { row: number; empCode: string; date: string; inT: string; outT: string };
+type RowError = { row: number; message: string };
+
+/** Read the workbook's "Attendance" sheet. `present` is false when there is none. EXAMPLE lines and empty lines are skipped. */
+export async function parseAttendanceSheet(buf: Buffer): Promise<{ rows: AttendanceRow[]; errors: RowError[]; present: boolean }> {
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  } catch {
+    return { rows: [], errors: [], present: false };
+  }
+  const ws = sheetByName(wb, "Attendance");
+  if (!ws) return { rows: [], errors: [], present: false };
+  const rows: AttendanceRow[] = [];
+  const errors: RowError[] = [];
+  const col = headerIndex(ws, ATTENDANCE_COLUMNS);
+  const missing = (["EmpCode", "Date"] as const).filter((c) => !col.has(c));
+  if (missing.length) return { rows, errors: [{ row: 1, message: `The Attendance sheet's header row has no ${missing.join(" or ")} column.` }], present: true };
+  const at = (r: ExcelJS.Row, c: (typeof ATTENDANCE_COLUMNS)[number]): ExcelJS.CellValue => (col.has(c) ? r.getCell(col.get(c)!).value : null);
+  ws.eachRow((r, n) => {
+    if (n === 1) return;
+    const raw = ATTENDANCE_COLUMNS.map((c) => cellText(at(r, c)));
+    if (raw.every((t) => !t)) return;
+    const empCode = raw[0];
+    if (isExampleCode(empCode)) return;
+    if (!empCode) return void errors.push({ row: n, message: "EmpCode is empty" });
+    const date = parseSheetDate(at(r, "Date"));
+    if (!date) return void errors.push({ row: n, message: raw[1] ? `Date must look like 05-12-2026 or 2026-12-05 (got "${raw[1]}")` : "Date is empty" });
+    const inT = parseSheetTime(at(r, "In"));
+    if (inT === null) return void errors.push({ row: n, message: `In must be a time like 09:00 or 9:00 AM (got "${raw[2]}")` });
+    const outT = parseSheetTime(at(r, "Out"));
+    if (outT === null) return void errors.push({ row: n, message: `Out must be a time like 17:30 or 5:30 PM (got "${raw[3]}")` });
+    rows.push({ row: n, empCode, date, inT, outT });
+  });
+  return { rows, errors, present: true };
+}
+
+/**
+ * Write each line as a typed day on the importer's side (HR: the HR register; admin: the main one).
+ * Every line is checked first; if any is refused nothing is written.
+ */
+export async function applyAttendanceImport(rows: AttendanceRow[], user: Pick<SessionUser, "id" | "role">): Promise<{ errors?: RowError[]; days?: number }> {
+  const side = user.role === "HR" ? "HR" : "ADMIN";
+  const codes = [...new Set(rows.map((r) => r.empCode))];
+  const people =
+    side === "HR"
+      ? await prisma.hrEmployee.findMany({ where: { empCode: { in: codes } }, select: { id: true, empCode: true, shift: true } })
+      : await prisma.employee.findMany({ where: { empCode: { in: codes }, ...employeeScope(user) }, select: { id: true, empCode: true, shift: true } });
+  const byCode = new Map(people.map((p) => [p.empCode.toLowerCase(), p]));
+  const general = (await prisma.shift.findFirst({ where: { name: "General" } })) ?? DEFAULT_SHIFT;
+  const locked = new Map<string, boolean>();
+  const seen = new Map<string, number>();
+  const errors: RowError[] = [];
+  const todo: { employeeId: number; r: AttendanceRow }[] = [];
+
+  for (const r of rows) {
+    const p = byCode.get(r.empCode.toLowerCase());
+    if (!p) { errors.push({ row: r.row, message: `No employee with code ${r.empCode}` }); continue; }
+    const key = `${p.id}|${r.date}`;
+    const first = seen.get(key);
+    if (first !== undefined) { errors.push({ row: r.row, message: `${r.empCode} on ${r.date} appears twice (also row ${first})` }); continue; }
+    seen.set(key, r.row);
+    const shift = p.shift ?? general;
+    const night = shift.end < shift.start;
+    if (r.inT && r.outT && !night && r.outT <= r.inT) { errors.push({ row: r.row, message: "Out time must be after in time" }); continue; }
+    const ym = r.date.slice(0, 7);
+    if (!locked.has(ym)) locked.set(ym, await isMonthLocked(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), side));
+    if (locked.get(ym)) { errors.push({ row: r.row, message: `${ym} is locked` }); continue; }
+    todo.push({ employeeId: p.id, r });
+  }
+  if (errors.length) return { errors };
+
+  for (const { employeeId, r } of todo) await writeTypedDay({ side, employeeId, date: r.date, inT: r.inT, outT: r.outT, userId: user.id });
+  return { days: todo.length };
 }

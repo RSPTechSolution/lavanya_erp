@@ -22,3 +22,137 @@ describe("parseSheetTime", () => {
   it("treats an empty cell as blank", () => expect(parseSheetTime(null)).toBe(""));
   it.each(["25:00", "abc"])("refuses %s", (v) => expect(parseSheetTime(v)).toBeNull());
 });
+
+// ---- Attendance sheet import (2036: no other test file uses it) ----
+import ExcelJS from "exceljs";
+import { prisma } from "@/lib/db";
+import { parseAttendanceSheet, applyAttendanceImport } from "@/lib/excel/attendance";
+import { makeEmployee, ADMIN, HR } from "./helpers";
+
+async function attendanceRows(lines: (string | number | Date)[][]) {
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet("Employees").addRow(["EmpCode", "Name"]);
+  const ws = wb.addWorksheet("Attendance");
+  ws.addRow(["EmpCode", "Date", "In", "Out"]);
+  for (const l of lines) ws.addRow(l);
+  const parsed = await parseAttendanceSheet(Buffer.from(await wb.xlsx.writeBuffer()));
+  expect(parsed.errors).toEqual([]);
+  return parsed.rows;
+}
+// A day shift made here, so the expectation does not hang on the test database's General shift.
+async function dayShift() {
+  return prisma.shift.upsert({ where: { name: "Day-import-test" }, update: {}, create: { name: "Day-import-test", start: "09:00", end: "17:30", breakMinutes: 30 } });
+}
+async function dayWorker() {
+  const s = await dayShift();
+  const e = await makeEmployee();
+  await prisma.employee.update({ where: { id: e.id }, data: { shiftId: s.id } });
+  return e;
+}
+
+describe("Attendance sheet import", () => {
+  it("reads the sheet, skipping EXAMPLE and empty lines", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Attendance");
+    ws.addRow(["EmpCode", "Date", "In", "Out"]);
+    ws.addRow(["EXAMPLE-001", "05-12-2026", "09:00", "17:30"]);
+    ws.addRow([]);
+    ws.addRow(["LI001", new Date(Date.UTC(2036, 0, 5)), new Date(Date.UTC(1899, 11, 30, 9, 0)), "5:30 PM"]);
+    ws.addRow(["LI002", "31-02-2036", "09:00", "17:00"]);
+    const r = await parseAttendanceSheet(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(r.present).toBe(true);
+    expect(r.rows).toEqual([{ row: 4, empCode: "LI001", date: "2036-01-05", inT: "09:00", outT: "17:30" }]);
+    expect(r.errors.map((e) => e.row)).toEqual([5]);
+  });
+
+  it("says when there is no Attendance sheet", async () => {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Employees").addRow(["EmpCode", "Name"]);
+    const r = await parseAttendanceSheet(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(r.present).toBe(false);
+  });
+
+  it("an admin line 09:00–17:30 makes a Present day with worked minutes after the break", async () => {
+    const e = await dayWorker();
+    const res = await applyAttendanceImport(await attendanceRows([[e.empCode, "05-01-2036", "09:00", "17:30"]]), ADMIN);
+    expect(res).toEqual({ days: 1 });
+    const d = await prisma.attendanceDay.findUniqueOrThrow({ where: { employeeId_date: { employeeId: e.id, date: "2036-01-05" } } });
+    expect(d.status).toBe("P");
+    expect(d.workedMinutes).toBe(8.5 * 60 - 30);
+  });
+
+  it("an HR line writes HR punches, not main ones", async () => {
+    const s = await dayShift();
+    const code = `HRA${Date.now()}`;
+    const hr = await prisma.hrEmployee.create({ data: { empCode: code, name: "HR Att", shiftId: s.id } });
+    const main = await makeEmployee({ empCode: code });
+    expect(await applyAttendanceImport(await attendanceRows([[code, "16-01-2036", "09:00", "17:30"]]), HR)).toEqual({ days: 1 });
+    expect(await prisma.hrPunch.count({ where: { hrEmployeeId: hr.id } })).toBe(2);
+    expect(await prisma.punch.count({ where: { employeeId: main.id } })).toBe(0);
+    expect((await prisma.hrAttendanceDay.findFirstOrThrow({ where: { hrEmployeeId: hr.id, date: "2036-01-16" } })).status).toBe("P");
+  });
+
+  it("a device punch on the same day survives", async () => {
+    const e = await dayWorker();
+    await prisma.punch.create({ data: { employeeId: e.id, timestamp: new Date("2036-01-07T13:00:00"), source: "DEVICE" } });
+    await applyAttendanceImport(await attendanceRows([[e.empCode, "07-01-2036", "09:00", "17:30"]]), ADMIN);
+    expect(await prisma.punch.count({ where: { employeeId: e.id, source: "DEVICE" } })).toBe(1);
+    expect(await prisma.punch.count({ where: { employeeId: e.id, source: "MANUAL" } })).toBe(2);
+  });
+
+  it("a muster-roll override day is replaced", async () => {
+    const e = await dayWorker();
+    await prisma.attendanceDay.create({ data: { employeeId: e.id, date: "2036-01-08", status: "A", manualOverride: true } });
+    await applyAttendanceImport(await attendanceRows([[e.empCode, "08-01-2036", "09:00", "17:30"]]), ADMIN);
+    const d = await prisma.attendanceDay.findUniqueOrThrow({ where: { employeeId_date: { employeeId: e.id, date: "2036-01-08" } } });
+    expect(d.status).toBe("P");
+    expect(d.manualOverride).toBe(false);
+  });
+
+  it("a night shift 20:00–04:30 is accepted, the out punch landing the next morning", async () => {
+    const s = await prisma.shift.upsert({ where: { name: "Night-import-test" }, update: {}, create: { name: "Night-import-test", start: "20:00", end: "04:30" } });
+    const e = await makeEmployee();
+    await prisma.employee.update({ where: { id: e.id }, data: { shiftId: s.id } });
+    expect(await applyAttendanceImport(await attendanceRows([[e.empCode, "09-01-2036", "20:00", "04:30"]]), ADMIN)).toEqual({ days: 1 });
+    const punches = await prisma.punch.findMany({ where: { employeeId: e.id }, orderBy: { timestamp: "asc" } });
+    expect(punches.map((p) => p.timestamp.getDate())).toEqual([9, 10]);
+  });
+
+  it("unknown code, duplicate, out-before-in and locked month are refused, and nothing is written", async () => {
+    const e = await dayWorker();
+    const good = await dayWorker();
+    await prisma.payrollRun.upsert({ where: { year_month: { year: 2036, month: 3 } }, update: { status: "LOCKED" }, create: { year: 2036, month: 3, status: "LOCKED" } });
+    const res = await applyAttendanceImport(
+      await attendanceRows([
+        ["NOPE-999", "10-01-2036", "09:00", "17:30"],
+        [e.empCode, "11-01-2036", "09:00", "17:30"],
+        [e.empCode, "11-01-2036", "09:00", "17:00"],
+        [e.empCode, "12-01-2036", "17:00", "09:00"],
+        [e.empCode, "05-03-2036", "09:00", "17:30"],
+        [good.empCode, "13-01-2036", "09:00", "17:30"],
+      ]),
+      ADMIN,
+    );
+    expect(res.days).toBeUndefined();
+    expect(res.errors).toEqual([
+      { row: 2, message: "No employee with code NOPE-999" },
+      { row: 4, message: `${e.empCode} on 2036-01-11 appears twice (also row 3)` },
+      { row: 5, message: "Out time must be after in time" },
+      { row: 6, message: "2036-03 is locked" },
+    ]);
+    expect(await prisma.punch.count({ where: { employeeId: { in: [e.id, good.id] } } })).toBe(0);
+  });
+
+  it("admin cannot import an HR-only code", async () => {
+    const code = `HRONLY${Date.now()}`;
+    await prisma.hrEmployee.create({ data: { empCode: code, name: "HR Only" } });
+    const res = await applyAttendanceImport(await attendanceRows([[code, "14-01-2036", "09:00", "17:30"]]), ADMIN);
+    expect(res.errors).toEqual([{ row: 2, message: `No employee with code ${code}` }]);
+  });
+
+  it("HR cannot import a main-register-only code", async () => {
+    const e = await makeEmployee({ pfEsiCovered: true });
+    const res = await applyAttendanceImport(await attendanceRows([[e.empCode, "15-01-2036", "09:00", "17:30"]]), HR);
+    expect(res.errors).toEqual([{ row: 2, message: `No employee with code ${e.empCode}` }]);
+  });
+});
