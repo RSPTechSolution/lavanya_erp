@@ -6,3 +6,5 @@ node_modules/
 .superpowers/
 .impeccable/questions/
 .impeccable/review/
+backups/
+logs/

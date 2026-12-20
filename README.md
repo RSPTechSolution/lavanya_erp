@@ -9,7 +9,9 @@ Two roles:
 
 ## Install (first time)
 
-You need Node.js 20 or newer on the office PC.
+**On the office PC, use [docs/office-pc-setup.md](docs/office-pc-setup.md).** It covers moving the app and its data across, starting the app automatically at boot, and daily backups. The manual steps below are for a developer machine.
+
+You need Node.js 20 or newer.
 
 ```bash
 npm install
@@ -51,10 +53,10 @@ Sign in as **admin** with password **admin123**. You must choose a new password 
 
 ## eSSL face/finger machines
 
-The machines push punches to this app by themselves (ADMS / cloud server mode). No software is needed on the machine side. **Step-by-step setup and test checklist: [docs/device-setup-guide.md](docs/device-setup-guide.md).**
+The machines push punches to this app by themselves (ADMS / cloud server mode). No software is needed on the machine side. **Step-by-step setup and test checklist: [docs/device-setup-guide.md](docs/device-setup-guide.md).** If the machine already sends to another PC (such as eTimeTrackLite), follow [docs/essl-with-company-pc.md](docs/essl-with-company-pc.md) instead, so that PC is not disturbed.
 
 1. On the machine: **Menu → Comm. → Cloud Server Setting** (called ADMS on some models).
-2. Server address and port = what the **eSSL devices** page shows under "Type this into the machine". HTTPS off, domain name off. Allow the port through Windows Firewall with `scriptsllow-device-port.ps1` (run as administrator).
+2. Server address and port = what the **eSSL devices** page shows under "Type this into the machine". HTTPS off, domain name off. Allow the port through Windows Firewall with `scripts\allow-device-port.ps1` (run as administrator).
 3. Restart the machine. Within a minute it appears under **eSSL devices**. Tick **Receive punches** for it. Punches it sends before that are kept and applied when you tick it.
 4. User IDs the machine sends that no employee has are listed on the devices page with the name from the machine. **Link** them to an employee and their waiting punches go into attendance.
 5. From the devices page you can also ask a machine to resend punches since a date, send its user list, or receive every employee's ID and name ready for face/finger enrolment. "What the machines sent" at the bottom shows each request, for troubleshooting.
@@ -63,6 +65,8 @@ The machines push punches to this app by themselves (ADMS / cloud server mode). 
 The office PC needs a fixed IP (set it in the router or in Windows), or the machines lose it after a restart.
 
 ## Backup
+
+On the office PC this is automatic: `scripts/office/install-office.ps1` sets up a backup every day at 2 pm into `backups/`. To take one by hand, even while the app runs, use `node scripts/office/backup.mjs`.
 
 All data is in one file: `prisma/dev.db`. Copy it somewhere safe, such as a USB drive or a cloud folder, at least once a day and always after finalizing a month. The safest time to copy is while the app is stopped.
 

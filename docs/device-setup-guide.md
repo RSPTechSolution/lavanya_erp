@@ -1,5 +1,7 @@
 # Connecting the eSSL face/finger machine — step by step
 
+> **Is the machine already connected to another PC (for example eTimeTrackLite on the company PC)? Use [essl-with-company-pc.md](essl-with-company-pc.md) instead.** This guide changes the machine's network settings and sends users to it, which would disturb that PC.
+
 This guide gets the attendance machine sending punches to the payroll app, then tests that everything works. It takes about 30 minutes.
 
 **You need:**
