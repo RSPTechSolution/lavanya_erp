@@ -7,6 +7,7 @@ import { ForbiddenError, type SessionUser } from "@/lib/session";
 import { monthDates, summarizeMonth } from "@/lib/attendance/summary";
 import { calcPayslip, capRecovery, ratesFromSettings } from "./calc";
 import { assertMonthOpen, MonthLockedError } from "./lock";
+import { monthName } from "@/lib/format";
 
 type U = Pick<SessionUser, "id" | "role">;
 export const ym = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
@@ -109,18 +110,59 @@ export async function finalizeRun(runId: number, user: U) {
   await audit(user.id, "PayrollRun", runId, "UPDATE", { status: "FINAL" });
 }
 
-/** FINAL → DRAFT, giving back every EMI the finalize recovered. A locked month never reopens. */
-export async function reopenRun(runId: number, user: U) {
-  const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
-  if (run.status === "LOCKED") throw new MonthLockedError(run.year, run.month);
-  if (run.status !== "FINAL") throw new RunStateError("Only a finalized month can be reopened.");
+/** Give back every EMI the run's finalize recovered, drop those repayments, and set the run back to Draft. */
+async function returnToDraft(runId: number): Promise<void> {
   const reps = await prisma.loanRepayment.findMany({ where: { payrollRunId: runId } });
   await prisma.$transaction(async (tx) => {
     for (const r of reps) await tx.loan.update({ where: { id: r.loanId }, data: { balance: { increment: r.amount }, status: "OPEN" } });
     await tx.loanRepayment.deleteMany({ where: { payrollRunId: runId } });
     await tx.payrollRun.update({ where: { id: runId }, data: { status: "DRAFT", finalizedAt: null } });
   });
+}
+
+/** FINAL → DRAFT, giving back every EMI the finalize recovered. A locked month needs unlockRun instead. */
+export async function reopenRun(runId: number, user: U) {
+  const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status === "LOCKED") throw new MonthLockedError(run.year, run.month);
+  if (run.status !== "FINAL") throw new RunStateError("Only a finalized month can be reopened.");
+  await returnToDraft(runId);
   await audit(user.id, "PayrollRun", runId, "UPDATE", { status: "DRAFT", reopened: true });
+}
+
+/**
+ * LOCKED → DRAFT, admin only and with a written reason, for fixes found after a month was closed
+ * (a wrong punch, an EMI the employee asked to skip). EMIs are given back exactly as reopen does;
+ * later months keep their own figures.
+ */
+export async function unlockRun(runId: number, user: U, reason: string) {
+  if (user.role !== "ADMIN") throw new ForbiddenError();
+  const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status !== "LOCKED") throw new RunStateError("Only a locked month can be unlocked.");
+  const why = reason.trim();
+  if (why.length < 5) throw new RunStateError("Write why you are unlocking (at least 5 characters).");
+  await returnToDraft(runId);
+  await audit(user.id, "PayrollRun", runId, "UPDATE", { status: "DRAFT", unlocked: true, reason: why });
+}
+
+/** The newest unlock of this run, for the note on its page. */
+export async function latestUnlock(runId: number): Promise<{ at: Date; by: string; reason: string } | null> {
+  const row = await prisma.auditLog.findFirst({
+    where: { entity: "PayrollRun", entityId: runId, changes: { contains: '"unlocked":true' } },
+    orderBy: { id: "desc" },
+    include: { user: { select: { name: true } } },
+  });
+  if (!row) return null;
+  const c = JSON.parse(row.changes) as { reason?: string };
+  return { at: row.createdAt, by: row.user?.name ?? "Someone", reason: c.reason ?? "" };
+}
+
+/** Months after this one whose admin run is already Final or Locked, oldest first ("March 2032"). */
+export async function laterClosedMonths(year: number, month: number): Promise<string[]> {
+  const runs = await prisma.payrollRun.findMany({
+    where: { status: { in: ["FINAL", "LOCKED"] }, OR: [{ year: { gt: year } }, { year, month: { gt: month } }] },
+    orderBy: [{ year: "asc" }, { month: "asc" }],
+  });
+  return runs.map((r) => monthName(r.year, r.month));
 }
 
 export async function lockRun(runId: number, user: U) {

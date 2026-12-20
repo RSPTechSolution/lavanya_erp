@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 // An employee with no punches in 2030 is paid only the Sundays, so the EMI is kept small enough for that pay to cover.
 import { prisma } from "@/lib/db";
-import { createOrRefreshRun, finalizeRun, reopenRun, lockRun, payslipsForUser } from "@/lib/payroll/run";
+import { createOrRefreshRun, finalizeRun, reopenRun, lockRun, payslipsForUser, unlockRun, latestUnlock, laterClosedMonths } from "@/lib/payroll/run";
 import { MonthLockedError } from "@/lib/payroll/lock";
 import { makeEmployee, ADMIN, HR } from "./helpers";
 
@@ -67,5 +67,68 @@ describe("payroll runs", () => {
     const noSal = await makeEmployee();
     const run = await createOrRefreshRun(2030, 4, ADMIN);
     expect(run.skipped.map((s) => s.id)).toContain(noSal.id);
+  });
+});
+
+describe("unlock", () => {
+  // Year 2032 is used only here.
+  let empId = 0;
+  let loanId = 0;
+  let runId = 0;
+  async function closeMonth(month: number) {
+    const run = await createOrRefreshRun(2032, month, ADMIN);
+    await finalizeRun(run.id, ADMIN);
+    await lockRun(run.id, ADMIN);
+    return run.id;
+  }
+  beforeAll(async () => {
+    await prisma.employee.updateMany({ data: { active: false } });
+    empId = (await employeeWithSalary()).id;
+    loanId = (await prisma.loan.create({ data: { employeeId: empId, type: "LOAN", amount: 10000, emi: 1000, startMonth: "2032-01", balance: 10000 } })).id;
+    runId = await closeMonth(1);
+  });
+
+  it("unlock needs a reason", async () => {
+    await expect(unlockRun(runId, ADMIN, "  ok ")).rejects.toThrow(/at least 5/);
+  });
+
+  it("HR cannot unlock", async () => {
+    await expect(unlockRun(runId, HR, "wrong punch")).rejects.toThrow(/Only an admin/);
+  });
+
+  it("unlocking returns the month to draft and gives the EMI back", async () => {
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(9000);
+    await unlockRun(runId, ADMIN, "employee asked to skip EMI");
+    const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
+    expect(run.status).toBe("DRAFT");
+    expect(run.finalizedAt).toBeNull();
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(10000);
+    expect(await prisma.loanRepayment.count({ where: { payrollRunId: runId } })).toBe(0);
+    const u = await latestUnlock(runId);
+    expect(u?.reason).toBe("employee asked to skip EMI");
+    expect(u?.by).toBeTruthy();
+  });
+
+  it("only a locked month can be unlocked", async () => {
+    await expect(unlockRun(runId, ADMIN, "again please")).rejects.toThrow(/Only a locked month/);
+  });
+
+  it("unlocking an earlier month leaves a later finalized month's repayment alone", async () => {
+    await createOrRefreshRun(2032, 1, ADMIN); // January is a draft again: close it so the loan sequence is Jan, Feb, Mar
+    const jan = await prisma.payrollRun.findUniqueOrThrow({ where: { year_month: { year: 2032, month: 1 } } });
+    await finalizeRun(jan.id, ADMIN);
+    await lockRun(jan.id, ADMIN);
+    const feb = await closeMonth(2);
+    const mar = await closeMonth(3);
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(7000);
+    expect(await laterClosedMonths(2032, 2)).toEqual(["March 2032"]);
+    await unlockRun(feb, ADMIN, "wrong in time on 10th");
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id: loanId } })).balance).toBe(8000);
+    expect(await prisma.loanRepayment.count({ where: { payrollRunId: mar } })).toBe(1);
+    expect(await prisma.loanRepayment.count({ where: { payrollRunId: jan.id } })).toBe(1);
+  });
+
+  it("no later closed months for the newest month", async () => {
+    expect(await laterClosedMonths(2032, 3)).toEqual([]);
   });
 });
