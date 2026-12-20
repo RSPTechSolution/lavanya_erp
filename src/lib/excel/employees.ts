@@ -155,14 +155,82 @@ export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: Import
   return { rows, errors };
 }
 
-export async function buildEmployeeWorkbook(employees: ExportEmployee[]): Promise<Buffer> {
+/** Columns of the Attendance sheet: one line is one person's one day. */
+export const ATTENDANCE_COLUMNS = ["EmpCode", "Date", "In", "Out"] as const;
+
+const NOTES: Record<Col, string> = {
+  EmpCode: "Required. The employee's code, e.g. LI001. A code already in the app updates that employee; a new one adds an employee. Rows starting with EXAMPLE are never imported.",
+  Name: "Required. Full name.",
+  "eSSL ID": "The user ID this person has on the eSSL attendance machine (often a number like 101). Leave empty if not on the machine yet.",
+  FatherName: "Father's (or husband's) name.",
+  DOB: "Date of birth, like 1990-05-21.",
+  Gender: "Male, Female or Other.",
+  DOJ: "Date of joining, like 2024-04-01.",
+  Department: "e.g. Production.",
+  Designation: "e.g. Worker, Helper, Operator.",
+  Mobile: "10-digit mobile number.",
+  Address: "Home address.",
+  BankName: "e.g. Punjab National Bank.",
+  AccountNo: "Bank account number.",
+  IFSC: "11 characters, like PUNB0123400.",
+  PAN: "10 characters, like ABCPK1234L.",
+  Aadhaar: "12 digits.",
+  UAN: "12-digit PF UAN, if any.",
+  PFNo: "PF member number, if any.",
+  ESIIP: "10-digit ESI IP number, if any.",
+  PFESICovered: "Y or N. Is this person covered by PF/ESI? (Empty = Y)",
+  PFApplicable: "Y or N. Deduct PF? (Empty = Y)",
+  ESIApplicable: "Y or N. Deduct ESI? (Empty = Y)",
+  Shift: "Shift name exactly as on the Shifts page, e.g. General. Empty = General.",
+  Basic: "Monthly basic in rupees, no ₹ or commas.",
+  DA: "Monthly DA in rupees.",
+  HRA: "Monthly HRA in rupees.",
+  Conveyance: "Monthly conveyance in rupees.",
+  OtherAllowance: "Any other fixed monthly allowance in rupees.",
+  "OT Rate": "Rupees paid per overtime hour. Empty = keep the current rate.",
+  "Salary From": "Month the salary above starts, like 2026-12. Empty = this month.",
+};
+const ATT_NOTES: Record<(typeof ATTENDANCE_COLUMNS)[number], string> = {
+  EmpCode: "The employee's code, as on the Employees sheet or in the app.",
+  Date: "The day, like 05-12-2026 (day first) or 2026-12-05.",
+  In: "Time in, like 09:00 or 9:00 AM.",
+  Out: "Time out, like 17:30 or 5:30 PM. For a night shift, the next morning's time (e.g. 06:00).",
+};
+const EXAMPLE: Record<Col, string | number> = {
+  EmpCode: "EXAMPLE-001", Name: "Ram Kumar", "eSSL ID": "101", FatherName: "Shyam Lal", DOB: "1990-05-21", Gender: "Male", DOJ: "2024-04-01",
+  Department: "Production", Designation: "Worker", Mobile: "9876543210", Address: "Basti Sheikh, Jalandhar", BankName: "Punjab National Bank",
+  AccountNo: "0123456789012345", IFSC: "PUNB0123400", PAN: "ABCPK1234L", Aadhaar: "234567890123", UAN: "100123456789", PFNo: "PBJAL00452170000001",
+  ESIIP: "1312345678", PFESICovered: "Y", PFApplicable: "Y", ESIApplicable: "Y", Shift: "General",
+  Basic: 12000, DA: 0, HRA: 1200, Conveyance: 800, OtherAllowance: 0, "OT Rate": 115, "Salary From": "",
+};
+
+function styleHeader(ws: ExcelJS.Worksheet) {
+  ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C2620" } };
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+}
+function styleExample(ws: ExcelJS.Worksheet) {
+  ws.getRow(2).font = { italic: true, color: { argb: "FF8A8F8C" } };
+}
+
+/**
+ * The employee workbook: an Employees sheet and an Attendance sheet. With `example`, each sheet's row 2 is an
+ * EXAMPLE-001 row showing what to type (skipped on import). Every header carries a note saying what goes in it.
+ */
+export async function buildEmployeeWorkbook(employees: ExportEmployee[], opts: { example?: boolean } = {}): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Employees");
   ws.addRow([...EMPLOYEE_COLUMNS]);
-  ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
-  ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C2620" } };
+  styleHeader(ws);
+  EMPLOYEE_COLUMNS.forEach((c, i) => (ws.getRow(1).getCell(i + 1).note = NOTES[c]));
+  const pad = (n: number) => String(n).padStart(2, "0");
   const yn = (v: unknown) => (v === false ? "N" : "Y");
   const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
+  const ym = (v?: Date) => (v ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}` : "");
+  if (opts.example) {
+    ws.addRow(EMPLOYEE_COLUMNS.map((c) => EXAMPLE[c]));
+    styleExample(ws);
+  }
   for (const e of employees) {
     const rec: Record<string, unknown> = {};
     for (const c of EMPLOYEE_COLUMNS) {
@@ -172,11 +240,27 @@ export async function buildEmployeeWorkbook(employees: ExportEmployee[]): Promis
     rec.Shift = e.shiftName ?? "";
     if (e.salary) {
       rec.Basic = e.salary.basic; rec.DA = e.salary.da; rec.HRA = e.salary.hra; rec.Conveyance = e.salary.conveyance; rec.OtherAllowance = e.salary.otherAllowance;
+      rec["OT Rate"] = e.salary.otRatePerHour ?? "";
+      rec["Salary From"] = ym(e.salary.effectiveFrom);
     }
     ws.addRow(EMPLOYEE_COLUMNS.map((c) => rec[c] ?? ""));
   }
   ws.columns.forEach((c) => (c.width = 16));
-  // Text format keeps long numbers (UAN, Aadhaar, account) from turning into 1.00123E+11 in Excel.
-  for (const c of ["AccountNo", "Aadhaar", "UAN", "ESIIP", "Mobile", "EmpCode"] as Col[]) ws.getColumn(EMPLOYEE_COLUMNS.indexOf(c) + 1).numFmt = "@";
+  // Text format keeps long numbers (UAN, Aadhaar, account) from turning into 1.00123E+11, and "2026-12" from turning into a date.
+  for (const c of ["AccountNo", "Aadhaar", "UAN", "ESIIP", "Mobile", "EmpCode", "eSSL ID", "Salary From"] as Col[]) ws.getColumn(EMPLOYEE_COLUMNS.indexOf(c) + 1).numFmt = "@";
+
+  const att = wb.addWorksheet("Attendance");
+  att.addRow([...ATTENDANCE_COLUMNS]);
+  styleHeader(att);
+  ATTENDANCE_COLUMNS.forEach((c, i) => (att.getRow(1).getCell(i + 1).note = ATT_NOTES[c]));
+  if (opts.example) {
+    const t = new Date();
+    att.addRow(["EXAMPLE-001", `${pad(t.getDate())}-${pad(t.getMonth() + 1)}-${t.getFullYear()}`, "09:00", "17:30"]);
+    styleExample(att);
+  }
+  att.columns.forEach((c) => (c.width = 16));
+  // Text, so 05-12-2026 is not read month-first by Excel set to US dates.
+  att.getColumn(1).numFmt = "@";
+  att.getColumn(2).numFmt = "@";
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

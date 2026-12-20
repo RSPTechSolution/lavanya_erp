@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import ExcelJS from "exceljs";
-import { parseEmployeeWorkbook, buildEmployeeWorkbook, EMPLOYEE_COLUMNS } from "@/lib/excel/employees";
+import { parseEmployeeWorkbook, buildEmployeeWorkbook, EMPLOYEE_COLUMNS, ATTENDANCE_COLUMNS } from "@/lib/excel/employees";
 
 async function sheet(rows: (string | number)[][]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
@@ -127,5 +127,51 @@ describe("employee sheet read by header name", () => {
     );
     expect(errors).toEqual([]);
     expect(rows[0].salaryFrom).toBe("2026-12");
+  });
+});
+
+async function load(buf: Buffer) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  return wb;
+}
+
+describe("template", () => {
+  it("the template's row 2 is an example and parses to nothing", async () => {
+    const buf = await buildEmployeeWorkbook([], { example: true });
+    const { rows, errors } = await parseEmployeeWorkbook(buf);
+    expect(errors).toEqual([]);
+    expect(rows).toEqual([]);
+    const ws = (await load(buf)).getWorksheet("Employees")!;
+    expect(ws.getRow(2).getCell(1).value).toBe("EXAMPLE-001");
+  });
+
+  it("the template has an Attendance sheet with the four headers and an example line", async () => {
+    const ws = (await load(await buildEmployeeWorkbook([], { example: true }))).getWorksheet("Attendance")!;
+    expect(ws).toBeTruthy();
+    expect([1, 2, 3, 4].map((i) => ws.getRow(1).getCell(i).value)).toEqual([...ATTENDANCE_COLUMNS]);
+    expect(ws.getRow(2).getCell(1).value).toBe("EXAMPLE-001");
+  });
+
+  it("eSSL ID is the third column and every header has a note", async () => {
+    const ws = (await load(await buildEmployeeWorkbook([], { example: true }))).getWorksheet("Employees")!;
+    expect(ws.getRow(1).getCell(3).value).toBe("eSSL ID");
+    EMPLOYEE_COLUMNS.forEach((_, i) => expect(ws.getRow(1).getCell(i + 1).note, EMPLOYEE_COLUMNS[i]).toBeTruthy());
+  });
+
+  it("an export has no example rows", async () => {
+    const ws = (await load(await buildEmployeeWorkbook([{ empCode: "1007", name: "Gurpreet Singh" }]))).getWorksheet("Employees")!;
+    expect(ws.getRow(2).getCell(1).value).toBe("1007");
+    expect(ws.rowCount).toBe(2);
+  });
+
+  it("export writes OT Rate and Salary From", async () => {
+    const buf = await buildEmployeeWorkbook([
+      { empCode: "1007", name: "Gurpreet Singh", salary: { basic: 10000, da: 0, hra: 1000, conveyance: 800, otherAllowance: 0, otRatePerHour: 90, effectiveFrom: new Date(2026, 10, 1) } },
+    ]);
+    const { rows, errors } = await parseEmployeeWorkbook(buf);
+    expect(errors).toEqual([]);
+    expect(rows[0].otRate).toBe(90);
+    expect(rows[0].salaryFrom).toBe("2026-11");
   });
 });
