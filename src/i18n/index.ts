@@ -1,10 +1,11 @@
 import type { Lang, Phrase } from "./langs";
 import { common } from "./messages/common";
 import { slip } from "./messages/slip";
+import { nav } from "./messages/nav";
 
 export type { Lang, Phrase } from "./langs";
 
-export const MESSAGES = { ...common, ...slip } satisfies Record<string, Phrase>;
+export const MESSAGES = { ...common, ...slip, ...nav } satisfies Record<string, Phrase>;
 
 export type MsgKey = keyof typeof MESSAGES;
 export type Vars = Record<string, string | number>;
