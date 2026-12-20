@@ -56,3 +56,76 @@ describe("employee workbook", () => {
     expect(errors[0].row).toBe(1);
   });
 });
+
+async function byHeader(headers: string[], rows: (string | number)[][]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Employees");
+  ws.addRow(headers);
+  for (const r of rows) ws.addRow(r);
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+describe("employee sheet read by header name", () => {
+  it("reads columns in any order", async () => {
+    const { rows, errors } = await parseEmployeeWorkbook(await byHeader(["Name", "EmpCode", "Basic"], [["Gurpreet Singh", "1007", 10000]]));
+    expect(errors).toEqual([]);
+    expect(rows[0].employee.empCode).toBe("1007");
+    expect(rows[0].salary?.basic).toBe(10000);
+  });
+
+  it("accepts the old DeviceUserId header as eSSL ID", async () => {
+    const { rows } = await parseEmployeeWorkbook(await byHeader(["EmpCode", "Name", "DeviceUserId"], [["1007", "Gurpreet Singh", "45"]]));
+    expect(rows[0].employee.deviceUserId).toBe("45");
+  });
+
+  it("reads the eSSL ID header", async () => {
+    const { rows } = await parseEmployeeWorkbook(await byHeader(["EmpCode", "Name", "eSSL ID"], [["1007", "Gurpreet Singh", "46"]]));
+    expect(rows[0].employee.deviceUserId).toBe("46");
+  });
+
+  it("a missing EmpCode header is an error naming it", async () => {
+    const { errors } = await parseEmployeeWorkbook(await byHeader(["Name", "Basic"], [["Gurpreet Singh", 10000]]));
+    expect(errors[0].row).toBe(1);
+    expect(errors[0].message).toMatch(/EmpCode/);
+  });
+
+  it("skips EXAMPLE rows", async () => {
+    const { rows, errors } = await parseEmployeeWorkbook(
+      await byHeader(["EmpCode", "Name"], [["EXAMPLE-001", "Ram Kumar"], ["example-2", "Shyam"], ["1007", "Gurpreet Singh"]]),
+    );
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => r.employee.empCode)).toEqual(["1007"]);
+  });
+
+  it("reads OT Rate and Salary From", async () => {
+    const { rows, errors } = await parseEmployeeWorkbook(
+      await byHeader(["EmpCode", "Name", "Basic", "OT Rate", "Salary From"], [["1007", "Gurpreet Singh", 10000, 85, "2026-12"]]),
+    );
+    expect(errors).toEqual([]);
+    expect(rows[0].otRate).toBe(85);
+    expect(rows[0].salaryFrom).toBe("2026-12");
+  });
+
+  it("empty OT Rate and Salary From are null", async () => {
+    const { rows } = await parseEmployeeWorkbook(await byHeader(["EmpCode", "Name", "OT Rate", "Salary From"], [["1007", "Gurpreet Singh", "", ""]]));
+    expect(rows[0].otRate).toBeNull();
+    expect(rows[0].salaryFrom).toBeNull();
+  });
+
+  it("a bad Salary From is an error", async () => {
+    const { errors } = await parseEmployeeWorkbook(await byHeader(["EmpCode", "Name", "Salary From"], [["1007", "Gurpreet Singh", "Dec 2026"]]));
+    expect(errors[0].message).toMatch(/Salary From/);
+  });
+
+  it("a negative OT Rate is an error", async () => {
+    const { errors } = await parseEmployeeWorkbook(await byHeader(["EmpCode", "Name", "OT Rate"], [["1007", "Gurpreet Singh", -5]]));
+    expect(errors[0].message).toMatch(/OT Rate/);
+  });
+  it("a Salary From that Excel turned into a date still reads as the month", async () => {
+    const { rows, errors } = await parseEmployeeWorkbook(
+      await byHeader(["EmpCode", "Name", "Salary From"], [["1007", "Gurpreet Singh", new Date(Date.UTC(2026, 11, 1)) as unknown as string]]),
+    );
+    expect(errors).toEqual([]);
+    expect(rows[0].salaryFrom).toBe("2026-12");
+  });
+});

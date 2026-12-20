@@ -1,28 +1,52 @@
 import ExcelJS from "exceljs";
 import { employeeSchema, type EmployeeInput } from "@/lib/validation/employee";
 
+/** Columns of the Employees sheet, in template order. Files are read by header name, so any order works. */
 export const EMPLOYEE_COLUMNS = [
-  "EmpCode", "Name", "FatherName", "DOB", "Gender", "DOJ", "Department", "Designation", "Mobile", "Address",
+  "EmpCode", "Name", "eSSL ID", "FatherName", "DOB", "Gender", "DOJ", "Department", "Designation", "Mobile", "Address",
   "BankName", "AccountNo", "IFSC", "PAN", "Aadhaar", "UAN", "PFNo", "ESIIP",
-  "PFESICovered", "PFApplicable", "ESIApplicable", "DeviceUserId", "Shift",
-  "Basic", "DA", "HRA", "Conveyance", "OtherAllowance",
+  "PFESICovered", "PFApplicable", "ESIApplicable", "Shift",
+  "Basic", "DA", "HRA", "Conveyance", "OtherAllowance", "OT Rate", "Salary From",
 ] as const;
 
 type Col = (typeof EMPLOYEE_COLUMNS)[number];
 export type SalaryCols = { basic: number; da: number; hra: number; conveyance: number; otherAllowance: number };
-export type ImportRow = { row: number; employee: EmployeeInput; salary: SalaryCols | null; shiftName: string | null };
-export type ExportEmployee = Partial<Record<string, unknown>> & { empCode: string; name: string; salary?: SalaryCols | null; shiftName?: string | null };
+export type ImportRow = {
+  row: number;
+  employee: EmployeeInput;
+  salary: SalaryCols | null;
+  shiftName: string | null;
+  /** Rupees per OT hour; null = keep the current rate. */
+  otRate: number | null;
+  /** "2026-12": the month the salary starts; null = the current month. */
+  salaryFrom: string | null;
+};
+export type ExportEmployee = Partial<Record<string, unknown>> & {
+  empCode: string;
+  name: string;
+  salary?: (SalaryCols & { otRatePerHour?: number; effectiveFrom?: Date }) | null;
+  shiftName?: string | null;
+};
+
+/** Old header names still read, so files exported before the rename keep importing. */
+const ALIASES: Record<string, Col> = { deviceuserid: "eSSL ID", otrate: "OT Rate", salaryfrom: "Salary From" };
+const norm = (h: string) => h.trim().toLowerCase().replace(/\s+/g, " ");
 
 const FIELD: Partial<Record<Col, string>> = {
   EmpCode: "empCode", Name: "name", FatherName: "fatherName", DOB: "dob", Gender: "gender", DOJ: "doj",
   Department: "department", Designation: "designation", Mobile: "mobile", Address: "address", BankName: "bankName",
   AccountNo: "accountNo", IFSC: "ifsc", PAN: "pan", Aadhaar: "aadhaar", UAN: "uan", PFNo: "pfNo", ESIIP: "esiIp",
-  PFESICovered: "pfEsiCovered", PFApplicable: "pfApplicable", ESIApplicable: "esiApplicable", DeviceUserId: "deviceUserId",
+  PFESICovered: "pfEsiCovered", PFApplicable: "pfApplicable", ESIApplicable: "esiApplicable", "eSSL ID": "deviceUserId",
 };
 const FLAGS: Col[] = ["PFESICovered", "PFApplicable", "ESIApplicable"];
 const DATES: Col[] = ["DOB", "DOJ"];
 
-function cellText(v: ExcelJS.CellValue): string {
+/** Template example rows ("EXAMPLE-001") are never imported. */
+export function isExampleCode(code: string): boolean {
+  return /^example/i.test(code.trim());
+}
+
+export function cellText(v: ExcelJS.CellValue): string {
   if (v == null) return "";
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "object") {
@@ -33,6 +57,22 @@ function cellText(v: ExcelJS.CellValue): string {
   return String(v).trim();
 }
 
+/** Map each wanted column to its position in the header row (by name, aliases allowed). Missing = undefined. */
+export function headerIndex<C extends string>(ws: ExcelJS.Worksheet, columns: readonly C[], aliases: Record<string, C> = {}): Map<C, number> {
+  const byName = new Map(columns.map((c) => [norm(c), c] as const));
+  const out = new Map<C, number>();
+  ws.getRow(1).eachCell({ includeEmpty: false }, (cell, i) => {
+    const h = norm(cellText(cell.value));
+    const c = byName.get(h) ?? aliases[h.replace(/ /g, "")] ?? aliases[h];
+    if (c && !out.has(c)) out.set(c, i);
+  });
+  return out;
+}
+
+export function sheetByName(wb: ExcelJS.Workbook, name: string): ExcelJS.Worksheet | undefined {
+  return wb.worksheets.find((w) => norm(w.name) === norm(name));
+}
+
 export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: ImportRow[]; errors: { row: number; message: string }[] }> {
   const wb = new ExcelJS.Workbook();
   try {
@@ -40,21 +80,22 @@ export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: Import
   } catch {
     return { rows: [], errors: [{ row: 0, message: "This file is not a readable .xlsx workbook." }] };
   }
-  const ws = wb.worksheets[0];
+  const ws = sheetByName(wb, "Employees") ?? wb.worksheets[0];
   const errors: { row: number; message: string }[] = [];
   const rows: ImportRow[] = [];
   if (!ws) return { rows, errors: [{ row: 0, message: "The workbook has no sheets." }] };
-  const header = EMPLOYEE_COLUMNS.map((_, i) => cellText(ws.getRow(1).getCell(i + 1).value));
-  const missing = EMPLOYEE_COLUMNS.filter((c, i) => header[i] !== c);
+  const at = headerIndex(ws, EMPLOYEE_COLUMNS, ALIASES);
+  const missing = (["EmpCode", "Name"] as Col[]).filter((c) => !at.has(c));
   if (missing.length) {
-    return { rows, errors: [{ row: 1, message: `Header row doesn't match the template (first mismatch: ${missing[0]}). Download the template and paste your data into it.` }] };
+    return { rows, errors: [{ row: 1, message: `The header row has no ${missing.join(" or ")} column. Download the template and paste your data into it.` }] };
   }
   const seen = new Map<string, number>();
   ws.eachRow((r, n) => {
     if (n === 1) return;
-    const raw: Record<string, string> = {};
-    EMPLOYEE_COLUMNS.forEach((c, i) => (raw[c] = cellText(r.getCell(i + 1).value)));
+    const raw = {} as Record<Col, string>;
+    for (const c of EMPLOYEE_COLUMNS) raw[c] = at.has(c) ? cellText(r.getCell(at.get(c)!).value) : "";
     if (Object.values(raw).every((v) => v === "")) return;
+    if (isExampleCode(raw.EmpCode)) return;
     const obj: Record<string, unknown> = {};
     for (const c of EMPLOYEE_COLUMNS) {
       const f = FIELD[c];
@@ -87,11 +128,28 @@ export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: Import
       errors.push({ row: n, message: "Salary columns must be numbers (no ₹ sign or commas)" });
       return;
     }
+    let otRate: number | null = null;
+    if (raw["OT Rate"] !== "") {
+      otRate = Number(raw["OT Rate"]);
+      if (isNaN(otRate) || otRate < 0) {
+        errors.push({ row: n, message: "OT Rate must be a number (rupees per OT hour), 0 or more" });
+        return;
+      }
+    }
+    // Excel turns a typed "2026-12" into a date; the cell then reads "2026-12-01", and the month is what counts.
+    const sf = raw["Salary From"];
+    const salaryFrom = /^\d{4}-\d{2}-\d{2}$/.test(sf) ? sf.slice(0, 7) : sf || null;
+    if (salaryFrom && !/^\d{4}-(0[1-9]|1[0-2])$/.test(salaryFrom)) {
+      errors.push({ row: n, message: `Salary From must look like 2026-12 (got "${salaryFrom}")` });
+      return;
+    }
     rows.push({
       row: n,
       employee: parsed.data,
       salary: hasSalary ? { basic: num("Basic"), da: num("DA"), hra: num("HRA"), conveyance: num("Conveyance"), otherAllowance: num("OtherAllowance") } : null,
       shiftName: raw.Shift || null,
+      otRate,
+      salaryFrom,
     });
   });
   return { rows, errors };
