@@ -112,9 +112,13 @@ export async function finalizeRun(runId: number, user: U) {
 
 /** Give back every EMI the run's finalize recovered, drop those repayments, and set the run back to Draft. */
 async function returnToDraft(runId: number): Promise<void> {
-  const reps = await prisma.loanRepayment.findMany({ where: { payrollRunId: runId } });
+  const reps = await prisma.loanRepayment.findMany({ where: { payrollRunId: runId }, include: { loan: { select: { status: true, balance: true } } } });
   await prisma.$transaction(async (tx) => {
-    for (const r of reps) await tx.loan.update({ where: { id: r.loanId }, data: { balance: { increment: r.amount }, status: "OPEN" } });
+    // A loan closed by being paid off (balance 0) opens again; one closed by hand (written off with money still owing) stays closed.
+    for (const r of reps) {
+      const writtenOff = r.loan.status === "CLOSED" && r.loan.balance > 0;
+      await tx.loan.update({ where: { id: r.loanId }, data: { balance: { increment: r.amount }, ...(writtenOff ? {} : { status: "OPEN" }) } });
+    }
     await tx.loanRepayment.deleteMany({ where: { payrollRunId: runId } });
     await tx.payrollRun.update({ where: { id: runId }, data: { status: "DRAFT", finalizedAt: null } });
   });

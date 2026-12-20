@@ -131,4 +131,25 @@ describe("unlock", () => {
   it("no later closed months for the newest month", async () => {
     expect(await laterClosedMonths(2034, 3)).toEqual([]);
   });
+  it("unlocking does not reopen a loan that was written off later", async () => {
+    const e = await employeeWithSalary();
+    const wo = await prisma.loan.create({ data: { employeeId: e.id, type: "LOAN", amount: 6000, emi: 1000, startMonth: "2034-04", balance: 6000 } });
+    const apr = await closeMonth(4);
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id: wo.id } })).balance).toBe(5000);
+    await prisma.loan.update({ where: { id: wo.id }, data: { status: "CLOSED" } }); // written off, as the Loans page "Close" does
+    await unlockRun(apr, ADMIN, "fix a punch on the 3rd");
+    const after = await prisma.loan.findUniqueOrThrow({ where: { id: wo.id } });
+    expect(after.status).toBe("CLOSED");
+  });
+
+  it("unlocking reopens a loan that was closed because it was paid off", async () => {
+    const e = await employeeWithSalary();
+    const paid = await prisma.loan.create({ data: { employeeId: e.id, type: "ADVANCE", amount: 1000, emi: 1000, startMonth: "2034-05", balance: 1000 } });
+    const may = await closeMonth(5);
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id: paid.id } })).status).toBe("CLOSED");
+    await unlockRun(may, ADMIN, "fix a punch on the 9th");
+    const after = await prisma.loan.findUniqueOrThrow({ where: { id: paid.id } });
+    expect(after.status).toBe("OPEN");
+    expect(after.balance).toBe(1000);
+  });
 });
