@@ -16,4 +16,15 @@ describe("emiDue", () => {
   it("is zero once closed", () => {
     expect(emiDue({ ...loan, status: "CLOSED" }, "2027-01")).toBe(0);
   });
+  it("a skipped month gives no EMI", () => {
+    expect(emiDue({ emi: 1000, balance: 5000, startMonth: "2026-10", status: "OPEN", skips: [{ month: "2026-12" }] }, "2026-12")).toBe(0);
+  });
+  it("other months still give the EMI when one month is skipped", () => {
+    expect(emiDue({ emi: 1000, balance: 5000, startMonth: "2026-10", status: "OPEN", skips: [{ month: "2026-12" }] }, "2027-01")).toBe(1000);
+  });
+  it("skipping the last, smaller EMI gives 0 and leaves the balance due later", () => {
+    const l = { emi: 1000, balance: 400, startMonth: "2026-10", status: "OPEN", skips: [{ month: "2026-12" }] };
+    expect(emiDue(l, "2026-12")).toBe(0);
+    expect(emiDue(l, "2027-01")).toBe(400);
+  });
 });

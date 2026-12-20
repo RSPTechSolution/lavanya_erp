@@ -178,6 +178,7 @@ model Loan {
   remarks    String?
   createdAt  DateTime        @default(now())
   repayments LoanRepayment[]
+  skips      LoanSkip[]
 }
 
 model LoanRepayment {
@@ -415,6 +416,7 @@ model HrLoan {
   remarks    String?
   createdAt  DateTime          @default(now())
   repayments HrLoanRepayment[]
+  skips      HrLoanSkip[]
 }
 
 model HrLoanRepayment {
@@ -473,4 +475,30 @@ model HrPayslip {
   warnings         String       @default("")
 
   @@unique([runId, hrEmployeeId])
+}
+
+/// One loan's EMI not deducted in one month ("2026-12"). The balance is untouched, so the loan runs a month longer.
+model LoanSkip {
+  id        Int      @id @default(autoincrement())
+  loanId    Int
+  loan      Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  month     String
+  reason    String?
+  createdBy Int?
+  createdAt DateTime @default(now())
+
+  @@unique([loanId, month])
+}
+
+/// One loan's EMI not deducted in one month ("2026-12"). The balance is untouched, so the loan runs a month longer.
+model HrLoanSkip {
+  id        Int      @id @default(autoincrement())
+  loanId    Int
+  loan      HrLoan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  month     String
+  reason    String?
+  createdBy Int?
+  createdAt DateTime @default(now())
+
+  @@unique([loanId, month])
 }
