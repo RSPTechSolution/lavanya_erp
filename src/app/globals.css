@@ -121,6 +121,8 @@ a { color: inherit; }
 .btn.dark { background: #0b100d; border-color: var(--line); color: #fff; }
 .btn.danger { color: var(--red); }
 .btn.sm { height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
+.day-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 18px 12px; font-size: 12.5px; color: var(--s5); }
+.day-legend b { display: inline-block; min-width: 20px; padding: 1px 5px; margin-right: 2px; border-radius: 5px; text-align: center; font-weight: 700; }
 .slip-links { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .slip-links .btn { margin-right: 4px; }
 .slip-lang { font-size: 11.5px; padding: 3px 5px; border-radius: 6px; color: var(--s5); text-decoration: none; }

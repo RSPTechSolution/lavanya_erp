@@ -3,10 +3,14 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { getHrLateArrivals, getHrMissedPunches } from "@/lib/hr/attendance";
-import { fmtDate, fmtTime } from "@/lib/format";
+import { fmtTime } from "@/lib/format";
+import { getT } from "@/i18n/server";
+import { dateIn } from "@/i18n";
 
 export default async function ExceptionsPage() {
   const user = await requireUser();
+  const { lang, t } = await getT();
+  const fmtDate = (d: string) => dateIn(lang, d);
   const [missed, late] = await (async () => {
     if (user.role === "HR") {
       const hrEmps = await prisma.hrEmployee.findMany({ select: { id: true, sourceEmployeeId: true, empCode: true, name: true, department: true } });
@@ -24,23 +28,23 @@ export default async function ExceptionsPage() {
   })();
   return (
     <>
-      <div className="ph-head"><div><h1>Exceptions</h1><div className="sub"><Link href="/attendance">Attendance</Link> · fix these before running payroll</div></div></div>
+      <div className="ph-head"><div><h1>{t("att.exceptions")}</h1><div className="sub"><Link href="/attendance">{t("nav.attendance")}</Link> · {t("att.exceptionsSub")}</div></div></div>
       <section className="panel">
-        <div className="panel-h"><h2>Missed punches</h2><span className="m">{missed.length} open · these days are not paid until fixed</span></div>
-        {missed.length === 0 ? <div className="empty"><b>No missed punches</b>Every recorded day has an in and an out time.</div> : (
-          <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Date</th><th>Code</th><th>Employee</th><th>Department</th><th>Punch</th><th></th></tr></thead><tbody>
+        <div className="panel-h"><h2>{t("att.missedPunches")}</h2><span className="m">{t("att.missedOpen", { n: missed.length })}</span></div>
+        {missed.length === 0 ? <div className="empty"><b>{t("att.noMissed")}</b>{t("att.noMissedNote")}</div> : (
+          <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("common.date")}</th><th>{t("emps.code")}</th><th>{t("att.employee")}</th><th>{t("emp.department")}</th><th>{t("att.punch")}</th><th></th></tr></thead><tbody>
             {missed.map((d) => (
-              <tr key={d.id}><td>{fmtDate(d.date)}</td><td><span className="code">{d.employee.empCode}</span></td><td>{d.employee.name}</td><td>{d.employee.department ?? "—"}</td><td className="t">In {fmtTime(d.inTime)} · out missing</td>
-                <td className="r"><Link className="btn sm" href={`/attendance?date=${d.date}&show=mp`}>Fix on that day</Link></td></tr>
+              <tr key={d.id}><td>{fmtDate(d.date)}</td><td><span className="code">{d.employee.empCode}</span></td><td>{d.employee.name}</td><td>{d.employee.department ?? "—"}</td><td className="t">{t("att.inOutMissing", { time: fmtTime(d.inTime) })}</td>
+                <td className="r"><Link className="btn sm" href={`/attendance?date=${d.date}&show=mp`}>{t("att.fixThatDay")}</Link></td></tr>
             ))}
           </tbody></table></div>
         )}
       </section>
       <section className="panel">
-        <div className="panel-h"><h2>Late arrivals</h2><span className="m">Most recent 50</span></div>
-        {late.length === 0 ? <div className="empty"><b>No late arrivals</b></div> : (
-          <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Date</th><th>Employee</th><th>In</th><th className="r">Late by</th></tr></thead><tbody>
-            {late.map((d) => <tr key={d.id}><td>{fmtDate(d.date)}</td><td>{d.employee.name}</td><td className="t">{fmtTime(d.inTime)}</td><td className="t r">{d.lateMinutes} min</td></tr>)}
+        <div className="panel-h"><h2>{t("att.lateArrivals")}</h2><span className="m">{t("att.recent50")}</span></div>
+        {late.length === 0 ? <div className="empty"><b>{t("att.noLate")}</b></div> : (
+          <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("common.date")}</th><th>{t("att.employee")}</th><th>{t("emp.in")}</th><th className="r">{t("att.lateBy")}</th></tr></thead><tbody>
+            {late.map((d) => <tr key={d.id}><td>{fmtDate(d.date)}</td><td>{d.employee.name}</td><td className="t">{fmtTime(d.inTime)}</td><td className="t r">{t("att.min", { n: d.lateMinutes })}</td></tr>)}
           </tbody></table></div>
         )}
       </section>

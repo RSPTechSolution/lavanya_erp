@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LogoMark } from "./Logo";
+import { useT } from "@/i18n/client";
 
 /** Call before a navigation that does not come from a link click (router.push), so the loader shows. */
 export function startRouteProgress() {
@@ -16,6 +17,7 @@ export function startRouteProgress() {
 function Bar() {
   const path = usePathname();
   const query = useSearchParams().toString();
+  const { t: tr } = useT();
   const [w, setW] = useState(0);
   const [on, setOn] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -70,7 +72,7 @@ function Bar() {
       </div>
       {slow && (
         <div className="route-veil" role="status" aria-live="polite">
-          <span className="sr-only">Loading…</span>
+          <span className="sr-only">{tr("common.loadingDots")}</span>
           <div className="forge-load" aria-hidden="true">
             <div className="forge-ring">
               <svg viewBox="0 0 80 80">
@@ -87,7 +89,7 @@ function Bar() {
               <span className="mark"><LogoMark size={30} /></span>
               <i className="spark s1" /><i className="spark s2" /><i className="spark s3" />
             </div>
-            <span className="forge-label">Loading</span>
+            <span className="forge-label">{tr("common.loading")}</span>
           </div>
         </div>
       )}

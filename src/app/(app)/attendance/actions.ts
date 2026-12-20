@@ -6,6 +6,7 @@ import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { assertMonthOpen, MonthLockedError } from "@/lib/payroll/lock";
 import { writeTypedDay, TypedDayError } from "@/lib/attendance/typedDay";
+import { getT } from "@/i18n/server";
 
 export type RowState = { error?: string; ok?: boolean } | undefined;
 const STATUSES = ["P", "A", "HD", "L", "WO", "H"] as const;
@@ -20,7 +21,7 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
     const outT = String(form.get("out") ?? "");
     const status = String(form.get("status") ?? "AUTO");
     const remarks = String(form.get("remarks") ?? "").trim() || null;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Bad date" };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: (await getT()).t("att.badDate") };
     const isHr = user.role === "HR";
     await assertMonthOpen(Number(date.slice(0, 4)), Number(date.slice(5, 7)), isHr ? "HR" : "ADMIN");
     const emp = isHr ? await getHrEmployeeForUser(user, employeeId) : await getEmployeeForUser(user, employeeId);

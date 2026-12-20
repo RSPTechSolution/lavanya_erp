@@ -3,21 +3,25 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { getHrAttendanceDays } from "@/lib/hr/attendance";
-import { inr, fmtDate, fmtTime, fmtMinutes } from "@/lib/format";
+import { inr, fmtTime, fmtMinutes } from "@/lib/format";
 import { EmployeeForm } from "../EmployeeForm";
 import { SalaryForm } from "../SalaryForm";
+import { getT } from "@/i18n/server";
+import { dateIn, type MsgKey } from "@/i18n";
 
 const TABS = [
-  ["personal", "Personal"],
-  ["statutory", "PF / ESI"],
-  ["bank", "Bank"],
-  ["salary", "Salary"],
-  ["loans", "Loans"],
-  ["attendance", "Attendance"],
-] as const;
+  ["personal", "emp.tabPersonal"],
+  ["statutory", null],
+  ["bank", "emp.tabBank"],
+  ["salary", "emp.tabSalary"],
+  ["loans", "emp.tabLoans"],
+  ["attendance", "nav.attendance"],
+] as const satisfies readonly (readonly [string, MsgKey | null])[];
 
 export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const user = await requireUser();
+  const { lang, t } = await getT();
+  const fmtDate = (d: Date | string | null | undefined) => dateIn(lang, d);
   const { id } = await params;
   const { tab = "personal" } = await searchParams;
   const isHr = user.role === "HR";
@@ -49,21 +53,21 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       <div className="ph-head">
         <div>
           <h1>{e.name}</h1>
-          <div className="sub"><Link href="/employees">Employees</Link> · <span className="code">{e.empCode}</span> · {e.department ?? "No department"} {e.active ? "" : "· Left"}</div>
+          <div className="sub"><Link href="/employees">{t("nav.employees")}</Link> · <span className="code">{e.empCode}</span> · {e.department ?? t("emp.noDepartment")} {e.active ? "" : `· ${t("emps.left")}`}</div>
         </div>
         <span className="sp" />
-        {e.pfEsiCovered ? <span className="chip">PF/ESI covered</span> : <span className="chip g">Not covered</span>}
-        {cur && <span className="chip dk">Gross {inr(cur.basic + cur.da + cur.hra + cur.conveyance + cur.otherAllowance)}</span>}
+        {e.pfEsiCovered ? <span className="chip">{t("emp.pfEsiCovered")}</span> : <span className="chip g">{t("emps.notCovered")}</span>}
+        {cur && <span className="chip dk">{t("emp.grossN", { amount: inr(cur.basic + cur.da + cur.hra + cur.conveyance + cur.otherAllowance) })}</span>}
       </div>
       <section className="panel">
-        <nav className="tabs">{TABS.map(([k, l]) => <Link key={k} href={`?tab=${k}`} className={tab === k ? "on" : ""}>{l}</Link>)}</nav>
+        <nav className="tabs">{TABS.map(([k, l]) => <Link key={k} href={`?tab=${k}`} className={tab === k ? "on" : ""}>{l ? t(l) : "PF / ESI"}</Link>)}</nav>
         {formTab && <EmployeeForm employee={e as unknown as Record<string, unknown> & { id: number }} shifts={shifts} role={user.role} section={tab as "personal"} />}
         {tab === "salary" && (
           <>
             <SalaryForm employeeId={e.id} current={cur ? { basic: cur.basic, da: cur.da, hra: cur.hra, conveyance: cur.conveyance, otherAllowance: cur.otherAllowance, otRatePerHour: cur.otRatePerHour } : undefined} />
-            <div className="panel-h"><h3>Salary history</h3><span className="m">Each change is kept; payroll uses the one in force for that month.</span></div>
-            {salaries.length === 0 ? <div className="empty"><b>No salary set</b>Payroll will skip this employee until a salary is saved above.</div> : (
-              <div className="tbl-wrap"><table className="tbl"><thead><tr><th>From</th><th className="r">Basic</th><th className="r">DA</th><th className="r">HRA</th><th className="r">Conveyance</th><th className="r">Other</th><th className="r">Gross</th><th className="r">OT / hour</th></tr></thead><tbody>
+            <div className="panel-h"><h3>{t("emp.salaryHistory")}</h3><span className="m">{t("emp.salaryHistoryNote")}</span></div>
+            {salaries.length === 0 ? <div className="empty"><b>{t("emp.noSalarySet")}</b>{t("emp.noSalaryNote")}</div> : (
+              <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("emp.from")}</th><th className="r">{t("slip.basic")}</th><th className="r">DA</th><th className="r">HRA</th><th className="r">{t("slip.conveyance")}</th><th className="r">{t("slip.other")}</th><th className="r">{t("slip.gross")}</th><th className="r">{t("emp.otHour")}</th></tr></thead><tbody>
                 {salaries.map((s) => (
                   <tr key={s.id}><td>{fmtDate(s.effectiveFrom)}</td><td className="t r">{inr(s.basic)}</td><td className="t r">{inr(s.da)}</td><td className="t r">{inr(s.hra)}</td><td className="t r">{inr(s.conveyance)}</td><td className="t r">{inr(s.otherAllowance)}</td><td className="t r"><b>{inr(s.basic + s.da + s.hra + s.conveyance + s.otherAllowance)}</b></td><td className="t r">{inr(s.otRatePerHour)}</td></tr>
                 ))}
@@ -72,15 +76,15 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           </>
         )}
         {tab === "loans" && (
-          loans.length === 0 ? <div className="empty"><b>No loans or advances</b><Link href={`/loans?employee=${e.id}`}>Give a loan or advance</Link></div> : (
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Type</th><th className="r">Amount</th><th className="r">EMI</th><th>From</th><th className="r">Balance</th><th>Status</th></tr></thead><tbody>
-              {loans.map((l) => <tr key={l.id}><td>{l.type === "LOAN" ? "Loan" : "Advance"}</td><td className="t r">{inr(l.amount)}</td><td className="t r">{inr(l.emi)}</td><td>{l.startMonth}</td><td className="t r">{inr(l.balance)}</td><td>{l.status === "OPEN" ? <span className="chip o">Open</span> : <span className="chip">Closed</span>}</td></tr>)}
+          loans.length === 0 ? <div className="empty"><b>{t("emp.noLoans")}</b><Link href={`/loans?employee=${e.id}`}>{t("emp.giveLoan")}</Link></div> : (
+            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("emp.type")}</th><th className="r">{t("emp.amount")}</th><th className="r">EMI</th><th>{t("emp.from")}</th><th className="r">{t("emp.balance")}</th><th>{t("users.status")}</th></tr></thead><tbody>
+              {loans.map((l) => <tr key={l.id}><td>{l.type === "LOAN" ? t("emp.loan") : t("emp.advance")}</td><td className="t r">{inr(l.amount)}</td><td className="t r">{inr(l.emi)}</td><td>{l.startMonth}</td><td className="t r">{inr(l.balance)}</td><td>{l.status === "OPEN" ? <span className="chip o">{t("emp.open")}</span> : <span className="chip">{t("emp.closed")}</span>}</td></tr>)}
             </tbody></table></div>
           )
         )}
         {tab === "attendance" && (
-          days.length === 0 ? <div className="empty"><b>No attendance yet</b>Punches from the eSSL machine or manual entries will show here.</div> : (
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Date</th><th>In</th><th>Out</th><th>Worked</th><th>Overtime</th><th>Status</th></tr></thead><tbody>
+          days.length === 0 ? <div className="empty"><b>{t("emp.noAttendance")}</b>{t("emp.noAttendanceNote")}</div> : (
+            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("common.date")}</th><th>{t("emp.in")}</th><th>{t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("emp.overtime")}</th><th>{t("users.status")}</th></tr></thead><tbody>
               {days.map((d) => <tr key={d.date}><td>{fmtDate(d.date)}</td><td className="t">{fmtTime(d.inTime)}</td><td className="t">{fmtTime(d.outTime)}</td><td className="t">{fmtMinutes(d.workedMinutes)}</td><td className="t">{fmtMinutes(d.otMinutes)}</td><td>{d.status}</td></tr>)}
             </tbody></table></div>
           )

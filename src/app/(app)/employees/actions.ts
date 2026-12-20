@@ -8,6 +8,7 @@ import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { generateHrEmployees } from "@/lib/hr/generate";
 import { employeeSchema, salarySchema } from "@/lib/validation/employee";
+import { getT } from "@/i18n/server";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string } | undefined;
 
@@ -29,21 +30,22 @@ export async function generateEmployeesAction() {
 
 export async function saveEmployee(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
+  const { t } = await getT();
   const id = form.get("id") ? Number(form.get("id")) : null;
   const parsed = employeeSchema.safeParse(formToObject(form));
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] = i.message;
-    return { error: "Some fields need fixing.", fieldErrors };
+    return { error: t("common.fixFields"), fieldErrors };
   }
   const data = parsed.data;
   if (user.role === "HR") {
     data.pfEsiCovered = true;
     const dupe = await prisma.hrEmployee.findFirst({ where: { empCode: data.empCode, NOT: id ? { id } : undefined } });
-    if (dupe) return { error: `Employee code ${data.empCode} is already used by ${dupe.name}.`, fieldErrors: { empCode: "Already used" } };
+    if (dupe) return { error: t("emp.codeUsed", { code: data.empCode, name: dupe.name }), fieldErrors: { empCode: t("emp.alreadyUsed") } };
     if (data.deviceUserId) {
       const d = await prisma.hrEmployee.findFirst({ where: { deviceUserId: data.deviceUserId, NOT: id ? { id } : undefined } });
-      if (d) return { error: `Device user ID ${data.deviceUserId} already belongs to ${d.name}.`, fieldErrors: { deviceUserId: "Already used" } };
+      if (d) return { error: t("emp.deviceUsed", { id: data.deviceUserId, name: d.name }), fieldErrors: { deviceUserId: t("emp.alreadyUsed") } };
     }
     if (id) {
       const before = await getHrEmployeeForUser(user, id);
@@ -56,7 +58,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
       await audit(user.id, "HrEmployee", id, "UPDATE", changes);
       revalidatePath(`/employees/${id}`);
       revalidatePath("/employees");
-      return { ok: "Saved." };
+      return { ok: t("common.saved") };
     }
     const e = await prisma.hrEmployee.create({ data });
     await audit(user.id, "HrEmployee", e.id, "CREATE", data);
@@ -65,10 +67,10 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
   }
 
   const dupe = await prisma.employee.findFirst({ where: { empCode: data.empCode, NOT: id ? { id } : undefined } });
-  if (dupe) return { error: `Employee code ${data.empCode} is already used by ${dupe.name}.`, fieldErrors: { empCode: "Already used" } };
+  if (dupe) return { error: t("emp.codeUsed", { code: data.empCode, name: dupe.name }), fieldErrors: { empCode: t("emp.alreadyUsed") } };
   if (data.deviceUserId) {
     const d = await prisma.employee.findFirst({ where: { deviceUserId: data.deviceUserId, NOT: id ? { id } : undefined } });
-    if (d) return { error: `Device user ID ${data.deviceUserId} already belongs to ${d.name}.`, fieldErrors: { deviceUserId: "Already used" } };
+    if (d) return { error: t("emp.deviceUsed", { id: data.deviceUserId, name: d.name }), fieldErrors: { deviceUserId: t("emp.alreadyUsed") } };
   }
   if (id) {
     const before = await getEmployeeForUser(user, id);
@@ -82,7 +84,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
     // punches the machine sent for this ID before it was linked are applied now
     if (data.deviceUserId) await processDeviceLogs({ pins: [data.deviceUserId] });
     revalidatePath(`/employees/${id}`);
-    return { ok: "Saved." };
+    return { ok: t("common.saved") };
   }
   const e = await prisma.employee.create({ data });
   await audit(user.id, "Employee", e.id, "CREATE", data);
@@ -92,6 +94,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
 
 export async function saveSalaryStructure(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
+  const { t } = await getT();
   const employeeId = Number(form.get("employeeId"));
   const parsed = salarySchema.safeParse(Object.fromEntries(form.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -100,11 +103,11 @@ export async function saveSalaryStructure(_: FormState, form: FormData): Promise
     const s = await prisma.hrSalaryStructure.create({ data: { hrEmployeeId: employeeId, ...parsed.data } });
     await audit(user.id, "HrSalaryStructure", s.id, "CREATE", { hrEmployeeId: employeeId, ...parsed.data });
     revalidatePath(`/employees/${employeeId}`);
-    return { ok: "New salary saved. It applies from the date you chose; earlier months keep the old salary." };
+    return { ok: t("emp.salarySaved") };
   }
   await getEmployeeForUser(user, employeeId);
   const s = await prisma.salaryStructure.create({ data: { employeeId, ...parsed.data } });
   await audit(user.id, "SalaryStructure", s.id, "CREATE", { employeeId, ...parsed.data });
   revalidatePath(`/employees/${employeeId}`);
-  return { ok: "New salary saved. It applies from the date you chose; earlier months keep the old salary." };
+  return { ok: t("emp.salarySaved") };
 }

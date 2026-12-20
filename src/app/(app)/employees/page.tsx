@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { Icon } from "@/components/Icon";
 import { generateEmployeesAction } from "./actions";
+import { getT } from "@/i18n/server";
 
 export default async function EmployeesPage({
   searchParams,
@@ -11,6 +12,7 @@ export default async function EmployeesPage({
   searchParams: Promise<{ q?: string; show?: string; generated?: string; skipped?: string; eligible?: string }>;
 }) {
   const user = await requireUser();
+  const { t } = await getT();
   const { q = "", show = "active", generated, skipped, eligible } = await searchParams;
   const isHr = user.role === "HR";
 
@@ -46,29 +48,29 @@ export default async function EmployeesPage({
     <>
       <div className="ph-head">
         <div>
-          <h1>Employees</h1>
-          <div className="sub">{isHr ? "HR generated PF/ESI employees" : "All employees"} · {active} active</div>
+          <h1>{t("nav.employees")}</h1>
+          <div className="sub">{isHr ? t("emps.subHr") : t("emps.subAll")} · {t("emps.activeCount", { n: active })}</div>
         </div>
         <span className="sp" />
-        <a className="btn" href="/api/employees/template">Download template</a>
-        <Link className="btn" href="/employees/import">Import Excel</Link>
-        <a className="btn" href="/api/employees/export">Export Excel</a>
+        <a className="btn" href="/api/employees/template">{t("emps.template")}</a>
+        <Link className="btn" href="/employees/import">{t("emps.import")}</Link>
+        <a className="btn" href="/api/employees/export">{t("emps.export")}</a>
         {isHr ? (
           <>
-            <Link className="btn" href="/employees/new">Add employee</Link>
-            <form action={generateEmployeesAction}><button className="btn p">Generate Employee</button></form>
+            <Link className="btn" href="/employees/new">{t("emp.add")}</Link>
+            <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
           </>
         ) : (
-          <Link className="btn p" href="/employees/new">Add employee</Link>
+          <Link className="btn p" href="/employees/new">{t("emp.add")}</Link>
         )}
       </div>
       {isHr && genCount !== null && !isNaN(genCount) && (
         <div className={`notice ${genCount > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
           {eligCount === 0
-            ? "No PF/ESI-covered employees were found in the main employee table."
+            ? t("emps.noneEligible")
             : genCount > 0
-              ? `Generated ${genCount} PF/ESI ${genCount === 1 ? "employee" : "employees"} into the HR table${skipCount ? ` (${skipCount} already in HR were kept unchanged)` : ""}.`
-              : `All ${eligCount} eligible PF/ESI ${eligCount === 1 ? "employee is" : "employees are"} already in the HR table (existing HR edits were kept unchanged).`}
+              ? `${t("emps.generated", { n: genCount })}${skipCount ? ` ${t("emps.keptSome", { n: skipCount })}` : ""}`
+              : t("emps.allThere", { n: eligCount })}
         </div>
       )}
       <section className="panel">
@@ -76,34 +78,34 @@ export default async function EmployeesPage({
           <form className="toolbar" style={{ flex: 1 }}>
             <div style={{ position: "relative", width: 300 }}>
               <span style={{ position: "absolute", left: 11, top: 10, color: "var(--s4)" }}><Icon name="search" size={16} /></span>
-              <input className="input" name="q" defaultValue={q} placeholder="Search name, code or department" style={{ paddingLeft: 34 }} />
+              <input className="input" name="q" defaultValue={q} placeholder={t("emps.search")} style={{ paddingLeft: 34 }} />
               <input type="hidden" name="show" value={show} />
             </div>
             <div className="seg">
-              <Link className={show === "active" ? "on" : ""} href={`?show=active&q=${encodeURIComponent(q)}`}>Active {active}</Link>
-              <Link className={show === "left" ? "on" : ""} href={`?show=left&q=${encodeURIComponent(q)}`}>Left {left}</Link>
-              <Link className={show === "all" ? "on" : ""} href={`?show=all&q=${encodeURIComponent(q)}`}>All</Link>
+              <Link className={show === "active" ? "on" : ""} href={`?show=active&q=${encodeURIComponent(q)}`}>{t("emps.active")} {active}</Link>
+              <Link className={show === "left" ? "on" : ""} href={`?show=left&q=${encodeURIComponent(q)}`}>{t("emps.left")} {left}</Link>
+              <Link className={show === "all" ? "on" : ""} href={`?show=all&q=${encodeURIComponent(q)}`}>{t("emps.all")}</Link>
             </div>
           </form>
-          {missing > 0 && <span className="chip o">{missing} missing UAN</span>}
+          {missing > 0 && <span className="chip o">{t("emps.missingUan", { n: missing })}</span>}
         </div>
         {employees.length === 0 ? (
           <div className="empty">
-            <b>{q ? "No employee matches that search" : isHr ? "No HR employees generated yet" : "No employees yet"}</b>
+            <b>{q ? t("emps.noMatch") : isHr ? t("emps.noneHr") : t("emps.none")}</b>
             {q ? (
-              "Try a shorter name or the employee code."
+              t("emps.tryShorter")
             ) : isHr ? (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
-                <span>Click Generate Employee to copy PF/ESI-covered employees from the main table without affecting main records.</span>
-                <form action={generateEmployeesAction}><button className="btn p">Generate Employee</button></form>
+                <span>{t("emps.generateHint")}</span>
+                <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
               </div>
             ) : (
-              "Add one, or import your list from Excel using the template."
+              t("emps.addOrImport")
             )}
           </div>
         ) : (
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Code</th><th>Name</th><th>Department</th><th>Designation</th><th>UAN</th><th>ESI IP</th><th className="r">Gross / month</th><th>PF/ESI</th></tr></thead>
+            <thead><tr><th>{t("emps.code")}</th><th>{t("emps.name")}</th><th>{t("emp.department")}</th><th>{t("profile.designation")}</th><th>UAN</th><th>ESI IP</th><th className="r">{t("emps.grossMonth")}</th><th>PF/ESI</th></tr></thead>
             <tbody>
               {employees.map((e) => {
                 const s = e.salaries[0];
@@ -111,12 +113,12 @@ export default async function EmployeesPage({
                 return (
                   <tr key={e.id}>
                     <td><span className="code">{e.empCode}</span></td>
-                    <td><Link className="row-link" href={`/employees/${e.id}`}>{e.name}</Link>{!e.active && <span className="chip g" style={{ marginLeft: 8 }}>Left</span>}</td>
+                    <td><Link className="row-link" href={`/employees/${e.id}`}>{e.name}</Link>{!e.active && <span className="chip g" style={{ marginLeft: 8 }}>{t("emps.left")}</span>}</td>
                     <td>{e.department ?? "—"}</td><td>{e.designation ?? "—"}</td>
-                    <td className="t">{e.uan ?? (!e.pfEsiCovered ? "—" : <span className="chip o">Missing</span>)}</td>
+                    <td className="t">{e.uan ?? (!e.pfEsiCovered ? "—" : <span className="chip o">{t("emps.missing")}</span>)}</td>
                     <td className="t">{e.esiIp ?? "—"}</td>
-                    <td className="t r">{gross ? "₹" + gross.toLocaleString("en-IN") : <span className="chip y">No salary</span>}</td>
-                    <td>{e.pfEsiCovered ? <span className="chip">Covered</span> : <span className="chip g">Not covered</span>}</td>
+                    <td className="t r">{gross ? "₹" + gross.toLocaleString("en-IN") : <span className="chip y">{t("emps.noSalary")}</span>}</td>
+                    <td>{e.pfEsiCovered ? <span className="chip">{t("emps.covered")}</span> : <span className="chip g">{t("emps.notCovered")}</span>}</td>
                   </tr>
                 );
               })}

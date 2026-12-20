@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { addDays } from "@/lib/attendance/dates";
 import { startRouteProgress } from "@/components/RouteProgress";
+import { useT } from "@/i18n/client";
 
 /**
  * ← date → for the day register. The box always shows the day on screen (it is keyed by it),
@@ -11,6 +12,7 @@ import { startRouteProgress } from "@/components/RouteProgress";
  */
 export function DateNav({ date, show }: { date: string; show: string }) {
   const router = useRouter();
+  const { t } = useT();
   const href = (d: string) => `?date=${d}&show=${show}`;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Typing a date sends a "valid" value after nearly every digit (01, then 10, then the month…),
@@ -25,18 +27,18 @@ export function DateNav({ date, show }: { date: string; show: string }) {
   const cancel = () => { if (timer.current) clearTimeout(timer.current); };
   return (
     <>
-      <Link className="btn" href={href(addDays(date, -1))} aria-label="Previous day" onClick={cancel}>←</Link>
+      <Link className="btn" href={href(addDays(date, -1))} aria-label={t("common.previousDay")} onClick={cancel}>←</Link>
       <input
         key={date}
         className="input"
         type="date"
         defaultValue={date}
         style={{ width: 160 }}
-        aria-label="Date"
+        aria-label={t("common.date")}
         onChange={(e) => go(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") go(e.currentTarget.value, true); }}
       />
-      <Link className="btn" href={href(addDays(date, 1))} aria-label="Next day" onClick={cancel}>→</Link>
+      <Link className="btn" href={href(addDays(date, 1))} aria-label={t("common.nextDay")} onClick={cancel}>→</Link>
     </>
   );
 }
