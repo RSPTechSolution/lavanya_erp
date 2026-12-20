@@ -1,4 +1,6 @@
 import ExcelJS from "exceljs";
+import { t, monthIn, type MsgKey } from "@/i18n";
+import type { Lang } from "@/i18n/langs";
 
 export type SheetRow = {
   empCode: string; name: string; department?: string | null; designation?: string | null;
@@ -9,24 +11,25 @@ export type SheetRow = {
   totalDeductions: number; netPay: number;
 };
 
-const COLS: [keyof SheetRow, string][] = [
-  ["empCode", "Code"], ["name", "Name"], ["department", "Department"], ["uan", "UAN"], ["esiIp", "ESI IP"],
-  ["paidDays", "Paid days"], ["basic", "Basic"], ["da", "DA"], ["hra", "HRA"], ["conveyance", "Conveyance"], ["otherAllowance", "Other"], ["otPay", "Overtime"], ["gross", "Gross"],
-  ["pfEmployee", "PF"], ["esiEmployee", "ESI"], ["lwfEmployee", "LWF"], ["loanDeduction", "Loan"], ["advanceDeduction", "Advance"], ["otherDeduction", "Other ded."], ["totalDeductions", "Total ded."], ["netPay", "Net pay"],
-  ["bankName", "Bank"], ["accountNo", "Account"], ["ifsc", "IFSC"],
+const COLS: [keyof SheetRow, MsgKey][] = [
+  ["empCode", "reports.code"], ["name", "reports.name"], ["department", "reports.department"], ["uan", "reports.uan"], ["esiIp", "reports.esiIp"],
+  ["paidDays", "reports.paidDays"], ["basic", "reports.basic"], ["da", "reports.da"], ["hra", "reports.hra"], ["conveyance", "reports.conveyance"], ["otherAllowance", "reports.other"], ["otPay", "reports.overtime"], ["gross", "reports.gross"],
+  ["pfEmployee", "reports.pf"], ["esiEmployee", "reports.esi"], ["lwfEmployee", "reports.lwf"], ["loanDeduction", "reports.loan"], ["advanceDeduction", "reports.advance"], ["otherDeduction", "reports.otherDed"], ["totalDeductions", "reports.totalDed"], ["netPay", "reports.netPay"],
+  ["bankName", "reports.bank"], ["accountNo", "reports.account"], ["ifsc", "reports.ifsc"],
 ];
 const MONEY = new Set<keyof SheetRow>(["basic", "da", "hra", "conveyance", "otherAllowance", "otPay", "gross", "pfEmployee", "esiEmployee", "lwfEmployee", "loanDeduction", "advanceDeduction", "otherDeduction", "totalDeductions", "netPay"]);
 
-export async function buildSalarySheet(meta: { company: string; month: string }, rows: SheetRow[]): Promise<Buffer> {
+export async function buildSalarySheet(meta: { company: string; year: number; month: number; lang: Lang }, rows: SheetRow[]): Promise<Buffer> {
+  const { lang } = meta;
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("Salary sheet", { views: [{ state: "frozen", ySplit: 3, xSplit: 2 }] });
-  ws.addRow([`${meta.company} — Salary sheet — ${meta.month}`]).font = { bold: true, size: 14 };
+  const ws = wb.addWorksheet(t(lang, "reports.salarySheet"), { views: [{ state: "frozen", ySplit: 3, xSplit: 2 }] });
+  ws.addRow([t(lang, "reports.salaryTitle", { company: meta.company, month: monthIn(lang, meta.year, meta.month) })]).font = { bold: true, size: 14 };
   ws.addRow([]);
-  const h = ws.addRow(COLS.map(([, l]) => l));
+  const h = ws.addRow(COLS.map(([, l]) => t(lang, l)));
   h.font = { bold: true, color: { argb: "FFFFFFFF" } };
   h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C2620" } };
   for (const r of rows) ws.addRow(COLS.map(([k]) => r[k] ?? ""));
-  const total = ws.addRow(COLS.map(([k], i) => (i === 1 ? "TOTAL" : MONEY.has(k) ? rows.reduce((t, r) => t + (r[k] as number), 0) : "")));
+  const total = ws.addRow(COLS.map(([k], i) => (i === 1 ? t(lang, "reports.total") : MONEY.has(k) ? rows.reduce((sum, r) => sum + (r[k] as number), 0) : "")));
   total.font = { bold: true };
   total.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEEF0EE" } };
   COLS.forEach(([k], i) => {

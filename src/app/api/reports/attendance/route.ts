@@ -1,11 +1,11 @@
-import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { getHrAttendanceDays } from "@/lib/hr/attendance";
 import { getSettingsMap } from "@/lib/settings";
 import { monthDates, summarizeMonth, dayStatus } from "@/lib/attendance/summary";
-import { monthName } from "@/lib/format";
+import { buildAttendanceRegister } from "@/lib/reports/attendanceRegister";
+import { getLang } from "@/i18n/server";
 
 export async function GET(req: Request) {
   const user = await getSessionUser();
@@ -34,21 +34,14 @@ export async function GET(req: Request) {
   })();
   const holidays = new Set(hol.map((h) => h.date));
   const weeklyOff = Number(settings["attendance.weeklyOff"]);
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("Register");
-  ws.addRow([`${settings["company.name"]} — Attendance register — ${monthName(year, month)}`]).font = { bold: true, size: 13 };
-  const h = ws.addRow(["Code", "Name", ...dates.map((d) => Number(d.slice(8))), "Present", "Half", "Leave", "Absent", "Missed", "OT hours"]);
-  h.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C2620" } };
-  for (const e of employees) {
+  const rows = employees.map((e) => {
     const mine = days.filter((d) => d.employeeId === e.id);
     const rec = new Map(mine.map((d) => [d.date, d.status]));
     const s = summarizeMonth({ year, month, days: mine, holidays, weeklyOff, doj: e.doj, dol: e.dol });
-    ws.addRow([e.empCode, e.name, ...dates.map((d) => dayStatus(d, rec.get(d), holidays, weeklyOff)), s.present, s.halfDays, s.paidLeave, s.absent, s.missedPunch, Math.round((s.otMinutes / 60) * 10) / 10]);
-  }
-  ws.getColumn(2).width = 24;
-  for (let i = 3; i < 3 + dates.length; i++) ws.getColumn(i).width = 4;
-  return new Response(new Uint8Array(Buffer.from(await wb.xlsx.writeBuffer())), {
+    return { empCode: e.empCode, name: e.name, cells: dates.map((d) => dayStatus(d, rec.get(d), holidays, weeklyOff)), present: s.present, halfDays: s.halfDays, paidLeave: s.paidLeave, absent: s.absent, missedPunch: s.missedPunch, otHours: Math.round((s.otMinutes / 60) * 10) / 10 };
+  });
+  const buf = await buildAttendanceRegister({ company: settings["company.name"], year, month, dates, rows }, await getLang());
+  return new Response(new Uint8Array(buf), {
     headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="attendance-${m}.xlsx"` },
   });
 }

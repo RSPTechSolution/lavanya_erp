@@ -4,11 +4,10 @@ import { getSessionUser } from "@/lib/session";
 import { payslipsForUser } from "@/lib/payroll/run";
 import { payslipsForHrRun } from "@/lib/hr/payroll";
 import { getSettingsMap } from "@/lib/settings";
-import { monthName } from "@/lib/format";
 import { assertDownloadable, NotDownloadableError } from "@/lib/reports/guard";
 import { buildSalarySheet, type SheetRow } from "@/lib/reports/salarySheet";
 import { buildSlipPdf } from "@/lib/reports/slipPdf";
-import { slipLangFor } from "@/i18n/server";
+import { slipLangFor, getLang } from "@/i18n/server";
 import { buildEcrLines } from "@/lib/reports/ecr";
 import { buildEsiRows } from "@/lib/reports/esi";
 
@@ -34,12 +33,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
     ? (await payslipsForHrRun(run.id)).map((p) => ({ ...p, employeeId: p.hrEmployeeId, employee: p.hrEmployee }))
     : await payslipsForUser(user, run.id);
   const settings = await getSettingsMap();
-  const month = monthName(run.year, run.month);
   const tag = `${run.year}-${String(run.month).padStart(2, "0")}`;
   const rows: SheetRow[] = slips.map((p) => ({ ...p, ...p.employee, empCode: p.employee.empCode, name: p.employee.name }));
 
   if (kind === "sheet.xlsx") {
-    return file(await buildSalarySheet({ company: settings["company.name"], month }, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `salary-sheet-${tag}.xlsx`);
+    return file(await buildSalarySheet({ company: settings["company.name"], year: run.year, month: run.month, lang: await getLang() }, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `salary-sheet-${tag}.xlsx`);
   }
   if (kind === "slips.pdf" || /^slip-\d+\.pdf$/.test(kind)) {
     const only = kind === "slips.pdf" ? rows : rows.filter((_, i) => slips[i].employeeId === Number(kind.slice(5, -4)));
