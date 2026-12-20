@@ -2,6 +2,7 @@
 import { keepValues } from "@/components/keepForm";
 import { useActionState } from "react";
 import { saveEmployee, type FormState } from "./actions";
+import { LANGS, LANG_NAMES } from "@/i18n/langs";
 
 type E = Record<string, unknown> & { id?: number };
 const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
@@ -42,6 +43,7 @@ export function EmployeeForm({ employee, shifts, role, section }: { employee: E;
         <div className="field"><label htmlFor="f-shift">Shift</label><select className="select" id="f-shift" name="shiftId" defaultValue={(e.shiftId as number) ?? ""}><option value="">Default (General)</option>{shifts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
         <F name="address" label="Address" e={e} s={s} cls="full" />
         <F name="deviceUserId" label="eSSL device user ID" e={e} s={s} />
+        <div className="field"><label htmlFor="f-slipLanguage">Slip language</label><select className="select" id="f-slipLanguage" name="slipLanguage" defaultValue={(e.slipLanguage as string) ?? ""}><option value="">Company default</option>{LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}</select>{s?.fieldErrors?.slipLanguage && <span className="err">{s.fieldErrors.slipLanguage}</span>}</div>
         <div className="field" style={{ justifyContent: "end" }}><label className="check"><input type="checkbox" name="active" defaultChecked={e.active !== false} /> Active employee</label></div>
       </div>
       <div className="form-grid" style={{ display: show("statutory") ? undefined : "none", marginTop: section === "all" ? 18 : 0 }}>

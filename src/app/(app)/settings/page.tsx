@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { getSettingsMap, DEFAULT_SETTINGS } from "@/lib/settings";
 import { audit } from "@/lib/audit";
+import { LANGS, LANG_NAMES, toLang } from "@/i18n/langs";
 
 const FIELDS: { key: string; label: string; hint?: string; type?: string }[] = [
   { key: "company.name", label: "Company name" },
@@ -24,12 +25,14 @@ async function save(form: FormData) {
   const me = await requireAdmin();
   const before = await getSettingsMap();
   const changes: Record<string, { from: string; to: string }> = {};
-  const keys = [...FIELDS.map((f) => f.key), "payroll.dayBasis", "esi.includeOT", "attendance.weeklyOff"];
+  const keys = [...FIELDS.map((f) => f.key), "payroll.dayBasis", "esi.includeOT", "attendance.weeklyOff", "ui.language", "slip.language"];
   for (const key of keys) {
     let value = String(form.get(key) ?? "").trim();
     if (key === "esi.includeOT") value = form.get(key) ? "true" : "false";
+    const isLang = key === "ui.language" || key === "slip.language";
+    if (isLang) value = toLang(value, "en");
     if (!(key in DEFAULT_SETTINGS)) continue;
-    if (key !== "company.name" && key !== "company.address" && key !== "company.pfCode" && key !== "company.esiCode" && key !== "payroll.dayBasis" && key !== "esi.includeOT" && isNaN(Number(value))) continue;
+    if (key !== "company.name" && key !== "company.address" && key !== "company.pfCode" && key !== "company.esiCode" && key !== "payroll.dayBasis" && key !== "esi.includeOT" && !isLang && isNaN(Number(value))) continue;
     if (before[key] !== value) {
       changes[key] = { from: before[key], to: value };
       await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
@@ -55,6 +58,12 @@ export default async function SettingsPage() {
               <select className="select" id="basis" name="payroll.dayBasis" defaultValue={s["payroll.dayBasis"]}><option value="MONTH">Calendar days of the month</option><option value="26">Fixed 26 days</option></select></div>
             <div className="field"><label htmlFor="wo">Weekly off</label>
               <select className="select" id="wo" name="attendance.weeklyOff" defaultValue={s["attendance.weeklyOff"]}>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => <option key={d} value={i}>{d}</option>)}</select></div>
+            <div className="field"><label htmlFor="ui-lang">Screen language (default)</label>
+              <select className="select" id="ui-lang" name="ui.language" defaultValue={s["ui.language"]}>{LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}</select>
+              <span className="muted" style={{ fontSize: 12 }}>For logins that have not picked their own</span></div>
+            <div className="field"><label htmlFor="slip-lang">Salary slip language (default)</label>
+              <select className="select" id="slip-lang" name="slip.language" defaultValue={s["slip.language"]}>{LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}</select>
+              <span className="muted" style={{ fontSize: 12 }}>For employees with no slip language of their own</span></div>
             <label className="check"><input type="checkbox" name="esi.includeOT" defaultChecked={s["esi.includeOT"] === "true"} /> Include overtime in ESI wages</label>
           </div>
           <div style={{ marginTop: 18 }}><button className="btn p">Save settings</button></div>

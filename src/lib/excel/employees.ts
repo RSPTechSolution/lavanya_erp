@@ -6,7 +6,7 @@ export const EMPLOYEE_COLUMNS = [
   "EmpCode", "Name", "eSSL ID", "FatherName", "DOB", "Gender", "DOJ", "Department", "Designation", "Mobile", "Address",
   "BankName", "AccountNo", "IFSC", "PAN", "Aadhaar", "UAN", "PFNo", "ESIIP",
   "PFESICovered", "PFApplicable", "ESIApplicable", "Shift",
-  "Basic", "DA", "HRA", "Conveyance", "OtherAllowance", "OT Rate", "Salary From",
+  "Basic", "DA", "HRA", "Conveyance", "OtherAllowance", "OT Rate", "Salary From", "Slip Language",
 ] as const;
 
 type Col = (typeof EMPLOYEE_COLUMNS)[number];
@@ -33,7 +33,7 @@ export type ExportEmployee = Partial<Record<string, unknown>> & {
 };
 
 /** Old header names still read, so files exported before the rename keep importing. */
-const ALIASES: Record<string, Col> = { deviceuserid: "eSSL ID", otrate: "OT Rate", salaryfrom: "Salary From" };
+const ALIASES: Record<string, Col> = { deviceuserid: "eSSL ID", otrate: "OT Rate", salaryfrom: "Salary From", sliplanguage: "Slip Language" };
 const norm = (h: string) => h.trim().toLowerCase().replace(/\s+/g, " ");
 
 const FIELD: Partial<Record<Col, string>> = {
@@ -41,6 +41,7 @@ const FIELD: Partial<Record<Col, string>> = {
   Department: "department", Designation: "designation", Mobile: "mobile", Address: "address", BankName: "bankName",
   AccountNo: "accountNo", IFSC: "ifsc", PAN: "pan", Aadhaar: "aadhaar", UAN: "uan", PFNo: "pfNo", ESIIP: "esiIp",
   PFESICovered: "pfEsiCovered", PFApplicable: "pfApplicable", ESIApplicable: "esiApplicable", "eSSL ID": "deviceUserId",
+  "Slip Language": "slipLanguage",
 };
 const FLAGS: Col[] = ["PFESICovered", "PFApplicable", "ESIApplicable"];
 const DATES: Col[] = ["DOB", "DOJ"];
@@ -196,6 +197,7 @@ const NOTES: Record<Col, string> = {
   OtherAllowance: "Any other fixed monthly allowance in rupees.",
   "OT Rate": "Rupees paid per overtime hour. Empty = keep the current rate.",
   "Salary From": "Month the salary above starts, like 2026-12. Empty = this month.",
+  "Slip Language": "Language of this worker's salary slip: EN, HI or PA. Empty = the company default.\n\nवेतन पर्ची की भाषा: EN, HI या PA। खाली = कंपनी की डिफ़ॉल्ट भाषा।\n\nਤਨਖਾਹ ਪਰਚੀ ਦੀ ਭਾਸ਼ਾ: EN, HI ਜਾਂ PA। ਖਾਲੀ = ਕੰਪਨੀ ਦੀ ਡਿਫ਼ਾਲਟ ਭਾਸ਼ਾ।",
 };
 const ATT_NOTES: Record<(typeof ATTENDANCE_COLUMNS)[number], string> = {
   EmpCode: "The employee's code, as on the Employees sheet or in the app.",
@@ -208,7 +210,7 @@ const EXAMPLE: Record<Col, string | number> = {
   Department: "Production", Designation: "Worker", Mobile: "9876543210", Address: "Basti Sheikh, Jalandhar", BankName: "Punjab National Bank",
   AccountNo: "0123456789012345", IFSC: "PUNB0123400", PAN: "ABCPK1234L", Aadhaar: "234567890123", UAN: "100123456789", PFNo: "PBJAL00452170000001",
   ESIIP: "1312345678", PFESICovered: "Y", PFApplicable: "Y", ESIApplicable: "Y", Shift: "General",
-  Basic: 12000, DA: 0, HRA: 1200, Conveyance: 800, OtherAllowance: 0, "OT Rate": 115, "Salary From": "",
+  Basic: 12000, DA: 0, HRA: 1200, Conveyance: 800, OtherAllowance: 0, "OT Rate": 115, "Salary From": "", "Slip Language": "HI",
 };
 
 function styleHeader(ws: ExcelJS.Worksheet) {
@@ -244,6 +246,7 @@ export async function buildEmployeeWorkbook(employees: ExportEmployee[], opts: {
       if (f) rec[c] = FLAGS.includes(c) ? yn(e[f]) : DATES.includes(c) ? d(e[f]) : (e[f] ?? "");
     }
     rec.Shift = e.shiftName ?? "";
+    rec["Slip Language"] = typeof e.slipLanguage === "string" ? e.slipLanguage.toUpperCase() : "";
     if (e.salary) {
       rec.Basic = e.salary.basic; rec.DA = e.salary.da; rec.HRA = e.salary.hra; rec.Conveyance = e.salary.conveyance; rec.OtherAllowance = e.salary.otherAllowance;
       rec["OT Rate"] = e.salary.otRatePerHour ?? "";

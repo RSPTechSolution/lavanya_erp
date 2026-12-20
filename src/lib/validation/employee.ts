@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { langOrNull } from "@/i18n/langs";
 
 const opt = (re: RegExp, msg: string, transform?: (s: string) => string) =>
   z
@@ -43,6 +44,13 @@ export const employeeSchema = z.object({
   esiApplicable: bool,
   active: bool,
   deviceUserId: optText,
+  slipLanguage: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .refine((v) => !v || langOrNull(v) !== null, "Slip language must be EN, HI or PA")
+    .transform((v) => (v ? langOrNull(v) : null)),
   shiftId: z.union([z.number(), z.string()]).optional().nullable().transform((v) => (v === "" || v == null ? null : Number(v))),
 });
 

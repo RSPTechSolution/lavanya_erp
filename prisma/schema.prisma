@@ -53,6 +53,8 @@ model User {
   photo              Bytes?
   photoType          String?
   photoAt            DateTime?
+  /// Screen language: en, hi or pa. Empty = Settings ui.language.
+  language           String?
   createdAt          DateTime   @default(now())
   auditLogs          AuditLog[]
 }
@@ -98,6 +100,8 @@ model Employee {
   esiApplicable Boolean           @default(true)
   active        Boolean           @default(true)
   deviceUserId  String?           @unique
+  /// Salary slip language: en, hi or pa. Empty = Settings slip.language.
+  slipLanguage  String?
   shiftId       Int?
   shift         Shift?            @relation(fields: [shiftId], references: [id])
   salaries      SalaryStructure[]
@@ -343,6 +347,8 @@ model HrEmployee {
   esiApplicable    Boolean             @default(true)
   active           Boolean             @default(true)
   deviceUserId     String?             @unique
+  /// Salary slip language: en, hi or pa. Empty = Settings slip.language.
+  slipLanguage     String?
   shiftId          Int?
   shift            Shift?              @relation(fields: [shiftId], references: [id])
   salaries         HrSalaryStructure[]

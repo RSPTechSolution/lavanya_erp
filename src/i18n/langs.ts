@@ -20,3 +20,9 @@ export function toLang(v: unknown, fallback: Lang): Lang {
 }
 
 export type Phrase = { en: string; hi: string; pa: string };
+
+/** A language code or name read as en/hi/pa; anything else (including empty) gives null. */
+export function langOrNull(v: unknown): Lang | null {
+  if (typeof v !== "string") return null;
+  return ALIASES[v.trim().toLowerCase()] ?? null;
+}

@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "company.address": "",
   "company.pfCode": "",
   "company.esiCode": "",
+  "ui.language": "en",
+  "slip.language": "en",
 };
 
 export async function getSettingsMap(): Promise<Record<string, string>> {
