@@ -121,7 +121,8 @@ describe("Attendance sheet import", () => {
   it("unknown code, duplicate, out-before-in and locked month are refused, and nothing is written", async () => {
     const e = await dayWorker();
     const good = await dayWorker();
-    await prisma.payrollRun.upsert({ where: { year_month: { year: 2036, month: 3 } }, update: { status: "LOCKED" }, create: { year: 2036, month: 3, status: "LOCKED" } });
+    // Locked only for this test: a LOCKED run left behind shows up in other files' "later closed months".
+    const run = await prisma.payrollRun.upsert({ where: { year_month: { year: 2036, month: 3 } }, update: { status: "LOCKED" }, create: { year: 2036, month: 3, status: "LOCKED" } });
     const res = await applyAttendanceImport(
       await attendanceRows([
         ["NOPE-999", "10-01-2036", "09:00", "17:30"],
@@ -132,7 +133,7 @@ describe("Attendance sheet import", () => {
         [good.empCode, "13-01-2036", "09:00", "17:30"],
       ]),
       ADMIN,
-    );
+    ).finally(() => prisma.payrollRun.delete({ where: { id: run.id } }));
     expect(res.days).toBeUndefined();
     expect(res.errors).toEqual([
       { row: 2, message: "No employee with code NOPE-999" },
@@ -154,5 +155,50 @@ describe("Attendance sheet import", () => {
     const e = await makeEmployee({ pfEsiCovered: true });
     const res = await applyAttendanceImport(await attendanceRows([[e.empCode, "15-01-2036", "09:00", "17:30"]]), HR);
     expect(res.errors).toEqual([{ row: 2, message: `No employee with code ${e.empCode}` }]);
+  });
+});
+
+// ---- One upload: both sheets ----
+import { importWorkbook } from "@/lib/excel/importFile";
+import { buildEmployeeWorkbook } from "@/lib/excel/employees";
+
+describe("importWorkbook", () => {
+  it("the unchanged template says nothing to import", async () => {
+    const res = await importWorkbook(await buildEmployeeWorkbook([], { example: true }), ADMIN);
+    expect(res).toEqual({ errors: [{ row: 0, message: "Nothing to import: the file has only the example rows or is empty." }] });
+  });
+
+  it("a new employee and their attendance in one file", async () => {
+    const code = `NEW-${Date.now()}`;
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Employees").addRows([["EmpCode", "Name"], [code, "New Joiner"]]);
+    wb.addWorksheet("Attendance").addRows([["EmpCode", "Date", "In", "Out"], [code, "05-02-2036", "09:00", "17:00"]]);
+    const res = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), ADMIN);
+    expect(res.errors).toBeUndefined();
+    expect(res.ok).toMatch(/1 new/);
+    expect(res.ok).toMatch(/1 attendance day\b/);
+    const e = await prisma.employee.findUniqueOrThrow({ where: { empCode: code } });
+    expect(await prisma.punch.count({ where: { employeeId: e.id, source: "MANUAL" } })).toBe(2);
+  });
+
+  it("errors from both sheets come back tagged with their sheet", async () => {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Employees").addRows([["EmpCode", "Name", "OT Rate"], ["BAD-1", "Bad Rate", "abc"]]);
+    wb.addWorksheet("Attendance").addRows([["EmpCode", "Date", "In", "Out"], ["BAD-1", "05-02-2036", "25:00", "17:00"]]);
+    const res = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), ADMIN);
+    expect(res.errors?.map((e) => [e.sheet, e.row])).toEqual([["Employees", 2], ["Attendance", 2]]);
+    expect(await prisma.employee.count({ where: { empCode: "BAD-1" } })).toBe(0);
+  });
+
+  it("attendance refused after employees saved says so", async () => {
+    const code = `SAVED-${Date.now()}`;
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Employees").addRows([["EmpCode", "Name"], [code, "Saved Anyway"]]);
+    wb.addWorksheet("Attendance").addRows([["EmpCode", "Date", "In", "Out"], ["NOBODY-1", "05-02-2036", "09:00", "17:00"]]);
+    const res = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), ADMIN);
+    expect(res.errors).toEqual([
+      { row: 0, message: "Employees were saved; fix these attendance rows and upload again." },
+      { row: 2, message: "No employee with code NOBODY-1", sheet: "Attendance" },
+    ]);
   });
 });
