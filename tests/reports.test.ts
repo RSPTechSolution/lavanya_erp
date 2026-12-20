@@ -57,7 +57,7 @@ describe("salary sheet and slips", () => {
     expect(values).toContain("TOTAL");
   });
   it("renders a PDF", async () => {
-    const buf = await buildSlipPdf({ name: "Lavanya International", address: "Punjab" }, "November 2026", [slip]);
+    const buf = await buildSlipPdf({ name: "Lavanya International", address: "Punjab" }, { year: 2026, month: 11 }, [{ ...slip, lang: "en" }]);
     expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
   });
 });

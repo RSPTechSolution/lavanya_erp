@@ -8,13 +8,14 @@ import { monthName } from "@/lib/format";
 import { assertDownloadable, NotDownloadableError } from "@/lib/reports/guard";
 import { buildSalarySheet, type SheetRow } from "@/lib/reports/salarySheet";
 import { buildSlipPdf } from "@/lib/reports/slipPdf";
+import { slipLangFor } from "@/i18n/server";
 import { buildEcrLines } from "@/lib/reports/ecr";
 import { buildEsiRows } from "@/lib/reports/esi";
 
 const file = (body: Uint8Array | string, type: string, name: string) =>
   new Response(typeof body === "string" ? body : new Uint8Array(body), { headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name}"` } });
 
-export async function GET(_: Request, { params }: { params: Promise<{ runId: string; kind: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ runId: string; kind: string }> }) {
   const user = await getSessionUser();
   if (!user) return new Response("Sign in first", { status: 401 });
   const { runId, kind } = await params;
@@ -43,7 +44,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ runId: str
   if (kind === "slips.pdf" || /^slip-\d+\.pdf$/.test(kind)) {
     const only = kind === "slips.pdf" ? rows : rows.filter((_, i) => slips[i].employeeId === Number(kind.slice(5, -4)));
     if (only.length === 0) return new Response("No such payslip", { status: 404 });
-    const pdf = await buildSlipPdf({ name: settings["company.name"], address: settings["company.address"] }, month, only);
+    // Each slip in its worker's language; a single slip may ask for another with ?lang=en|hi|pa.
+    const ask = kind === "slips.pdf" ? null : new URL(req.url).searchParams.get("lang");
+    const withLang = only.map((r) => ({ ...r, lang: slipLangFor(ask, { slipLanguage: (r as { slipLanguage?: string | null }).slipLanguage ?? null }, settings) }));
+    const pdf = await buildSlipPdf({ name: settings["company.name"], address: settings["company.address"] }, { year: run.year, month: run.month }, withLang);
     return file(pdf, "application/pdf", kind === "slips.pdf" ? `salary-slips-${tag}.pdf` : `slip-${only[0].empCode}-${tag}.pdf`);
   }
   // Filing files: Admin uses all PF/ESI-covered payslips in main run; HR uses HR's own generated payslips.

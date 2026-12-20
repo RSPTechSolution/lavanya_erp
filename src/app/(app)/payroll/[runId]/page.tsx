@@ -6,6 +6,7 @@ import { employeeScope } from "@/lib/access";
 import { payslipsForUser, latestUnlock, laterClosedMonths, ym } from "@/lib/payroll/run";
 import { emiDue } from "@/lib/loans";
 import { payslipsForHrRun } from "@/lib/hr/payroll";
+import { LANGS, LANG_SHORT, LANG_NAMES } from "@/i18n/langs";
 import { inr, monthName } from "@/lib/format";
 import { recalc, finalize, reopen, lock, unlock, otherDeduction, skipEmi } from "../actions";
 
@@ -113,7 +114,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                     <input className="input sm" name="amount" type="number" min={0} defaultValue={p.otherDeduction} style={{ width: 80, textAlign: "right" }} aria-label={`Other deduction for ${p.employee.name}`} /><button className="btn sm">Set</button></form>
                 ) : p.otherDeduction ? inr(p.otherDeduction) : "—"}</td>
                 <td className="t r"><b>{inr(p.netPay)}</b></td>
-                <td>{!draft && <a className="btn sm" href={`/api/payroll/${run.id}/slip-${p.employeeId}.pdf`}>Slip</a>}
+                <td>{!draft && <span className="slip-links"><a className="btn sm" href={`/api/payroll/${run.id}/slip-${p.employeeId}.pdf`}>Slip</a>{LANGS.map((l) => <a key={l} className="slip-lang" href={`/api/payroll/${run.id}/slip-${p.employeeId}.pdf?lang=${l}`} title={LANG_NAMES[l]} lang={l}>{LANG_SHORT[l]}</a>)}</span>}
                   {draft && loansByEmp.has(p.employeeId) && (
                     <details style={{ position: "relative" }}>
                       <summary className="btn sm" style={{ listStyle: "none" }}>Skip EMI</summary>

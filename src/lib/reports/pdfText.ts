@@ -83,6 +83,12 @@ export function runsFor(doc: PDFKit.PDFDocument, text: string, bold: boolean | u
   return out;
 }
 
+/** Whether the registered font for this script has a glyph for every character of `chars`. */
+export function hasGlyph(doc: PDFKit.PDFDocument, script: Script, chars: string, bold?: boolean): boolean {
+  const f = currentFont(doc.font(fontFor(script, bold))).font;
+  return !!f && [...chars].every((c) => f.hasGlyphForCodePoint(c.codePointAt(0)!));
+}
+
 /** How far to move a run of this script so its baseline matches Latin text drawn at the same y. */
 export function baselineShift(doc: PDFKit.PDFDocument, script: Script, size: number, bold?: boolean): number {
   if (script === "latin") return 0;
