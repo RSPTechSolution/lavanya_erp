@@ -35,7 +35,7 @@ export async function createOrRefreshRun(year: number, month: number, user: U) {
     },
     include: {
       salaries: { where: { effectiveFrom: { lte: monthEnd } }, orderBy: { effectiveFrom: "desc" }, take: 1 },
-      loans: { where: { status: "OPEN" } },
+      loans: { where: { status: "OPEN" }, include: { skips: true } },
       days: { where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } },
     },
     orderBy: { empCode: "asc" },
@@ -69,7 +69,7 @@ export async function setOtherDeduction(runId: number, employeeId: number, amoun
   const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
   if (run.status !== "DRAFT") throw new RunStateError("Only a draft can be edited.");
   await getEmployeeForUser(user, employeeId);
-  const p = await prisma.payslip.findUniqueOrThrow({ where: { runId_employeeId: { runId, employeeId } }, include: { employee: { include: { loans: { where: { status: "OPEN" } } } } } });
+  const p = await prisma.payslip.findUniqueOrThrow({ where: { runId_employeeId: { runId, employeeId } }, include: { employee: { include: { loans: { where: { status: "OPEN" }, include: { skips: true } } } } } });
   const key = ym(run.year, run.month);
   const due = (t: "LOAN" | "ADVANCE") => p.employee.loans.filter((l) => l.type === t).reduce((s, l) => s + emiDue(l, key), 0);
   const rec = capRecovery(p.gross - p.pfEmployee - p.esiEmployee - p.lwfEmployee - amount, due("LOAN"), due("ADVANCE"));
@@ -83,7 +83,7 @@ export async function finalizeRun(runId: number, user: U) {
   const run = await prisma.payrollRun.findUniqueOrThrow({ where: { id: runId } });
   if (run.status !== "DRAFT") throw new RunStateError("Only a draft can be finalized.");
   const key = ym(run.year, run.month);
-  const slips = await prisma.payslip.findMany({ where: { runId }, include: { employee: { include: { loans: { where: { status: "OPEN" } } } } } });
+  const slips = await prisma.payslip.findMany({ where: { runId }, include: { employee: { include: { loans: { where: { status: "OPEN" }, include: { skips: true } } } } } });
   await prisma.$transaction(async (tx) => {
     for (const p of slips) {
       const due = p.employee.loans.map((l) => ({ l, amt: emiDue(l, key) })).filter((x) => x.amt > 0);

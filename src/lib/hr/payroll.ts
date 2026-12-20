@@ -39,7 +39,7 @@ export async function createOrRefreshHrRun(year: number, month: number, user: U)
     },
     include: {
       salaries: { where: { effectiveFrom: { lte: monthEnd } }, orderBy: { effectiveFrom: "desc" }, take: 1 },
-      loans: { where: { status: "OPEN" } },
+      loans: { where: { status: "OPEN" }, include: { skips: true } },
     },
     orderBy: { empCode: "asc" },
   });
@@ -109,7 +109,7 @@ export async function setHrOtherDeduction(runId: number, hrEmployeeId: number, a
   await getHrEmployeeForUser(user, hrEmployeeId);
   const p = await prisma.hrPayslip.findUniqueOrThrow({
     where: { runId_hrEmployeeId: { runId, hrEmployeeId } },
-    include: { hrEmployee: { include: { loans: { where: { status: "OPEN" } } } } },
+    include: { hrEmployee: { include: { loans: { where: { status: "OPEN" }, include: { skips: true } } } } },
   });
   const key = ym(run.year, run.month);
   const due = (t: "LOAN" | "ADVANCE") => p.hrEmployee.loans.filter((l) => l.type === t).reduce((s, l) => s + emiDue(l, key), 0);
@@ -134,7 +134,7 @@ export async function finalizeHrRun(runId: number, user: U) {
   const key = ym(run.year, run.month);
   const slips = await prisma.hrPayslip.findMany({
     where: { runId },
-    include: { hrEmployee: { include: { loans: { where: { status: "OPEN" } } } } },
+    include: { hrEmployee: { include: { loans: { where: { status: "OPEN" }, include: { skips: true } } } } },
   });
   await prisma.$transaction(async (tx) => {
     for (const p of slips) {
