@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { toLang, LANGS, LANG_NAMES } from "@/i18n/langs";
-import { t, monthIn, MESSAGES } from "@/i18n";
+import { t, monthIn, MESSAGES, viaIn } from "@/i18n";
 
 describe("language helpers", () => {
   it("toLang reads codes and names in any case and falls back", () => {
@@ -39,6 +39,13 @@ describe("language helpers", () => {
         expect(typeof p[l] === "string" && p[l].trim().length > 0, `${key}.${l}`).toBe(true);
       }
     }
+  });
+
+  it("names the punch method in the language and keeps unknown codes", () => {
+    expect(viaIn("hi", "Face")).toBe("चेहरा");
+    expect(viaIn("pa", "Finger")).toBe("ਉਂਗਲ");
+    expect(viaIn("en", "Card")).toBe("Card");
+    expect(viaIn("hi", "Code 9")).toBe("Code 9");
   });
 
   it("Hindi phrases are in Devanagari and Punjabi in Gurmukhi", () => {

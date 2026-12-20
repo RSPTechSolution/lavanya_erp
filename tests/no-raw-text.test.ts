@@ -5,7 +5,9 @@ import path from "node:path";
 // Words that may stay as they are in every language: the brand, abbreviations and the day codes.
 const ALLOWED = [
   "lavanya", "INTERNATIONAL", "PF", "ESI", "UAN", "OT", "IFSC", "PAN", "LWF", "eSSL", "ECR", "EPS", "EN", "IP", "PDF", "Excel",
-  "DA", "HRA", "EMI", "ID", "OK", "P", "A", "HD", "L", "WO", "H", "MP",
+  "DA", "HRA", "EMI", "ID", "OK", "P", "A", "HD", "L", "WO", "H", "MP", "EPF", "EPFO", "ESIC", "HTTPS", "Proxy",
+  // the built-in shift's name, stored in the database
+  "General",
 ];
 const ALLOWED_RE = new RegExp(`\\b(${ALLOWED.join("|")})\\b`, "g");
 const looksEnglish = (s: string) => /[A-Za-z]{3,}/.test(s.replace(ALLOWED_RE, ""));
@@ -35,7 +37,8 @@ function findRaw(src: string): string[] {
     const { text, exprs } = stripExpr(m[1]);
     if (/[;=]\s*$|^\s*\)/.test(m[1]) || /\b(const|return|function|await)\b/.test(m[1])) continue; // code, not JSX text
     // A fragment with a lone brace is part of an expression around a tag: only its string literals count.
-    const partial = /[{}]/.test(text);
+    // A lone brace, or a ternary / logical operator, means this "text" is code between two tags.
+    const partial = /[{}]|\?\s|^\s*:\s|\|\||&&/.test(text);
     if (!partial && looksEnglish(text)) found.push(text.trim().replace(/\s+/g, " "));
     // String literals shown as text inside {…}: "Signing in…", cond ? "Locked" : "Open"
     for (const e of partial ? [m[1]] : exprs) {

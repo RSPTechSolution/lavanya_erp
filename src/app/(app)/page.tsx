@@ -9,15 +9,19 @@ import { Icon } from "@/components/Icon";
 import { CountUp, DueRing, Embers, Gauge, GateFeed, MonthChart, PayFlow } from "@/components/Dash";
 import { dailySeries, filingCountdown, payFlow, weekRate } from "@/lib/dashboard";
 import { gateFeed } from "@/lib/gate";
-import { inr, fmtTime, fmtMinutes, MONTHS, ymd } from "@/lib/format";
+import { inr, fmtTime, fmtMinutes, ymd } from "@/lib/format";
+import { getT, type T } from "@/i18n/server";
+import { longDateIn, monthNames, type MsgKey } from "@/i18n";
 
 type View = "attention" | "all" | "ot";
 
-const STAGES = ["Punches", "Exceptions", "Run", "Finalize", "ECR & ESI", "Lock"] as const;
+const STAGES: MsgKey[] = ["dash.stagePunches", "dash.stageExceptions", "dash.stageRun", "dash.stageFinalize", "dash.stageFiles", "dash.stageLock"];
+const STEPS: MsgKey[] = ["dash.step0", "dash.step1", "dash.step2", "dash.step3", "dash.step4", "dash.step5"];
+const NUDGES: MsgKey[] = ["dash.nudge0", "dash.nudge1", "dash.nudge2", "dash.nudge3", "dash.nudge4", "dash.nudge5", "dash.nudge6"];
 
-function greeting(d: Date) {
+function greeting(d: Date): MsgKey {
   const h = d.getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return h < 12 ? "dash.morning" : h < 17 ? "dash.afternoon" : "dash.evening";
 }
 
 /** The month whose payroll is being worked on: last month until it is locked, then this month. */
@@ -55,6 +59,9 @@ function spark(values: number[]) {
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const user = await requireUser();
+  const { lang, t } = await getT();
+  const MONTHS = monthNames(lang);
+  const short = (m: number) => (lang === "en" ? MONTHS[m].slice(0, 3) : MONTHS[m]);
   const isHr = user.role === "HR";
   const scope = employeeScope(user);
   const { view: v } = await searchParams;
@@ -198,17 +205,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const mName = MONTHS[wm.month - 1];
   const filing = filingCountdown(wm.year, wm.month, now);
   const stageNote = [
-    lastSync ? `Synced ${fmtTime(lastSync)}` : devices.length ? "Waiting for device" : "No device on",
-    openMp ? `${openMp} open` : "None open",
-    monthOver ? (run ? "Draft ready" : "Ready to run") : `After ${mEnd.getDate()} ${mName.slice(0, 3)}`,
-    run && run.status !== "DRAFT" ? "Done" : "Slips + loans",
-    `Due ${filing.due.getDate()} ${MONTHS[filing.due.getMonth()].slice(0, 3)}`,
-    "Admin",
+    lastSync ? t("dash.synced", { time: fmtTime(lastSync) }) : devices.length ? t("dash.waitingDevice") : t("dash.noDeviceOn"),
+    openMp ? t("dash.nOpen", { n: openMp }) : t("dash.noneOpen"),
+    monthOver ? (run ? t("dash.draftReady") : t("dash.readyToRun")) : t("dash.after", { date: `${mEnd.getDate()} ${short(wm.month - 1)}` }),
+    run && run.status !== "DRAFT" ? t("dash.done") : t("dash.slipsLoans"),
+    t("dash.due", { date: `${filing.due.getDate()} ${short(filing.due.getMonth())}` }),
+    t("dash.admin"),
   ];
-  const stageLine = stage >= 6 ? "Locked · nothing left to do" : `Step ${stage + 1} of 6 · ${["punches still coming in", "fix exceptions", "run payroll", "check and finalize", "download ECR and ESI files", "lock the month"][stage]}`;
+  const stageLine = stage >= 6 ? t("dash.lockedLine") : t("dash.stepLine", { n: stage + 1, what: t(STEPS[stage]) });
   const nudge = openMpAll
-    ? <>{openMpAll === 1 ? "One missed punch is" : `${openMpAll} missed punches are`} all that stand between you and {mName}&apos;s payroll.</>
-    : [`Punches for ${mName} are still coming in.`, `${mName} has no open exceptions.`, `${mName} is ready for payroll.`, `${mName}'s payroll is a draft, ready to check and finalize.`, `${mName} is final. Download the ECR and ESI files next.`, `${mName} is filed. Lock the month when you're done.`, `${mName} is locked. Nothing left to do.`][stage];
+    ? (openMpAll === 1 ? t("dash.nudgeOne", { month: mName }) : t("dash.nudgeMany", { n: openMpAll, month: mName }))
+    : t(NUDGES[stage], { month: mName });
 
   // Rows for the attendance panel
   const rows = employees
@@ -228,7 +235,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // Departments on the floor today
   const deptMap = new Map<string, { n: number; s: number }>();
   for (const e of employees) {
-    const k = e.department?.trim() || "Other";
+    const k = e.department?.trim() || t("dash.other");
     const x = deptMap.get(k) ?? { n: 0, s: 0 };
     x.s++;
     const d = rec.get(e.id);
@@ -237,7 +244,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   }
   const depts = [...deptMap.entries()].sort((a, b) => b[1].s - a[1].s).slice(0, 7);
 
-  const dayNote = holiday ? ` · Holiday: ${holiday.name}` : weeklyOff ? " · Weekly off" : generalShift ? ` · ${generalShift.name} shift ${generalShift.start}–${generalShift.end}` : "";
+  const dayNote = holiday ? ` · ${t("dash.holidayNote", { name: holiday.name })}` : weeklyOff ? ` · ${t("dash.weeklyOff")}` : generalShift ? ` · ${t("dash.shiftNote", { name: generalShift.name, start: generalShift.start, end: generalShift.end })}` : "";
   const firstName = user.name.split(" ")[0];
 
   return (
@@ -246,20 +253,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Embers />
         <div className="bands" aria-hidden="true"><i className="a" /><i className="b" /><i className="c" /></div>
         <div className="hello">
-          <small>{now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}{dayNote}</small>
-          <h1>{greeting(now)}, {firstName}</h1>
+          <small>{longDateIn(lang, now)}{dayNote}</small>
+          <h1>{t("dash.hello", { greeting: t(greeting(now)), name: firstName })}</h1>
           <p>
-            {holiday || weeklyOff ? <>Today is {holiday ? holiday.name : "the weekly off"}. </> : <><b>{inToday} of {headcount}</b> {inToday === 1 ? "is" : "are"} in today{count.none ? `, ${count.none} not in yet` : ""}. </>}
+            {holiday || weeklyOff ? <>{t("dash.todayIs", { what: holiday ? holiday.name : t("dash.theWeeklyOff") })} </> : <><b>{t("dash.inOf", { n: inToday, total: headcount })}</b> {t(inToday === 1 ? "dash.isIn" : "dash.areIn")}{count.none ? `, ${t("dash.notInYet", { n: count.none })}` : ""}. </>}
             {nudge}
           </p>
           <div className="actions">
-            {isHr && headcount === 0 && <form action={generateEmployeesAction}><button className="btn p">Generate Employee</button></form>}
-            {openMpAll > 0 && <Link className="btn p" href="/attendance/exceptions">Fix {openMpAll} missed {openMpAll === 1 ? "punch" : "punches"}</Link>}
-            <Link className={`btn${openMpAll || (isHr && headcount === 0) ? "" : " p"}`} href="/payroll">Run payroll</Link>
-            <Link className="btn" href={`/attendance?date=${today}`}>Add attendance</Link>
+            {isHr && headcount === 0 && <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>}
+            {openMpAll > 0 && <Link className="btn p" href="/attendance/exceptions">{openMpAll === 1 ? t("dash.fixOne") : t("dash.fixMany", { n: openMpAll })}</Link>}
+            <Link className={`btn${openMpAll || (isHr && headcount === 0) ? "" : " p"}`} href="/payroll">{t("dash.runPayroll")}</Link>
+            <Link className="btn" href={`/attendance?date=${today}`}>{t("dash.addAttendance")}</Link>
             <form action="/employees" style={{ position: "relative", width: 230 }}>
               <span style={{ position: "absolute", left: 11, top: 11, color: "var(--s4)" }}><Icon name="search" size={16} /></span>
-              <input className="input" name="q" placeholder="Search employee or code" style={{ paddingLeft: 34, height: 38 }} aria-label="Search employees" />
+              <input className="input" name="q" placeholder={t("dash.searchPh")} style={{ paddingLeft: 34, height: 38 }} aria-label={t("dash.searchLabel")} />
             </form>
           </div>
         </div>
@@ -268,75 +275,75 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <section className="kpis">
         <Link className="card kpi" href={`/attendance/monthly`}>
-          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#8fd14f" strokeWidth="1.8"><path d="M5 12l4 4 10-10" /></svg></i>Attendance this week</small>
+          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#8fd14f" strokeWidth="1.8"><path d="M5 12l4 4 10-10" /></svg></i>{t("dash.attWeek")}</small>
           <b className="n">{rate == null ? "—" : `${rate.toFixed(1)}%`}</b>
-          <em className={rateDelta == null ? "" : rateDelta >= 0 ? "up" : "dn"}>{rateDelta == null ? "of staff present each day" : `${rateDelta >= 0 ? "▲" : "▼"} ${Math.abs(rateDelta).toFixed(1)} pts vs last week`}</em>
+          <em className={rateDelta == null ? "" : rateDelta >= 0 ? "up" : "dn"}>{rateDelta == null ? t("dash.ofStaff") : t("dash.ptsVs", { arrow: rateDelta >= 0 ? "▲" : "▼", n: Math.abs(rateDelta).toFixed(1) })}</em>
           {presentSpark && <svg className="spark" viewBox="0 0 110 42" aria-hidden="true"><path className="draw" stroke="#8fd14f" d={presentSpark} pathLength={1} style={{ ["--len" as string]: 1, ["--d" as string]: ".5s" }} /></svg>}
         </Link>
         <Link className="card kpi" href="/attendance/exceptions">
-          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7a2e" strokeWidth="1.8"><path d="M12 8v5M12 16.5v.5M10.3 3.9L2.6 17.5A2 2 0 004.3 20.5h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg></i>Missed punches</small>
+          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ff7a2e" strokeWidth="1.8"><path d="M12 8v5M12 16.5v.5M10.3 3.9L2.6 17.5A2 2 0 004.3 20.5h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg></i>{t("dash.missedPunches")}</small>
           <b className="n" style={openMpAll ? { color: "var(--or)" } : undefined}><CountUp to={openMpAll} /></b>
-          <em className={openMpAll ? "dn" : ""}>{openMpAll ? "Fix before payroll" : "None open"}</em>
+          <em className={openMpAll ? "dn" : ""}>{openMpAll ? t("dash.fixBefore") : t("dash.noneOpen")}</em>
           <svg className="spark" viewBox="0 0 110 42" aria-hidden="true"><g className="fadein" style={{ ["--d" as string]: ".6s" }} fill="#ff7a2e">
             {mpBars.map((n, i) => { const h = Math.max(3, (n / mpMax) * 40); return <rect key={i} x={2 + i * 16} y={42 - h} width={10} height={h} rx={3} opacity={i === mpBars.length - 1 ? 1 : 0.35} />; })}
           </g></svg>
         </Link>
         <Link className="card kpi" href={`/?view=ot`}>
-          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f5b14a" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></i>Overtime today</small>
+          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f5b14a" strokeWidth="1.8"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></i>{t("dash.otToday")}</small>
           <b className="n">{otToday ? fmtMinutes(otToday) : "0h"}</b>
-          <em>{otPeople} {otPeople === 1 ? "employee" : "employees"}</em>
+          <em>{otPeople === 1 ? t("dash.oneEmployee") : t("dash.nEmployees", { n: otPeople })}</em>
           {otSpark && <svg className="spark" viewBox="0 0 110 42" aria-hidden="true"><path className="draw" stroke="#f5b14a" d={otSpark} pathLength={1} style={{ ["--len" as string]: 1, ["--d" as string]: ".6s" }} /></svg>}
         </Link>
         <Link className="card kpi" href="/loans">
-          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#d0566a" strokeWidth="1.8"><path d="M4 7h16v10H4zM12 10v4" /></svg></i>Loans outstanding</small>
+          <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#d0566a" strokeWidth="1.8"><path d="M4 7h16v10H4zM12 10v4" /></svg></i>{t("dash.loans")}</small>
           <b className="n">{inr(loanTotal)}</b>
-          <em>{loanPeople} {loanPeople === 1 ? "employee" : "employees"}{loanEmi ? ` · ${inr(loanEmi)} due a month` : ""}</em>
+          <em>{loanPeople === 1 ? t("dash.oneEmployee") : t("dash.nEmployees", { n: loanPeople })}{loanEmi ? ` · ${t("dash.dueMonth", { amount: inr(loanEmi) })}` : ""}</em>
           {loanSpark && <svg className="spark" viewBox="0 0 110 42" aria-hidden="true"><path className="draw" stroke="#d0566a" d={loanSpark} pathLength={1} style={{ ["--len" as string]: 1, ["--d" as string]: ".7s" }} /></svg>}
         </Link>
       </section>
 
       <section className="temper">
-        <div><h2>{mName} payroll</h2><p>{stageLine}</p></div>
+        <div><h2>{t("dash.monthPayroll", { month: mName })}</h2><p>{stageLine}</p></div>
         <div>
           <div className="stages">{STAGES.map((s, i) => <div key={s} className={`stg${i < stage ? " done" : i === stage ? " hot" : ""}`} />)}</div>
-          <div className="lbl">{STAGES.map((s, i) => <span key={s} className={i === stage ? "hot" : ""}><b>{s}</b>{stageNote[i]}</span>)}</div>
+          <div className="lbl">{STAGES.map((s, i) => <span key={s} className={i === stage ? "hot" : ""}><b>{t(s)}</b>{stageNote[i]}</span>)}</div>
         </div>
       </section>
 
       <section className="dash-row">
-        <div className="card ch"><MonthChart points={monthSeries} headcount={headcount} monthLabel={mName} /></div>
+        <div className="card ch"><MonthChart points={monthSeries} headcount={headcount} monthLabel={mName} monthShort={short(wm.month - 1)} /></div>
         <div className="card ch">
-          <h3>{lastRun ? `Where ${MONTHS[lastRun.month - 1]}'s pay went` : "Where the pay goes"} <span>{flow ? `gross ${inr(flow.gross)}` : ""}</span>
-            {lastRun && <a className="row-link" style={{ marginLeft: "auto", fontSize: 12.5 }} href={`/api/payroll/${lastRun.id}/sheet.xlsx`}>Salary sheet</a>}
+          <h3>{lastRun ? t("dash.whereWent", { month: MONTHS[lastRun.month - 1] }) : t("dash.whereGoes")} <span>{flow ? t("dash.gross", { amount: inr(flow.gross) }) : ""}</span>
+            {lastRun && <a className="row-link" style={{ marginLeft: "auto", fontSize: 12.5 }} href={`/api/payroll/${lastRun.id}/sheet.xlsx`}>{t("dash.salarySheet")}</a>}
           </h3>
           {flow && flow.gross > 0 ? <PayFlow gross={flow.gross} parts={flow.parts} /> : (
-            <div className="empty" style={{ margin: "auto" }}><b>No month finalized yet</b><Link href="/payroll">Run payroll</Link> once the month&apos;s attendance is clean.</div>
+            <div className="empty" style={{ margin: "auto" }}><b>{t("dash.noFinal")}</b><Link href="/payroll">{t("dash.runPayroll")}</Link> {t("dash.onceClean")}</div>
           )}
         </div>
       </section>
 
       <section className="dash-bot">
         <div className="card mini">
-          <h4>On the floor by department <span>in / strength</span></h4>
-          {depts.length === 0 ? <div className="muted">No employees yet.</div> : depts.map(([n, x], i) => (
+          <h4>{t("dash.floor")} <span>{t("dash.inStrength")}</span></h4>
+          {depts.length === 0 ? <div className="muted">{t("dash.noEmployees")}</div> : depts.map(([n, x], i) => (
             <div className="dept" key={n}><span title={n}>{n}</span><div className="bar"><i style={{ width: `${(x.n / x.s) * 100}%`, ["--d" as string]: `${0.6 + i * 0.07}s` }} /></div><b className="n">{x.n}/{x.s}</b></div>
           ))}
         </div>
         <div className="card mini"><GateFeed initial={feed} /></div>
         <div className="card mini">
-          <h4>Next filing <span>EPFO + ESIC · {mName}</span></h4>
+          <h4>{t("dash.nextFiling")} <span>EPFO + ESIC · {mName}</span></h4>
           <div className="due">
             <DueRing daysLeft={filing.daysLeft} fill={filing.fill} />
             <ul>
-              <li><b>{filing.daysLeft === 1 ? "1 day" : `${filing.daysLeft} days`}</b> left to file</li>
-              <li>PF ECR · <b>{wmSlips.length ? inr(ecr) : "after payroll"}</b></li>
-              <li>ESI · <b>{wmSlips.length ? inr(esi) : "after payroll"}</b></li>
-              <li>Due <b>{filing.due.getDate()} {MONTHS[filing.due.getMonth()]}</b></li>
+              <li><b>{filing.daysLeft === 1 ? t("dash.oneDayLeft") : t("dash.nDaysLeft", { n: filing.daysLeft })}</b> {t("dash.leftToFile")}</li>
+              <li>PF ECR · <b>{wmSlips.length ? inr(ecr) : t("dash.afterPayroll")}</b></li>
+              <li>ESI · <b>{wmSlips.length ? inr(esi) : t("dash.afterPayroll")}</b></li>
+              <li>{t("dash.dueWord")} <b>{filing.due.getDate()} {MONTHS[filing.due.getMonth()]}</b></li>
             </ul>
           </div>
           {(noUan > 0 || noIp > 0) && (
             <Link href="/filings" className="notice warn" style={{ display: "block", marginTop: 12, textDecoration: "none", padding: "8px 12px", fontSize: 12.5 }}>
-              <b>Fix first:</b> {noUan > 0 && `${noUan} without a UAN`}{noUan > 0 && noIp > 0 && " · "}{noIp > 0 && `${noIp} without an ESI IP`}
+              <b>{t("dash.fixFirst")}</b> {noUan > 0 && t("dash.noUan", { n: noUan })}{noUan > 0 && noIp > 0 && " · "}{noIp > 0 && t("dash.noIp", { n: noIp })}
             </Link>
           )}
         </div>
@@ -344,35 +351,35 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <section className="panel">
         <div className="panel-h">
-          <h2>Attendance today</h2>
-          <span className="m">{devices.length ? `from ${devices.length} eSSL ${devices.length === 1 ? "device" : "devices"}` : "manual entry"}</span>
+          <h2>{t("dash.attToday")}</h2>
+          <span className="m">{devices.length ? (devices.length === 1 ? t("dash.fromDevice") : t("dash.fromDevices", { n: devices.length })) : t("dash.manual")}</span>
           <div className="r">
             <div className="seg">
-              <Link className={view === "attention" ? "on" : ""} href="/?view=attention">Needs attention</Link>
-              <Link className={view === "all" ? "on" : ""} href="/?view=all">All {headcount}</Link>
-              <Link className={view === "ot" ? "on" : ""} href="/?view=ot">Overtime</Link>
+              <Link className={view === "attention" ? "on" : ""} href="/?view=attention">{t("dash.needsAttention")}</Link>
+              <Link className={view === "all" ? "on" : ""} href="/?view=all">{t("dash.all", { n: headcount })}</Link>
+              <Link className={view === "ot" ? "on" : ""} href="/?view=ot">{t("dash.modeOt")}</Link>
             </div>
           </div>
         </div>
         {rows.length === 0 ? (
           <div className="empty">
-            <b>{headcount === 0 ? (isHr ? "No HR employees generated yet" : "No employees yet") : view === "ot" ? "No overtime today" : "Nothing needs attention"}</b>
+            <b>{headcount === 0 ? (isHr ? t("dash.noHr") : t("dash.noEmps")) : view === "ot" ? t("dash.noOt") : t("dash.nothingNeeds")}</b>
             {headcount === 0 ? (
               isHr ? (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
-                  <span>Generate PF/ESI employees from the main table to manage them separately.</span>
-                  <form action={generateEmployeesAction}><button className="btn p">Generate Employee</button></form>
+                  <span>{t("dash.generateNote")}</span>
+                  <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
                 </div>
               ) : (
-                <><Link href="/employees/import">Import employees</Link> from Excel to get started.</>
+                <><Link href="/employees/import">{t("dash.importEmployees")}</Link> {t("dash.fromExcel")}</>
               )
             ) : (
-              "Everyone punched in and out normally."
+              t("dash.everyoneNormal")
             )}
           </div>
         ) : (
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Code</th><th>Employee</th><th>Department</th><th>In</th><th>Out</th><th>Worked</th><th>Status</th></tr></thead>
+            <thead><tr><th>{t("emps.code")}</th><th>{t("att.employee")}</th><th>{t("emp.department")}</th><th>{t("emp.in")}</th><th>{t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("pay.status")}</th></tr></thead>
             <tbody>{rows.slice(0, 12).map(({ e, d }) => (
               <tr key={e.id}>
                 <td><span className="code">{e.empCode}</span></td>
@@ -381,12 +388,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <td className="t">{fmtTime(d?.inTime)}</td>
                 <td className="t">{fmtTime(d?.outTime)}</td>
                 <td className="t">{fmtMinutes(d?.workedMinutes ?? 0)}</td>
-                <td><StatusChip d={d} dayOver={dayOver} /></td>
+                <td><StatusChip d={d} dayOver={dayOver} t={t} /></td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
-        {rows.length > 12 && <div className="panel-b" style={{ paddingTop: 10 }}><Link className="row-link" href={`/attendance?date=${today}`}>See all {rows.length} in the daily register</Link></div>}
+        {rows.length > 12 && <div className="panel-b" style={{ paddingTop: 10 }}><Link className="row-link" href={`/attendance?date=${today}`}>{t("dash.seeAll", { n: rows.length })}</Link></div>}
       </section>
     </>
   );
@@ -399,15 +406,15 @@ function rank(d: Day) {
   return ({ MP: 0, A: 1, HD: 3 } as Record<string, number>)[d.status] ?? (d.lateMinutes > 0 ? 4 : 5);
 }
 
-function StatusChip({ d, dayOver }: { d: Day; dayOver: boolean }) {
-  if (!d) return dayOver ? <span className="chip r">Absent</span> : <span className="chip">Not in yet</span>;
-  if (d.status === "MP") return <span className="chip o">Missed punch</span>;
-  if (d.status === "A") return <span className="chip r">Absent</span>;
-  if (d.status === "HD") return <span className="chip y">Half day</span>;
-  if (d.status === "L") return <span className="chip dk">Leave</span>;
-  if (d.status === "H") return <span className="chip dk">Holiday</span>;
-  if (d.status === "WO") return <span className="chip dk">Weekly off</span>;
-  if (d.lateMinutes > 0) return <span className="chip y">Late {d.lateMinutes} min</span>;
-  if (d.otMinutes > 0) return <span className="chip g">OT {fmtMinutes(d.otMinutes)}</span>;
-  return <span className="chip g">Present</span>;
+function StatusChip({ d, dayOver, t }: { d: Day; dayOver: boolean; t: T }) {
+  if (!d) return dayOver ? <span className="chip r">{t("common.status.A")}</span> : <span className="chip">{t("dash.notIn")}</span>;
+  if (d.status === "MP") return <span className="chip o">{t("dash.missedPunch")}</span>;
+  if (d.status === "A") return <span className="chip r">{t("common.status.A")}</span>;
+  if (d.status === "HD") return <span className="chip y">{t("common.status.HD")}</span>;
+  if (d.status === "L") return <span className="chip dk">{t("dash.leave")}</span>;
+  if (d.status === "H") return <span className="chip dk">{t("common.status.H")}</span>;
+  if (d.status === "WO") return <span className="chip dk">{t("common.status.WO")}</span>;
+  if (d.lateMinutes > 0) return <span className="chip y">{t("att.lateMin", { n: d.lateMinutes })}</span>;
+  if (d.otMinutes > 0) return <span className="chip g">{t("dash.otChip", { time: fmtMinutes(d.otMinutes) })}</span>;
+  return <span className="chip g">{t("common.status.P")}</span>;
 }

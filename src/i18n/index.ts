@@ -6,15 +6,24 @@ import { auth } from "./messages/auth";
 import { admin } from "./messages/admin";
 import { employees } from "./messages/employees";
 import { attendance } from "./messages/attendance";
+import { payroll } from "./messages/payroll";
+import { devices } from "./messages/devices";
+import { dash } from "./messages/dash";
 
 export type { Lang, Phrase } from "./langs";
 
-export const MESSAGES = { ...common, ...slip, ...nav, ...auth, ...admin, ...employees, ...attendance } satisfies Record<string, Phrase>;
+export const MESSAGES = { ...common, ...slip, ...nav, ...auth, ...admin, ...employees, ...attendance, ...payroll, ...devices, ...dash } satisfies Record<string, Phrase>;
 
 export type MsgKey = keyof typeof MESSAGES;
 export type Vars = Record<string, string | number>;
 
 /** The phrase in `lang`, with `{name}` placeholders filled. An empty translation falls back to English. */
+/** How a punch was verified (from verifyLabel), in the language; unknown codes stay as they are. */
+export function viaIn(lang: Lang, label: string): string {
+  const key = `via.${label}`;
+  return key in MESSAGES ? t(lang, key as MsgKey) : label;
+}
+
 export function t(lang: Lang, key: MsgKey, vars?: Vars): string {
   const p: Phrase = MESSAGES[key];
   const s = (p && (p[lang] || p.en)) ?? String(key);

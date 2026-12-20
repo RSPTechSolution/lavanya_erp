@@ -2,13 +2,16 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
-import { inr, monthName, ymd } from "@/lib/format";
+import { inr, ymd } from "@/lib/format";
 import { runMonth } from "./actions";
+import { getT } from "@/i18n/server";
+import { monthIn } from "@/i18n";
 
-const STATUS: Record<string, [string, string]> = { DRAFT: ["Draft", "chip y"], FINAL: ["Finalized", "chip"], LOCKED: ["Locked", "chip dk"] };
+const STATUS_CHIP: Record<string, string> = { DRAFT: "chip y", FINAL: "chip", LOCKED: "chip dk" };
 
 export default async function PayrollPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const user = await requireUser();
+  const { lang, t } = await getT();
   const { error } = await searchParams;
   const runs =
     user.role === "HR"
@@ -26,28 +29,29 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <div className="ph-head">
-        <div><h1>Payroll</h1><div className="sub">Run a month, check the salary sheet, finalize, then lock</div></div>
+        <div><h1>{t("nav.payroll")}</h1><div className="sub">{t("pay.sub")}</div></div>
         <span className="sp" />
         <form action={runMonth} className="toolbar">
-          <input className="input" type="month" name="month" defaultValue={defMonth} required style={{ width: 170 }} aria-label="Month" />
-          <button className="btn p">Run payroll</button>
+          <input className="input" type="month" name="month" defaultValue={defMonth} required style={{ width: 170 }} aria-label={t("pay.month")} />
+          <button className="btn p">{t("pay.run")}</button>
         </form>
       </div>
       {error && <div className="notice err">{error}</div>}
       <section className="panel">
-        <div className="panel-h"><h2>Months</h2></div>
-        {runs.length === 0 ? <div className="empty"><b>No payroll run yet</b>Pick a month above and press Run payroll. You can recalculate a draft as often as you like.</div> : (
+        <div className="panel-h"><h2>{t("pay.months")}</h2></div>
+        {runs.length === 0 ? <div className="empty"><b>{t("pay.noRun")}</b>{t("pay.noRunNote")}</div> : (
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Month</th><th>Status</th><th className="r">Employees</th><th className="r">Gross</th><th className="r">PF (employee)</th><th className="r">ESI (employee)</th><th className="r">Net pay</th><th></th></tr></thead>
+            <thead><tr><th>{t("pay.month")}</th><th>{t("pay.status")}</th><th className="r">{t("pay.employees")}</th><th className="r">{t("slip.gross")}</th><th className="r">{t("pay.pfEmployee")}</th><th className="r">{t("pay.esiEmployee")}</th><th className="r">{t("slip.netPay")}</th><th></th></tr></thead>
             <tbody>{runs.map((r) => {
-              const t = (k: "gross" | "netPay" | "pfEmployee" | "esiEmployee") => r.payslips.reduce((s, p) => s + p[k], 0);
-              const [l, c] = STATUS[r.status];
+              const sum = (k: "gross" | "netPay" | "pfEmployee" | "esiEmployee") => r.payslips.reduce((s, p) => s + p[k], 0);
+              const c = STATUS_CHIP[r.status];
+              const l = t(`pay.${r.status as "DRAFT" | "FINAL" | "LOCKED"}`);
               return (
                 <tr key={r.id}>
-                  <td><Link className="row-link" href={`/payroll/${r.id}`}>{monthName(r.year, r.month)}</Link></td>
+                  <td><Link className="row-link" href={`/payroll/${r.id}`}>{monthIn(lang, r.year, r.month)}</Link></td>
                   <td><span className={c}>{l}</span></td><td className="t r">{r.payslips.length}</td>
-                  <td className="t r">{inr(t("gross"))}</td><td className="t r">{inr(t("pfEmployee"))}</td><td className="t r">{inr(t("esiEmployee"))}</td><td className="t r"><b>{inr(t("netPay"))}</b></td>
-                  <td className="r"><Link className="btn sm" href={`/payroll/${r.id}`}>Open</Link></td>
+                  <td className="t r">{inr(sum("gross"))}</td><td className="t r">{inr(sum("pfEmployee"))}</td><td className="t r">{inr(sum("esiEmployee"))}</td><td className="t r"><b>{inr(sum("netPay"))}</b></td>
+                  <td className="r"><Link className="btn sm" href={`/payroll/${r.id}`}>{t("pay.open")}</Link></td>
                 </tr>
               );
             })}</tbody>
