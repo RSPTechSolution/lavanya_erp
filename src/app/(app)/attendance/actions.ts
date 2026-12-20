@@ -5,9 +5,7 @@ import { requireUser } from "@/lib/session";
 import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { assertMonthOpen, MonthLockedError } from "@/lib/payroll/lock";
-import { rebuildDays, shiftWindow, DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
-import { typedPunchTimes } from "@/lib/attendance/dates";
-import { rebuildHrDays } from "@/lib/hr/attendance";
+import { writeTypedDay, TypedDayError } from "@/lib/attendance/typedDay";
 
 export type RowState = { error?: string; ok?: boolean } | undefined;
 const STATUSES = ["P", "A", "HD", "L", "WO", "H"] as const;
@@ -26,25 +24,9 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
     const isHr = user.role === "HR";
     await assertMonthOpen(Number(date.slice(0, 4)), Number(date.slice(5, 7)), isHr ? "HR" : "ADMIN");
     const emp = isHr ? await getHrEmployeeForUser(user, employeeId) : await getEmployeeForUser(user, employeeId);
-    const shift =
-      (emp.shiftId ? await prisma.shift.findUnique({ where: { id: emp.shiftId } }) : null) ??
-      (await prisma.shift.findFirst({ where: { name: "General" } })) ??
-      DEFAULT_SHIFT;
-
-    const [a, b] = shiftWindow(date, shift);
-    const night = shift.end < shift.start;
-    if (inT && outT && !night && outT <= inT) return { error: "Out time must be after in time." };
-    const typed = typedPunchTimes(date, inT, outT, shift);
-    const times = [typed.in, typed.out].filter((t): t is Date => t !== null);
+    await writeTypedDay({ side: isHr ? "HR" : "ADMIN", employeeId: emp.id, date, inT, outT, userId: user.id });
 
     if (isHr) {
-      await prisma.hrPunch.deleteMany({ where: { hrEmployeeId: employeeId, source: "MANUAL", OR: [{ forDate: date }, { forDate: null, timestamp: { gte: a, lt: b } }] } });
-      for (const ts of times) {
-        const dupe = await prisma.hrPunch.findUnique({ where: { hrEmployeeId_timestamp: { hrEmployeeId: employeeId, timestamp: ts } } });
-        if (!dupe) await prisma.hrPunch.create({ data: { hrEmployeeId: employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id, forDate: date } });
-      }
-      await prisma.hrAttendanceDay.updateMany({ where: { hrEmployeeId: employeeId, date }, data: { manualOverride: false } });
-      await rebuildHrDays(employeeId, date, date);
       if ((STATUSES as readonly string[]).includes(status)) {
         await prisma.hrAttendanceDay.upsert({
           where: { hrEmployeeId_date: { hrEmployeeId: employeeId, date } },
@@ -59,17 +41,7 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
       return { ok: true };
     }
 
-    // ADMIN path: main Punch & AttendanceDay tables (unchanged)
-    // Replace this day's typed punches with what was typed now; device punches stay untouched.
-    await prisma.punch.deleteMany({ where: { employeeId, source: "MANUAL", OR: [{ forDate: date }, { forDate: null, timestamp: { gte: a, lt: b } }] } });
-    for (const ts of times) {
-      const dupe = await prisma.punch.findUnique({ where: { employeeId_timestamp: { employeeId, timestamp: ts } } });
-      if (!dupe) await prisma.punch.create({ data: { employeeId, timestamp: ts, source: "MANUAL", createdBy: user.id, forDate: date } });
-    }
-
-    // Clear any override, rebuild from punches, then apply a chosen status on top.
-    await prisma.attendanceDay.updateMany({ where: { employeeId, date }, data: { manualOverride: false } });
-    await rebuildDays(employeeId, date, date);
+    // ADMIN path: apply a chosen status on top of the rebuilt day.
     if ((STATUSES as readonly string[]).includes(status)) {
       await prisma.attendanceDay.upsert({
         where: { employeeId_date: { employeeId, date } },
@@ -83,7 +55,7 @@ export async function saveDay(_: RowState, form: FormData): Promise<RowState> {
     revalidatePath("/attendance");
     return { ok: true };
   } catch (e) {
-    if (e instanceof MonthLockedError) return { error: e.message };
+    if (e instanceof MonthLockedError || e instanceof TypedDayError) return { error: e.message };
     throw e;
   }
 }
