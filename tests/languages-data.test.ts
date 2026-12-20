@@ -42,6 +42,15 @@ describe("Slip Language on import", () => {
     expect((await prisma.employee.findUniqueOrThrow({ where: { empCode: code } })).slipLanguage).toBe("hi");
   });
 
+  it("a blank Slip Language cell keeps the worker's current language", async () => {
+    const code = `LNGB${Date.now()}`;
+    await applyEmployeeImport((await parse(["EmpCode", "Name", "Slip Language"], [[code, "Slip Punjabi", "PA"]])).rows, ADMIN);
+    const b = await parse(["EmpCode", "Name", "Slip Language", "Basic"], [[code, "Slip Punjabi", "", 15000]]);
+    expect(b.errors).toEqual([]);
+    await applyEmployeeImport(b.rows, ADMIN);
+    expect((await prisma.employee.findUniqueOrThrow({ where: { empCode: code } })).slipLanguage).toBe("pa");
+  });
+
   it("reads language names as well as codes", async () => {
     const { rows, errors } = await parse(["EmpCode", "Name", "Slip Language"], [["N1", "A", "Punjabi"], ["N2", "B", ""]]);
     expect(errors).toEqual([]);

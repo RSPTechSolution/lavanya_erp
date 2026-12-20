@@ -158,7 +158,8 @@ export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: Import
       shiftName: raw.Shift || null,
       otRate,
       salaryFrom,
-      fields,
+      // A blank Slip Language keeps the worker's current language instead of clearing it.
+      fields: raw["Slip Language"] ? fields : fields.filter((f) => f !== "slipLanguage"),
       hasShift: at.has("Shift"),
     });
   });

@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
 import type { SheetRow } from "./salarySheet";
-import { registerFonts, drawText, splitRuns, hasGlyph } from "./pdfText";
+import { registerFonts, drawText, splitRuns, hasGlyph, fitText } from "./pdfText";
 import { t, monthIn, type MsgKey } from "@/i18n";
 import type { Lang } from "@/i18n/langs";
 
@@ -40,14 +40,17 @@ export function buildSlipPdf(company: { name: string; address?: string }, period
       if (address && splitRuns(address).every((r) => r.script === "latin")) {
         doc.font("latin").fontSize(9).fillColor("#c7d1ca").text(address, 40, 48, { width: 330, height: 14, ellipsis: true });
       } else if (address) {
-        drawText(doc, address, 40, 48, { size: 9, color: "#c7d1ca" });
+        const fit = fitText(doc, address, { size: 9 }, 330);
+        drawText(doc, fit.text, 40, 48, { size: fit.size, color: "#c7d1ca" });
       }
       drawText(doc, L("slip.title", { month: monthIn(s.lang, period.year, period.month) }), 40, 68, { size: 11, bold: true, color: "#ffffff" });
 
       let y = 120;
       const kv = (label: string, value: string, x: number, yy: number) => {
         drawText(doc, label, x, yy, { size: 8.5, color: MUTED });
-        drawText(doc, value || "-", x, yy + 12, { size: 10, bold: true, color: INK });
+        // Columns are 160–180pt apart: a long bank or department name shrinks, then shortens, rather than running into the next one.
+        const fit = fitText(doc, value || "-", { size: 10, bold: true }, x >= 380 ? 165 : 170);
+        drawText(doc, fit.text, x, yy + 12, { size: fit.size, bold: true, color: INK });
       };
       kv(L("slip.employee"), s.name, 40, y); kv(L("slip.code"), s.empCode, 220, y); kv(L("slip.department"), s.department ?? "", 380, y);
       y += 38;

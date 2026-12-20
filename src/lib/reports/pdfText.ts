@@ -104,6 +104,24 @@ export function textWidth(doc: PDFKit.PDFDocument, text: string, opts: { size: n
   return w;
 }
 
+/**
+ * Makes `text` fit in `maxWidth` on one line: first a smaller size (down to 80%), then cut at a whole letter with "…".
+ * Letters are cut as graphemes, so a Hindi or Punjabi vowel sign never loses its consonant.
+ */
+export function fitText(doc: PDFKit.PDFDocument, text: string, opts: { size: number; bold?: boolean }, maxWidth: number): { text: string; size: number } {
+  if (textWidth(doc, text, opts) <= maxWidth) return { text, size: opts.size };
+  const min = Math.round(opts.size * 0.8 * 2) / 2;
+  for (let size = opts.size - 0.5; size >= min; size -= 0.5) {
+    if (textWidth(doc, text, { ...opts, size }) <= maxWidth) return { text, size };
+  }
+  const letters = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map((s) => s.segment);
+  for (let n = letters.length - 1; n > 0; n--) {
+    const cut = letters.slice(0, n).join("").trimEnd() + "…";
+    if (textWidth(doc, cut, { ...opts, size: min }) <= maxWidth) return { text: cut, size: min };
+  }
+  return { text: "…", size: min };
+}
+
 /** Draws text on one line, each run in the font of its script. Registered fonts are required (registerFonts). */
 export function drawText(doc: PDFKit.PDFDocument, text: string, x: number, y: number, opts: DrawOpts): void {
   const runs = runsFor(doc, text, opts.bold);

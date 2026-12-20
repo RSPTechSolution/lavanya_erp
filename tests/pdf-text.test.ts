@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 import path from "node:path";
 import PDFDocument from "pdfkit";
-import { splitRuns, registerFonts, drawText, runsFor, baselineShift } from "@/lib/reports/pdfText";
+import { splitRuns, registerFonts, drawText, runsFor, baselineShift, fitText, textWidth } from "@/lib/reports/pdfText";
 
 const require = createRequire(import.meta.url);
 // fontkit comes with pdfkit; used here to check how the fonts lay out joined letters.
@@ -61,6 +61,25 @@ describe("drawText", () => {
   it("right-aligned and bold text draws without error", async () => {
     const pdf = await pdfOf((doc) => drawText(doc, "कुल ₹ 12,000", 40, 40, { size: 10, bold: true, width: 200, align: "right" }));
     expect(pdf.toString("latin1")).toContain("NotoSansDevanagari-Bold");
+  });
+});
+
+describe("fitText", () => {
+  it("leaves text that fits alone", async () => {
+    await pdfOf((doc) => expect(fitText(doc, "PNB", { size: 10, bold: true }, 170)).toEqual({ text: "PNB", size: 10 }));
+  });
+  it("shrinks, then shortens with an ellipsis, a value too long for its column", async () => {
+    await pdfOf((doc) => {
+      const mid = fitText(doc, "State Bank of India, Model Town", { size: 10, bold: true }, 150);
+      expect(mid.size).toBeLessThan(10);
+      expect(mid.text).toBe("State Bank of India, Model Town");
+      expect(textWidth(doc, mid.text, { size: mid.size, bold: true })).toBeLessThanOrEqual(150);
+      const long = fitText(doc, "Punjab National Bank, Industrial Area Phase Two, Ludhiana", { size: 10, bold: true }, 170);
+      expect(long.text.endsWith("…")).toBe(true);
+      expect(textWidth(doc, long.text, { size: long.size, bold: true })).toBeLessThanOrEqual(170);
+      const hi = fitText(doc, "मुख्य उत्पादन विभाग, फोर्जिंग और हीट ट्रीटमेंट यूनिट", { size: 10, bold: true }, 170);
+      expect(textWidth(doc, hi.text, { size: hi.size, bold: true })).toBeLessThanOrEqual(170);
+    });
   });
 });
 
