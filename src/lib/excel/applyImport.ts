@@ -13,10 +13,19 @@ type Figures = Omit<Structure, "id" | "effectiveFrom">;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const thisMonth = () => `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}`;
-/** The 1st of the row's Salary From month (local midnight, like every other effectiveFrom), or of this month. */
+/** The 1st of the row's Salary From month, or of this month, stored as the employee page stores it: new Date("2026-12-01"), UTC midnight. */
 function startOf(r: ImportRow): Date {
-  const [y, m] = (r.salaryFrom ?? thisMonth()).split("-").map(Number);
-  return new Date(y, m - 1, 1);
+  return new Date(`${r.salaryFrom ?? thisMonth()}-01`);
+}
+/** The "2026-12" a structure starts in, whether it was saved at UTC midnight or at local (India) midnight the evening before. */
+const monthOf = (d: Date) => new Date(d.getTime() + 12 * 3600_000).toISOString().slice(0, 7);
+
+/** The update for an existing person: only the columns the file has; the shift only with a Shift column. */
+function updateFrom(r: ImportRow, shiftId: number | null) {
+  const data: Record<string, unknown> = { empCode: r.employee.empCode, name: r.employee.name };
+  for (const f of r.fields) if (f !== "active" && f !== "dol") data[f] = r.employee[f];
+  if (r.hasShift) data.shiftId = shiftId;
+  return data;
 }
 
 /**
@@ -28,7 +37,7 @@ function salaryChange(r: ImportRow, structures: Structure[]): { update?: { id: n
   if (!r.salary && r.otRate == null) return {};
   const from = startOf(r);
   const latest = [...structures].sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime())[0];
-  const sameDate = structures.find((s) => s.effectiveFrom.getTime() === from.getTime());
+  const sameDate = structures.find((s) => monthOf(s.effectiveFrom) === monthOf(from));
   const base = sameDate ?? latest;
   const figures: Figures = {
     ...(r.salary ?? { basic: base?.basic ?? 0, da: base?.da ?? 0, hra: base?.hra ?? 0, conveyance: base?.conveyance ?? 0, otherAllowance: base?.otherAllowance ?? 0 }),
@@ -56,8 +65,8 @@ export async function applyEmployeeImport(rows: Rows, user: Pick<SessionUser, "i
         for (const r of rows) {
           const data = { ...r.employee, pfEsiCovered: true, shiftId: shiftIdOf(r) };
           const existing = await tx.hrEmployee.findUnique({ where: { empCode: data.empCode }, include: { salaries: true } });
-          const { active: _a, dol: _d, ...updateData } = data;
-          const e = existing ? await tx.hrEmployee.update({ where: { id: existing.id }, data: updateData }) : await tx.hrEmployee.create({ data });
+          // A new HR person is covered; an existing one keeps their flags unless the file has those columns.
+          const e = existing ? await tx.hrEmployee.update({ where: { id: existing.id }, data: updateFrom(r, data.shiftId) }) : await tx.hrEmployee.create({ data });
           if (existing) updated++;
           else created++;
           const ch = salaryChange(r, existing?.salaries ?? []);
@@ -74,9 +83,8 @@ export async function applyEmployeeImport(rows: Rows, user: Pick<SessionUser, "i
     for (const r of rows) {
       const data = { ...r.employee, shiftId: shiftIdOf(r) };
       const existing = await tx.employee.findUnique({ where: { empCode: data.empCode }, include: { salaries: true } });
-      // The sheet has no Active or DOL column: an update keeps whatever the employee record says.
-      const { active: _a, dol: _d, ...updateData } = data;
-      const e = existing ? await tx.employee.update({ where: { id: existing.id }, data: updateData }) : await tx.employee.create({ data });
+      // An update writes only the columns the file has; Active and DOL are never in the sheet, so they are kept.
+      const e = existing ? await tx.employee.update({ where: { id: existing.id }, data: updateFrom(r, data.shiftId) }) : await tx.employee.create({ data });
       if (existing) updated++;
       else created++;
       const ch = salaryChange(r, existing?.salaries ?? []);

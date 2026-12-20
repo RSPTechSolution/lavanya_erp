@@ -190,15 +190,44 @@ describe("importWorkbook", () => {
     expect(await prisma.employee.count({ where: { empCode: "BAD-1" } })).toBe(0);
   });
 
-  it("attendance refused after employees saved says so", async () => {
+  it("an unknown attendance code stops the upload before the employees are saved", async () => {
     const code = `SAVED-${Date.now()}`;
     const wb = new ExcelJS.Workbook();
     wb.addWorksheet("Employees").addRows([["EmpCode", "Name"], [code, "Saved Anyway"]]);
     wb.addWorksheet("Attendance").addRows([["EmpCode", "Date", "In", "Out"], ["NOBODY-1", "05-02-2036", "09:00", "17:00"]]);
     const res = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), ADMIN);
-    expect(res.errors).toEqual([
-      { row: 0, message: "Employees were saved; fix these attendance rows and upload again." },
-      { row: 2, message: "No employee with code NOBODY-1", sheet: "Attendance" },
-    ]);
+    expect(res.errors).toEqual([{ row: 2, message: "No employee with code NOBODY-1", sheet: "Attendance" }]);
+    expect(await prisma.employee.count({ where: { empCode: code } })).toBe(0);
+  });
+});
+
+describe("importWorkbook: review fixes", () => {
+  it("a locked-month attendance line stops the whole upload before any employee is saved", async () => {
+    const code = `LOCKEMP-${Date.now()}`;
+    const run = await prisma.payrollRun.upsert({ where: { year_month: { year: 2036, month: 4 } }, update: { status: "LOCKED" }, create: { year: 2036, month: 4, status: "LOCKED" } });
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Employees").addRows([["EmpCode", "Name"], [code, "Not Yet"]]);
+    wb.addWorksheet("Attendance").addRows([["EmpCode", "Date", "In", "Out"], [code, "07-04-2036", "09:00", "17:00"]]);
+    const res = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), ADMIN).finally(() => prisma.payrollRun.delete({ where: { id: run.id } }));
+    expect(res.errors).toEqual([{ row: 2, message: "2036-04 is locked", sheet: "Attendance" }]);
+    expect(await prisma.employee.count({ where: { empCode: code } })).toBe(0);
+  });
+
+  it("a new person's shift from the Employees sheet decides the night-shift check", async () => {
+    await prisma.shift.upsert({ where: { name: "Night-import-test" }, update: {}, create: { name: "Night-import-test", start: "20:00", end: "04:30" } });
+    const code = `NIGHTNEW-${Date.now()}`;
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Employees").addRows([["EmpCode", "Name", "Shift"], [code, "Night New", "Night-import-test"]]);
+    wb.addWorksheet("Attendance").addRows([["EmpCode", "Date", "In", "Out"], [code, "08-04-2036", "20:00", "04:30"]]);
+    const res = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), ADMIN);
+    expect(res.errors).toBeUndefined();
+  });
+
+  it("says how many employees were saved, so the action can audit them", async () => {
+    const code = `AUD-${Date.now()}`;
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Employees").addRows([["EmpCode", "Name"], [code, "Audited"]]);
+    const res = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()), ADMIN);
+    expect(res.employeesSaved).toEqual({ created: 1, updated: 0 });
   });
 });

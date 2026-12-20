@@ -5,7 +5,7 @@ import { isMonthLocked } from "@/lib/payroll/lock";
 import { writeTypedDay } from "@/lib/attendance/typedDay";
 import { DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
 import type { SessionUser } from "@/lib/session";
-import { ATTENDANCE_COLUMNS, cellText, headerIndex, isExampleCode, sheetByName } from "./employees";
+import { ATTENDANCE_COLUMNS, cellText, headerIndex, isExampleCode, sheetByName, type ImportRow } from "./employees";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -96,18 +96,34 @@ export async function parseAttendanceSheet(buf: Buffer): Promise<{ rows: Attenda
   return { rows, errors, present: true };
 }
 
+type Person = { id: number; shift: { start: string; end: string } | null };
+
 /**
- * Write each line as a typed day on the importer's side (HR: the HR register; admin: the main one).
- * Every line is checked first; if any is refused nothing is written.
+ * Check every line on the importer's side without writing anything. `incoming` are the Employees-sheet rows of the
+ * same upload, not saved yet: their codes count as known, and their Shift column decides the night-shift check.
  */
-export async function applyAttendanceImport(rows: AttendanceRow[], user: Pick<SessionUser, "id" | "role">): Promise<{ errors?: RowError[]; days?: number }> {
+export async function checkAttendance(
+  rows: AttendanceRow[],
+  user: Pick<SessionUser, "id" | "role">,
+  incoming: Pick<ImportRow, "employee" | "shiftName" | "hasShift">[] = [],
+): Promise<{ errors: RowError[]; todo: { employeeId: number; r: AttendanceRow }[] }> {
   const side = user.role === "HR" ? "HR" : "ADMIN";
   const codes = [...new Set(rows.map((r) => r.empCode))];
-  const people =
+  const found =
     side === "HR"
       ? await prisma.hrEmployee.findMany({ where: { empCode: { in: codes } }, select: { id: true, empCode: true, shift: true } })
       : await prisma.employee.findMany({ where: { empCode: { in: codes }, ...employeeScope(user) }, select: { id: true, empCode: true, shift: true } });
-  const byCode = new Map(people.map((p) => [p.empCode.toLowerCase(), p]));
+  const byCode = new Map<string, Person>(found.map((p) => [p.empCode.toLowerCase(), p]));
+  if (incoming.length) {
+    const shifts = await prisma.shift.findMany();
+    for (const r of incoming) {
+      const key = r.employee.empCode.toLowerCase();
+      const known = byCode.get(key);
+      if (known && !r.hasShift) continue;
+      const shift = r.shiftName ? (shifts.find((s) => s.name.toLowerCase() === r.shiftName!.toLowerCase()) ?? null) : null;
+      byCode.set(key, { id: known?.id ?? -1, shift });
+    }
+  }
   const general = (await prisma.shift.findFirst({ where: { name: "General" } })) ?? DEFAULT_SHIFT;
   const locked = new Map<string, boolean>();
   const seen = new Map<string, number>();
@@ -117,7 +133,7 @@ export async function applyAttendanceImport(rows: AttendanceRow[], user: Pick<Se
   for (const r of rows) {
     const p = byCode.get(r.empCode.toLowerCase());
     if (!p) { errors.push({ row: r.row, message: `No employee with code ${r.empCode}` }); continue; }
-    const key = `${p.id}|${r.date}`;
+    const key = `${r.empCode.toLowerCase()}|${r.date}`;
     const first = seen.get(key);
     if (first !== undefined) { errors.push({ row: r.row, message: `${r.empCode} on ${r.date} appears twice (also row ${first})` }); continue; }
     seen.set(key, r.row);
@@ -129,8 +145,17 @@ export async function applyAttendanceImport(rows: AttendanceRow[], user: Pick<Se
     if (locked.get(ym)) { errors.push({ row: r.row, message: `${ym} is locked` }); continue; }
     todo.push({ employeeId: p.id, r });
   }
-  if (errors.length) return { errors };
+  return { errors, todo };
+}
 
+/**
+ * Write each line as a typed day on the importer's side (HR: the HR register; admin: the main one).
+ * Every line is checked first; if any is refused nothing is written.
+ */
+export async function applyAttendanceImport(rows: AttendanceRow[], user: Pick<SessionUser, "id" | "role">): Promise<{ errors?: RowError[]; days?: number }> {
+  const side = user.role === "HR" ? "HR" : "ADMIN";
+  const { errors, todo } = await checkAttendance(rows, user);
+  if (errors.length) return { errors };
   for (const { employeeId, r } of todo) await writeTypedDay({ side, employeeId, date: r.date, inT: r.inT, outT: r.outT, userId: user.id });
   return { days: todo.length };
 }

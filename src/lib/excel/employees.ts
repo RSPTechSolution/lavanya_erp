@@ -20,6 +20,10 @@ export type ImportRow = {
   otRate: number | null;
   /** "2026-12": the month the salary starts; null = the current month. */
   salaryFrom: string | null;
+  /** The employee fields whose column is in the file. An update writes only these: a column the file lacks is left alone. */
+  fields: (keyof EmployeeInput)[];
+  /** Whether the file has a Shift column (an update without one keeps the shift). */
+  hasShift: boolean;
 };
 export type ExportEmployee = Partial<Record<string, unknown>> & {
   empCode: string;
@@ -89,6 +93,7 @@ export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: Import
   if (missing.length) {
     return { rows, errors: [{ row: 1, message: `The header row has no ${missing.join(" or ")} column. Download the template and paste your data into it.` }] };
   }
+  const fields = EMPLOYEE_COLUMNS.filter((c) => at.has(c) && FIELD[c]).map((c) => FIELD[c] as keyof EmployeeInput);
   const seen = new Map<string, number>();
   ws.eachRow((r, n) => {
     if (n === 1) return;
@@ -150,6 +155,8 @@ export async function parseEmployeeWorkbook(buf: Buffer): Promise<{ rows: Import
       shiftName: raw.Shift || null,
       otRate,
       salaryFrom,
+      fields,
+      hasShift: at.has("Shift"),
     });
   });
   return { rows, errors };
@@ -226,7 +233,6 @@ export async function buildEmployeeWorkbook(employees: ExportEmployee[], opts: {
   const pad = (n: number) => String(n).padStart(2, "0");
   const yn = (v: unknown) => (v === false ? "N" : "Y");
   const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
-  const ym = (v?: Date) => (v ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}` : "");
   if (opts.example) {
     ws.addRow(EMPLOYEE_COLUMNS.map((c) => EXAMPLE[c]));
     styleExample(ws);
@@ -241,7 +247,7 @@ export async function buildEmployeeWorkbook(employees: ExportEmployee[], opts: {
     if (e.salary) {
       rec.Basic = e.salary.basic; rec.DA = e.salary.da; rec.HRA = e.salary.hra; rec.Conveyance = e.salary.conveyance; rec.OtherAllowance = e.salary.otherAllowance;
       rec["OT Rate"] = e.salary.otRatePerHour ?? "";
-      rec["Salary From"] = ym(e.salary.effectiveFrom);
+      // Salary From stays empty: an edited export re-imported starts the change this month instead of rewriting history.
     }
     ws.addRow(EMPLOYEE_COLUMNS.map((c) => rec[c] ?? ""));
   }
