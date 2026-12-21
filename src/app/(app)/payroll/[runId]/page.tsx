@@ -99,9 +99,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <a className="btn sm" href={`/api/payroll/${run.id}/wages.pdf`}>{t("run.form1")} · PDF</a>
             <a className="btn sm" href={`/api/payroll/${run.id}/sheet.xlsx`}>{t("run.sheetExcel")}</a>
             <a className="btn sm" href={`/api/payroll/${run.id}/slips.pdf`}>{t("run.allSlips")}</a>
-            <a className="btn sm" href={`/api/payroll/${run.id}/ecr.txt`}>{t("run.ecrFile")}</a>
-            <a className="btn sm" href={`/api/payroll/${run.id}/esi.xlsx`}>{t("run.esiFile")}</a>
-            <a className="btn sm" href={`/api/reports/attendance?month=${run.year}-${String(run.month).padStart(2, "0")}`}>{t("run.attRegister")}</a>
           </div></div></section>
       )}
       <section className="panel">

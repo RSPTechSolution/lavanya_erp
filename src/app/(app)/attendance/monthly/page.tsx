@@ -59,14 +59,11 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
         <span className="sp" />
         <Link className="btn" href={`?month=${k(prev)}`}>← {monthName(prev.getFullYear(), prev.getMonth() + 1)}</Link>
         <Link className="btn" href={`?month=${k(next)}`}>{monthName(next.getFullYear(), next.getMonth() + 1)} →</Link>
-        <a className="btn" href={`/api/reports/attendance?month=${ym}`}>{t("att.downloadRegister")}</a>
       </div>
       <section className="panel"><div className="panel-h"><h2>{t("att.companySheets")}</h2>
         <div className="r">
           <a className="btn sm" href={`/api/reports/company/performance.xlsx?month=${ym}`}>{t("att.performance")} · Excel</a>
           <a className="btn sm" href={`/api/reports/company/performance.pdf?month=${ym}`}>{t("att.performance")} · PDF</a>
-          <a className="btn sm" href={`/api/reports/company/muster.xlsx?month=${ym}`}>{t("att.muster")} · Excel</a>
-          <a className="btn sm" href={`/api/reports/company/muster.pdf?month=${ym}`}>{t("att.muster")} · PDF</a>
         </div></div></section>
       <section className="panel">
         <div className="panel-h"><h2>{t("att.register")}</h2><span className="m">{t("att.clickDay")}</span></div>
