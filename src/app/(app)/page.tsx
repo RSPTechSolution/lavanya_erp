@@ -209,8 +209,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     openMp ? t("dash.nOpen", { n: openMp }) : t("dash.noneOpen"),
     monthOver ? (run ? t("dash.draftReady") : t("dash.readyToRun")) : t("dash.after", { date: `${mEnd.getDate()} ${short(wm.month - 1)}` }),
     run && run.status !== "DRAFT" ? t("dash.done") : t("dash.slipsLoans"),
-    t("dash.due", { date: `${filing.due.getDate()} ${short(filing.due.getMonth())}` }),
-    t("dash.admin"),
+    t("dash.forWorkers"),
+    isHr ? "HR" : t("dash.admin"),
   ];
   const stageLine = stage >= 6 ? t("dash.lockedLine") : t("dash.stepLine", { n: stage + 1, what: t(STEPS[stage]) });
   const nudge = openMpAll
@@ -342,9 +342,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </ul>
           </div>
           {(noUan > 0 || noIp > 0) && (
-            <Link href="/filings" className="notice warn" style={{ display: "block", marginTop: 12, textDecoration: "none", padding: "8px 12px", fontSize: 12.5 }}>
+            <div className="notice warn" style={{ marginTop: 12, padding: "8px 12px", fontSize: 12.5 }}>
               <b>{t("dash.fixFirst")}</b> {noUan > 0 && t("dash.noUan", { n: noUan })}{noUan > 0 && noIp > 0 && " · "}{noIp > 0 && t("dash.noIp", { n: noIp })}
-            </Link>
+            </div>
           )}
         </div>
       </section>

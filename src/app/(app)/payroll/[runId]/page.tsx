@@ -50,8 +50,9 @@ export default async function RunPage({ params, searchParams }: { params: Promis
     if (emiDue(ln, key) === 0 && ln.skips.length === 0) continue;
     loansByEmp.set(ln.employeeId, [...(loansByEmp.get(ln.employeeId) ?? []), ln]);
   }
-  const unlocked = isHr ? null : await latestUnlock(run.id);
-  const later = !isHr && run.status === "LOCKED" && user.role === "ADMIN" ? await laterClosedMonths(run.year, run.month) : [];
+  const side = isHr ? "HR" : "ADMIN";
+  const unlocked = await latestUnlock(run.id, side);
+  const later = run.status === "LOCKED" ? await laterClosedMonths(run.year, run.month, side) : [];
   const stage = draft ? 2 : run.status === "FINAL" ? 3 : 5;
   const stages = [t("run.stageRun"), t("run.stageCheck"), t("run.stageFinalize"), t("run.stageSlips"), t("run.stageLock")];
   return (
@@ -62,7 +63,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
         {draft && <form action={recalc}>{hidden}<button className="btn">{t("run.recalc")}</button></form>}
         {draft && <form action={finalize}>{hidden}<button className="btn p" disabled={slips.length === 0}>{t("run.finalize")}</button></form>}
         {run.status === "FINAL" && <form action={reopen}>{hidden}<button className="btn">{t("run.reopen")}</button></form>}
-        {run.status === "FINAL" && user.role === "ADMIN" && <form action={lock}>{hidden}<button className="btn dark" title={t("run.lockTitle")}>{t("run.lock")}</button></form>}
+        {run.status === "FINAL" && <form action={lock}>{hidden}<button className="btn dark" title={t("run.lockTitle")}>{t("run.lock")}</button></form>}
       </div>
       <section className="temper" aria-label={t("run.progress")}>
         <div><h2>{t("run.monthEnd")}</h2><p>{draft ? t("run.hintDraft") : run.status === "FINAL" ? t("run.hintFinal") : t("run.hintLocked")}</p></div>
@@ -73,7 +74,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       </section>
       {error && <div className="notice err">{error}</div>}
       {unlocked && <div className="muted" style={{ fontSize: 12.5, margin: "-4px 0 12px" }}>{t("run.unlockedBy", { by: unlocked.by, at: dateIn(lang, unlocked.at), reason: unlocked.reason })}</div>}
-      {run.status === "LOCKED" && user.role === "ADMIN" && !isHr && (
+      {run.status === "LOCKED" && (
         <section className="panel"><div className="panel-b" style={{ paddingTop: 14 }}>
           <details>
             <summary className="muted" style={{ fontSize: 13, cursor: "pointer" }}>{t("run.unlockSummary")}</summary>
@@ -98,9 +99,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <a className="btn sm" href={`/api/payroll/${run.id}/wages.pdf`}>{t("run.form1")} · PDF</a>
             <a className="btn sm" href={`/api/payroll/${run.id}/sheet.xlsx`}>{t("run.sheetExcel")}</a>
             <a className="btn sm" href={`/api/payroll/${run.id}/slips.pdf`}>{t("run.allSlips")}</a>
-            <a className="btn sm" href={`/api/payroll/${run.id}/ecr.txt`}>{t("run.ecrFile")}</a>
-            <a className="btn sm" href={`/api/payroll/${run.id}/esi.xlsx`}>{t("run.esiFile")}</a>
-            <a className="btn sm" href={`/api/reports/attendance?month=${run.year}-${String(run.month).padStart(2, "0")}`}>{t("run.attRegister")}</a>
           </div></div></section>
       )}
       <section className="panel">

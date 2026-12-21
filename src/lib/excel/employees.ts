@@ -3,7 +3,7 @@ import { employeeSchema, type EmployeeInput } from "@/lib/validation/employee";
 import { t, type MsgKey } from "@/i18n";
 import { LANGS } from "@/i18n/langs";
 
-/** Columns of the Employees sheet, in template order. Files are read by header name, so any order works. */
+/** Every column an import understands. Files are read by header name, so any order works. */
 export const EMPLOYEE_COLUMNS = [
   "EmpCode", "Name", "eSSL ID", "FatherName", "DOB", "Gender", "DOJ", "Department", "Designation", "Mobile", "Address",
   "BankName", "AccountNo", "IFSC", "PAN", "Aadhaar", "UAN", "PFNo", "ESIIP",
@@ -12,6 +12,9 @@ export const EMPLOYEE_COLUMNS = [
 ] as const;
 
 type Col = (typeof EMPLOYEE_COLUMNS)[number];
+/** Columns of the sample sheet and the export. The two left out confused people; an older file that has them still imports. */
+type SheetCol = Exclude<Col, "Salary From" | "Slip Language">;
+export const SHEET_COLUMNS = EMPLOYEE_COLUMNS.filter((c): c is SheetCol => c !== "Salary From" && c !== "Slip Language");
 export type SalaryCols = { basic: number; da: number; hra: number; conveyance: number; otherAllowance: number };
 export type ImportRow = {
   row: number;
@@ -171,14 +174,14 @@ export const ATTENDANCE_COLUMNS = ["EmpCode", "Date", "In", "Out"] as const;
 
 /** A header note in all three languages: English, then Hindi, then Punjabi. Headings themselves stay English. */
 const note = (key: MsgKey) => LANGS.map((l) => t(l, key)).join("\n\n");
-const NOTES = Object.fromEntries(EMPLOYEE_COLUMNS.map((c) => [c, note(`employees.note.${c}` as MsgKey)])) as Record<Col, string>;
+const NOTES = Object.fromEntries(SHEET_COLUMNS.map((c) => [c, note(`employees.note.${c}` as MsgKey)])) as Record<SheetCol, string>;
 const ATT_NOTES = Object.fromEntries(ATTENDANCE_COLUMNS.map((c) => [c, note(`employees.attNote.${c}` as MsgKey)])) as Record<(typeof ATTENDANCE_COLUMNS)[number], string>;
-const EXAMPLE: Record<Col, string | number> = {
+const EXAMPLE: Record<SheetCol, string | number> = {
   EmpCode: "EXAMPLE-001", Name: "Ram Kumar", "eSSL ID": "101", FatherName: "Shyam Lal", DOB: "1990-05-21", Gender: "Male", DOJ: "2024-04-01",
   Department: "Production", Designation: "Worker", Mobile: "9876543210", Address: "Basti Sheikh, Jalandhar", BankName: "Punjab National Bank",
   AccountNo: "0123456789012345", IFSC: "PUNB0123400", PAN: "ABCPK1234L", Aadhaar: "234567890123", UAN: "100123456789", PFNo: "PBJAL00452170000001",
   ESIIP: "1312345678", PFESICovered: "Y", PFApplicable: "Y", ESIApplicable: "Y", Shift: "General",
-  Basic: 12000, DA: 0, HRA: 1200, Conveyance: 800, OtherAllowance: 0, "OT Rate": 115, "Salary From": "", "Slip Language": "HI",
+  Basic: 12000, DA: 0, HRA: 1200, Conveyance: 800, OtherAllowance: 0, "OT Rate": 115,
 };
 
 function styleHeader(ws: ExcelJS.Worksheet) {
@@ -197,34 +200,33 @@ function styleExample(ws: ExcelJS.Worksheet) {
 export async function buildEmployeeWorkbook(employees: ExportEmployee[], opts: { example?: boolean } = {}): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Employees");
-  ws.addRow([...EMPLOYEE_COLUMNS]);
+  ws.addRow([...SHEET_COLUMNS]);
   styleHeader(ws);
-  EMPLOYEE_COLUMNS.forEach((c, i) => (ws.getRow(1).getCell(i + 1).note = NOTES[c]));
+  SHEET_COLUMNS.forEach((c, i) => (ws.getRow(1).getCell(i + 1).note = NOTES[c]));
   const pad = (n: number) => String(n).padStart(2, "0");
   const yn = (v: unknown) => (v === false ? "N" : "Y");
   const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
   if (opts.example) {
-    ws.addRow(EMPLOYEE_COLUMNS.map((c) => EXAMPLE[c]));
+    ws.addRow(SHEET_COLUMNS.map((c) => EXAMPLE[c]));
     styleExample(ws);
   }
   for (const e of employees) {
     const rec: Record<string, unknown> = {};
-    for (const c of EMPLOYEE_COLUMNS) {
+    for (const c of SHEET_COLUMNS) {
       const f = FIELD[c];
       if (f) rec[c] = FLAGS.includes(c) ? yn(e[f]) : DATES.includes(c) ? d(e[f]) : (e[f] ?? "");
     }
     rec.Shift = e.shiftName ?? "";
-    rec["Slip Language"] = typeof e.slipLanguage === "string" ? e.slipLanguage.toUpperCase() : "";
     if (e.salary) {
       rec.Basic = e.salary.basic; rec.DA = e.salary.da; rec.HRA = e.salary.hra; rec.Conveyance = e.salary.conveyance; rec.OtherAllowance = e.salary.otherAllowance;
       rec["OT Rate"] = e.salary.otRatePerHour ?? "";
-      // Salary From stays empty: an edited export re-imported starts the change this month instead of rewriting history.
+      // No start month: an edited export re-imported starts the change this month instead of rewriting history.
     }
-    ws.addRow(EMPLOYEE_COLUMNS.map((c) => rec[c] ?? ""));
+    ws.addRow(SHEET_COLUMNS.map((c) => rec[c] ?? ""));
   }
   ws.columns.forEach((c) => (c.width = 16));
-  // Text format keeps long numbers (UAN, Aadhaar, account) from turning into 1.00123E+11, and "2026-12" from turning into a date.
-  for (const c of ["AccountNo", "Aadhaar", "UAN", "ESIIP", "Mobile", "EmpCode", "eSSL ID", "Salary From"] as Col[]) ws.getColumn(EMPLOYEE_COLUMNS.indexOf(c) + 1).numFmt = "@";
+  // Text format keeps long numbers (UAN, Aadhaar, account) from turning into 1.00123E+11.
+  for (const c of ["AccountNo", "Aadhaar", "UAN", "ESIIP", "Mobile", "EmpCode", "eSSL ID"] as SheetCol[]) ws.getColumn(SHEET_COLUMNS.indexOf(c) + 1).numFmt = "@";
 
   const att = wb.addWorksheet("Attendance");
   att.addRow([...ATTENDANCE_COLUMNS]);

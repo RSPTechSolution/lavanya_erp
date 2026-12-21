@@ -28,7 +28,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const monthEnd = [
     { href: "/payroll", label: t("nav.payroll"), icon: "payroll" },
     { href: "/loans", label: t("nav.loans"), icon: "loans" },
-    { href: "/filings", label: t("nav.filings"), icon: "filings" },
   ];
   const admin =
     user.role === "ADMIN"

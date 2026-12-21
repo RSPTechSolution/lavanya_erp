@@ -4,7 +4,7 @@ Attendance, payroll, salary slips, PF/ESI filings and loans for Lavanya Internat
 
 Two roles:
 
-- **Admin** sees every employee and manages shifts, holidays, eSSL devices, users and settings. Only an admin can lock a payroll month.
+- **Admin** sees every employee and manages shifts, holidays, eSSL devices, users and settings. Admin and HR each lock and unlock their own payroll months.
 - **HR** sees only the employees marked *PF/ESI covered*. HR works on the same records as Admin, so the filings always match the payroll that was actually paid.
 
 ## Install (first time)
@@ -45,11 +45,11 @@ Sign in as **admin** with password **admin123**. You must choose a new password 
 
 ## Month-end, in order
 
-1. Fix missed punches under **Attendance → Exceptions**.
+1. Without the machine, bring in the month's in and out times with **Attendance → Import attendance**. Fix missed punches under **Attendance → Exceptions**.
 2. **Payroll → Run** for the month. Check the draft and add any other deductions.
-3. **Finalize**. This recovers loan EMIs and makes the salary sheet, slips, ECR and ESI files available.
-4. **PF / ESI filings**: download the ECR (upload it to the EPFO portal) and the ESI file (upload it to the ESIC portal) by the 15th.
-5. Admin **locks** the month. A locked month's attendance and payroll can no longer change.
+3. **Finalize**. This recovers loan EMIs and makes FORM-1, the salary sheet and the slips available.
+4. **PF / ESI**: pay both by the 15th; the dashboard shows the amounts. The upload files have no button (the company did not want them); the page is still at `/filings`.
+5. **Lock** the month (Admin and HR each lock their own payroll). A locked month's attendance and payroll can no longer change.
 
 ## eSSL face/finger machines
 

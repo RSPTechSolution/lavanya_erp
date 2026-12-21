@@ -3,7 +3,7 @@ import { getHrEmployeeForUser } from "@/lib/access";
 import { getSettingsMap } from "@/lib/settings";
 import { audit } from "@/lib/audit";
 import { emiDue } from "@/lib/loans";
-import type { SessionUser } from "@/lib/session";
+import { ForbiddenError, type SessionUser } from "@/lib/session";
 import { monthDates, summarizeMonth } from "@/lib/attendance/summary";
 import { calcPayslip, capRecovery, ratesFromSettings } from "@/lib/payroll/calc";
 import { assertMonthOpen, MonthLockedError } from "@/lib/payroll/lock";
@@ -162,16 +162,45 @@ export async function finalizeHrRun(runId: number, user: U) {
   await audit(user.id, "HrPayrollRun", runId, "UPDATE", { status: "FINAL" });
 }
 
+/** Give back every EMI the run's finalize recovered, drop those repayments, and set the run back to Draft. */
+async function returnToDraft(runId: number): Promise<void> {
+  const reps = await prisma.hrLoanRepayment.findMany({ where: { hrPayrollRunId: runId }, include: { loan: { select: { status: true, balance: true } } } });
+  await prisma.$transaction(async (tx) => {
+    // A loan closed by being paid off (balance 0) opens again; one written off with money still owing stays closed.
+    for (const r of reps) {
+      const writtenOff = r.loan.status === "CLOSED" && r.loan.balance > 0;
+      await tx.hrLoan.update({ where: { id: r.loanId }, data: { balance: { increment: r.amount }, ...(writtenOff ? {} : { status: "OPEN" }) } });
+    }
+    await tx.hrLoanRepayment.deleteMany({ where: { hrPayrollRunId: runId } });
+    await tx.hrPayrollRun.update({ where: { id: runId }, data: { status: "DRAFT", finalizedAt: null } });
+  });
+}
+
+/** FINAL → LOCKED on HR's own payroll. The admin's payroll for the month is not touched. */
+export async function lockHrRun(runId: number, user: U) {
+  if (user.role !== "HR") throw new ForbiddenError("Only HR can lock HR's payroll.");
+  const run = await prisma.hrPayrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status !== "FINAL") throw new RunStateError("Finalize the month before locking it.");
+  await prisma.hrPayrollRun.update({ where: { id: runId }, data: { status: "LOCKED" } });
+  await audit(user.id, "HrPayrollRun", runId, "UPDATE", { status: "LOCKED" });
+}
+
+/** LOCKED → DRAFT on HR's own payroll, with a written reason; EMIs are given back as reopen does. */
+export async function unlockHrRun(runId: number, user: U, reason: string) {
+  if (user.role !== "HR") throw new ForbiddenError("Only HR can unlock HR's payroll.");
+  const run = await prisma.hrPayrollRun.findUniqueOrThrow({ where: { id: runId } });
+  if (run.status !== "LOCKED") throw new RunStateError("Only a locked month can be unlocked.");
+  const why = reason.trim();
+  if (why.length < 5) throw new RunStateError("Write why you are unlocking (at least 5 characters).");
+  await returnToDraft(runId);
+  await audit(user.id, "HrPayrollRun", runId, "UPDATE", { status: "DRAFT", unlocked: true, reason: why });
+}
+
 export async function reopenHrRun(runId: number, user: U) {
   const run = await prisma.hrPayrollRun.findUniqueOrThrow({ where: { id: runId } });
   if (run.status === "LOCKED") throw new MonthLockedError(run.year, run.month);
   if (run.status !== "FINAL") throw new RunStateError("Only a finalized month can be reopened.");
-  const reps = await prisma.hrLoanRepayment.findMany({ where: { hrPayrollRunId: runId } });
-  await prisma.$transaction(async (tx) => {
-    for (const r of reps) await tx.hrLoan.update({ where: { id: r.loanId }, data: { balance: { increment: r.amount }, status: "OPEN" } });
-    await tx.hrLoanRepayment.deleteMany({ where: { hrPayrollRunId: runId } });
-    await tx.hrPayrollRun.update({ where: { id: runId }, data: { status: "DRAFT", finalizedAt: null } });
-  });
+  await returnToDraft(runId);
   await audit(user.id, "HrPayrollRun", runId, "UPDATE", { status: "DRAFT", reopened: true });
 }
 

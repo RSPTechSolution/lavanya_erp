@@ -44,8 +44,8 @@ export async function requireUser(): Promise<SessionUser> {
 }
 
 export class ForbiddenError extends Error {
-  constructor() {
-    super("Only an admin can do this.");
+  constructor(message = "Only an admin can do this.") {
+    super(message);
   }
 }
 

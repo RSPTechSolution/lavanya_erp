@@ -29,7 +29,7 @@ export function parseSheetDate(v: ExcelJS.CellValue): string | null {
   return null;
 }
 
-/** A sheet time as "HH:MM"; "" for a blank cell; null when not a time. Accepts Excel times, whole hours, day fractions, H:MM[:SS] and AM/PM. */
+/** A sheet time as "HH:MM"; "" for a blank cell; null when not a time. Accepts Excel times, whole hours, day fractions, H:MM[:SS] and AM/PM, and 9.05 typed as text. */
 export function parseSheetTime(v: ExcelJS.CellValue): string | null {
   if (v === null || v === undefined) return "";
   if (v instanceof Date) return isNaN(v.getTime()) ? null : `${pad(v.getUTCHours())}:${pad(v.getUTCMinutes())}`;
@@ -46,7 +46,7 @@ export function parseSheetTime(v: ExcelJS.CellValue): string | null {
   const s = v.trim();
   if (!s) return "";
   if (/^\d{1,2}$/.test(s)) return parseSheetTime(Number(s));
-  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/.exec(s);
+  const m = /^(\d{1,2})[:.](\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/.exec(s);
   if (!m) return null;
   let h = +m[1];
   const min = +m[2];

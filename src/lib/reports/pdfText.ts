@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 /** Which bundled font a piece of text needs. */
@@ -51,9 +52,20 @@ export function fontPath(file: string): string {
   return path.join(process.cwd(), "assets", "fonts", file);
 }
 
-/** Registers the bundled Noto fonts on the document as latin, latin-b, deva, deva-b, guru, guru-b. */
-export function registerFonts(doc: PDFKit.PDFDocument): void {
+type FontPair = { regular: string; bold: string };
+
+/** Files of a font that comes with Windows; undefined where it is not installed. They may not be shipped with the app. */
+export function systemFont(name: "Calibri" | "Tahoma"): FontPair | undefined {
+  const dir = path.join(process.env.WINDIR ?? "C:\\Windows", "Fonts");
+  const [r, b] = name === "Calibri" ? ["calibri.ttf", "calibrib.ttf"] : ["tahoma.ttf", "tahomabd.ttf"];
+  const pair = { regular: path.join(dir, r), bold: path.join(dir, b) };
+  return existsSync(pair.regular) && existsSync(pair.bold) ? pair : undefined;
+}
+
+/** Registers the fonts as latin, latin-b, deva, deva-b, guru, guru-b: the bundled Noto fonts, or `latin` for Latin text. */
+export function registerFonts(doc: PDFKit.PDFDocument, latin?: FontPair): void {
   for (const [name, file] of Object.entries(FILES)) doc.registerFont(name, fontPath(file));
+  if (latin) { doc.registerFont("latin", latin.regular); doc.registerFont("latin-b", latin.bold); }
 }
 
 export type DrawOpts = { size: number; bold?: boolean; color?: string; width?: number; align?: "left" | "right" };
@@ -97,10 +109,13 @@ export function baselineShift(doc: PDFKit.PDFDocument, script: Script, size: num
   return ((latin - own) * size) / 1000;
 }
 
+/** Latin letters print one by one, as Excel prints them: Calibri would join "ti". Indian scripts need their joins. */
+const plain = (script: Script) => (script === "latin" ? { features: { liga: false } as unknown as PDFKit.Mixins.OpenTypeFeatures[] } : {});
+
 /** Width of the text as drawText would draw it. */
 export function textWidth(doc: PDFKit.PDFDocument, text: string, opts: { size: number; bold?: boolean }): number {
   let w = 0;
-  for (const r of runsFor(doc, text, opts.bold)) w += doc.font(fontFor(r.script, opts.bold)).fontSize(opts.size).widthOfString(r.text);
+  for (const r of runsFor(doc, text, opts.bold)) w += doc.font(fontFor(r.script, opts.bold)).fontSize(opts.size).widthOfString(r.text, plain(r.script));
   return w;
 }
 
@@ -132,7 +147,7 @@ export function drawText(doc: PDFKit.PDFDocument, text: string, x: number, y: nu
   for (const r of runs) {
     const dy = baselineShift(doc, r.script, opts.size, opts.bold);
     doc.font(fontFor(r.script, opts.bold)).fontSize(opts.size);
-    doc.text(r.text, cx, y + dy, { lineBreak: false });
-    cx += doc.widthOfString(r.text);
+    doc.text(r.text, cx, y + dy, { lineBreak: false, ...plain(r.script) });
+    cx += doc.widthOfString(r.text, plain(r.script));
   }
 }
