@@ -10,6 +10,9 @@ import { buildSlipPdf } from "@/lib/reports/slipPdf";
 import { slipLangFor, getLang } from "@/i18n/server";
 import { buildEcrLines } from "@/lib/reports/ecr";
 import { buildEsiRows } from "@/lib/reports/esi";
+import { loadWages } from "@/lib/reports/companyData";
+import { wagesGrid } from "@/lib/reports/companySheets";
+import { gridToPdf, gridToXlsx } from "@/lib/reports/grid";
 
 const file = (body: Uint8Array | string, type: string, name: string) =>
   new Response(typeof body === "string" ? body : new Uint8Array(body), { headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name}"` } });
@@ -38,6 +41,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
 
   if (kind === "sheet.xlsx") {
     return file(await buildSalarySheet({ company: settings["company.name"], year: run.year, month: run.month, lang: await getLang() }, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `salary-sheet-${tag}.xlsx`);
+  }
+  // FORM-1, the company's wages register.
+  if (kind === "wages.xlsx" || kind === "wages.pdf") {
+    const grid = wagesGrid({ company: settings["company.name"], address: settings["company.address"] ?? "", year: run.year, month: run.month, rows: await loadWages(user, run.year, run.month, slips) });
+    return kind === "wages.pdf"
+      ? file(await gridToPdf(grid), "application/pdf", `wages-register-${tag}.pdf`)
+      : file(await gridToXlsx(grid), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `wages-register-${tag}.xlsx`);
   }
   if (kind === "slips.pdf" || /^slip-\d+\.pdf$/.test(kind)) {
     const only = kind === "slips.pdf" ? rows : rows.filter((_, i) => slips[i].employeeId === Number(kind.slice(5, -4)));

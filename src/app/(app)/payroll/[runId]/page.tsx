@@ -94,6 +94,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       {!draft && (
         <section className="panel"><div className="panel-h"><h2>{t("run.downloads")}</h2><span className="m">{t("run.downloadsNote")}</span>
           <div className="r">
+            <a className="btn sm" href={`/api/payroll/${run.id}/wages.xlsx`}>{t("run.form1")} · Excel</a>
+            <a className="btn sm" href={`/api/payroll/${run.id}/wages.pdf`}>{t("run.form1")} · PDF</a>
             <a className="btn sm" href={`/api/payroll/${run.id}/sheet.xlsx`}>{t("run.sheetExcel")}</a>
             <a className="btn sm" href={`/api/payroll/${run.id}/slips.pdf`}>{t("run.allSlips")}</a>
             <a className="btn sm" href={`/api/payroll/${run.id}/ecr.txt`}>{t("run.ecrFile")}</a>
