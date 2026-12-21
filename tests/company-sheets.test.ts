@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
-import { fitText, registerFonts } from "@/lib/reports/pdfText";
+import { systemFont } from "@/lib/reports/pdfText";
 import { prisma } from "@/lib/db";
 import { performanceDays, performanceGrid, musterGrid, wagesGrid, hmm, type PersonMonth } from "@/lib/reports/companySheets";
-import { gridToXlsx, gridToPdf, paginate, type Grid } from "@/lib/reports/grid";
+import { gridToXlsx, gridToPdf, paginate, roomFor, type Grid } from "@/lib/reports/grid";
 import { createOrRefreshRun, finalizeRun } from "@/lib/payroll/run";
 import { makeEmployee, ADMIN } from "./helpers";
 
@@ -61,10 +60,46 @@ describe("the company's layouts", () => {
     expect(all.flat()).toContain("Monthly Performance from 01/05/2039 To 31/05/2039");
     const first = g.blocks[0].map((r) => r.cells.find((c) => c.col === 0 || c.col === 1)?.text ?? "");
     expect(first.filter(Boolean)).toEqual(["** Code & Name :-", "DATE", "SHIFT", "IN", "OUT", "W.HOUR", "LATE", "EARLY DEPAT.", "OT", "STATUS", "SHIFT ATTENDED"]);
-    const sum = all.find((r) => r.includes("WeeklyOff"))!;
-    expect(sum[sum.indexOf("Present") + 1]).toBe(1.5);
-    expect(sum[sum.indexOf("Leave") + 1]).toBe(1);
-    expect(sum[sum.indexOf("Hours Worked") + 1]).toBe("8.00");
+    const totals = g.blocks[0].find((r) => r.cells.some((c) => c.label === "Present"))!.cells;
+    // Under 01-02, 03-04, ... 19-20, as printed; the original gives no figure for Hours Worked.
+    expect(totals.map((c) => [c.col - 1, c.label, c.text])).toEqual([
+      [1, "Present", 1.5], [3, "Absent", expect.any(Number)], [5, "WeeklyOff", 5], [7, "Holiday", 1], [9, "Leave", 1],
+      [11, "Overtime", ""], [13, "Late", ""], [15, "EarlyDeparture", ""], [17, "Hours Worked", ""], [19, "Late Days", "0"],
+    ]);
+  });
+  it("Monthly Performance narrows a day nobody punched and keeps the sheet's width", () => {
+    const days = performanceDays({ ...base, days: [2, 3, 5, 12, 13, 14].map((d) => { const x = `2039-05-${String(d).padStart(2, "0")}`; return rec(x, "P", { inTime: at(x, "09:00"), outTime: at(x, "17:30") }); }) });
+    const g = performanceGrid({ company: "X", year: 2039, month: 5, people: [{ ...person, days }] });
+    expect(g.cols[2 + 14]).toBeLessThan(g.cols[2 + 13] * 0.7); // 15 against 14
+    expect(g.cols[2 + 7]).toBe(g.cols[2 + 13]); // 1 to 10 stay wide: the totals sit under them
+    expect(g.cols.reduce((a, b) => a + b, 0)).toBeCloseTo(812);
+    const none = performanceGrid({ company: "X", year: 2039, month: 5, people: [person] });
+    expect(new Set(none.cols.slice(2)).size).toBe(1);
+  });
+  it("uses the originals' fonts: Calibri bold, and Tahoma on FORM-1", async () => {
+    const p = performanceGrid({ company: "X", year: 2039, month: 5, people: [person] });
+    const w = wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [wage] });
+    const fontOf = async (g: Grid, text: string) => {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load((await gridToXlsx(g)) as unknown as ArrayBuffer);
+      let font: Partial<ExcelJS.Font> | undefined;
+      wb.worksheets[0].eachRow((r) => r.eachCell((c) => { if (c.value === text) font = c.font; }));
+      return font;
+    };
+    expect(await fontOf(p, "TEST WORKER")).toMatchObject({ name: "Calibri", size: 11, bold: true });
+    expect(await fontOf(w, "TEST WORKER")).toMatchObject({ name: "Tahoma", size: 8, bold: true });
+    expect(await fontOf(w, "S/O FATHER NAME")).toMatchObject({ name: "Tahoma", size: 8 });
+    if (!systemFont("Calibri") || !systemFont("Tahoma")) return; // not a Windows PC: the PDF falls back to Noto Sans
+    expect((await gridToPdf(p)).toString("latin1")).toMatch(/\+Calibri-Bold/);
+    expect((await gridToPdf(w)).toString("latin1")).toMatch(/\+Tahoma/);
+  });
+  it("Excel writes a total as its word and a real number in one cell", async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await gridToXlsx(performanceGrid({ company: "X", year: 2039, month: 5, people: [person] }))) as unknown as ArrayBuffer);
+    let cell: ExcelJS.Cell | undefined;
+    wb.worksheets[0].eachRow((r) => r.eachCell((c) => { if (c.numFmt?.includes("Present")) cell ??= c; }));
+    expect(cell!.value).toBe(1.5);
+    expect(cell!.numFmt).toBe('"Present"* 0.00');
   });
   it("Muster Roll counts offs and holidays together", () => {
     const all = texts(musterGrid({ company: "Lavanya International", year: 2039, month: 5, people: [person] }));
@@ -74,7 +109,7 @@ describe("the company's layouts", () => {
   it("FORM-1 puts each value on the original's line", () => {
     const g = wagesGrid({ company: "Lavanya International", address: "Ludhiana", year: 2039, month: 5, rows: [wage] });
     expect(texts(g).flat()).toContain("Payment of Salary/Wages Register for the month of May, 2039");
-    const line = (n: number) => Object.fromEntries(g.blocks[0][n].cells.map((c) => [c.col, c.text]));
+    const line = (n: number) => Object.fromEntries(g.blocks[0].filter((r) => r.cells.length)[n].cells.map((c) => [c.col, c.text]));
     expect(line(0)).toMatchObject({ 0: 1, 1: "TEST WORKER", 2: "01/08/2024", 3: 18000, 6: 18000, 10: 18000, 11: 135, 14: 2300, 15: 15700 });
     expect(line(1)).toMatchObject({ 1: "S/O FATHER NAME", 2: "T001", 4: 23, 11: 2160, 12: 5, 16: "State Bank" });
     expect(line(2)).toMatchObject({ 1: "FITTER - 248", 2: "2613676401", 4: 7, 11: 1499, 16: "001234567890" });
@@ -89,11 +124,25 @@ describe("the company's layouts", () => {
     const pdf = (await gridToPdf(p)).toString("latin1");
     expect(pdf.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(3);
   });
-  it("FORM-1 prints a full PF number, not a shortened one", async () => {
+  it("FORM-1 prints the member number of a full PF number, as the original does, and any other as typed", () => {
+    const pf = (pfNo: string) => wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [{ ...wage, pfNo }] }).blocks[0].filter((r) => r.cells.length)[3].cells.find((c) => c.col === 2)!.text;
+    expect(pf("PBLDH00452170000010118")).toBe("10118");
+    expect(pf("PB/LDH/45217/10118")).toBe("PB/LDH/45217/10118");
+    expect(pf("10118")).toBe("10118");
+  });
+  it("prints names, fathers' names and designations in capitals, as the originals do", () => {
+    const me = { ...person, name: "Test Worker", designation: "Die Fitter" };
+    expect(texts(performanceGrid({ company: "X", year: 2039, month: 5, people: [me] })).flat()).toEqual(expect.arrayContaining(["TEST WORKER", "Designation :-  DIE FITTER"]));
+    expect(texts(musterGrid({ company: "X", year: 2039, month: 5, people: [me] })).flat()).toContain("TEST WORKER");
+    const w = texts(wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [{ ...wage, name: "Test Worker", fatherName: "Father Name", designation: "Fitter" }] })).flat();
+    expect(w).toEqual(expect.arrayContaining(["TEST WORKER", "S/O FATHER NAME", "FITTER - 248"]));
+  });
+  it("text runs over the empty cells beside it and stops at a filled one", () => {
     const g = wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [wage] });
-    const doc = new PDFDocument();
-    registerFonts(doc);
-    for (const no of ["PBJAL00452170000001", "PBLDH00452170000012345"]) expect(fitText(doc, no, { size: g.fontSize }, g.cols[2] - 3).text).toBe(no);
+    const [, second] = g.blocks[0].filter((r) => r.cells.length);
+    const bank = second.cells.find((c) => c.col === 16)!, code = second.cells.find((c) => c.col === 2)!;
+    expect(roomFor(g, second, bank)).toBeGreaterThan(g.cols[16] + g.cols[15]);
+    expect(roomFor(g, second, code)).toBeLessThan(g.cols[2]);
   });
   it("Excel keeps long numbers as text and money as numbers", async () => {
     const wb = new ExcelJS.Workbook();
