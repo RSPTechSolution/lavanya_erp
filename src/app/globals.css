@@ -220,6 +220,9 @@ a.row-link { color: var(--orange2); text-decoration: none; font-weight: 600; }
 .empty { padding: 40px 20px; text-align: center; color: var(--s5); }
 .empty b { display: block; color: var(--char); font-size: 15px; margin-bottom: 4px; }
 .empty a { color: var(--orange2); }
+.fold { cursor: pointer; padding: 14px 20px; font-size: 13.5px; font-weight: 600; color: var(--s4); }
+.fold:hover { color: var(--char); }
+.settings-b { display: grid; gap: 16px; margin-top: 6px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding: 0 20px; }
 .tabs a { padding: 12px 14px; font-weight: 600; font-size: 13.5px; color: var(--s5); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s; }
 .tabs a:hover { color: var(--char); }

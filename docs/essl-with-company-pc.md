@@ -49,7 +49,7 @@ Also write down (for safety, so they can be checked later):
 
    If lines show up **before** the payroll app is installed, another program has the port. Tell the developer, who will move the app to a different port. Don't stop the other program.
 
-4. In the app, sign in as admin → **eSSL devices**. The box **"Type this into the machine"** shows the address and port to use.
+4. In the app, sign in as admin → **eSSL devices** → **Machine settings**. The box **"Type this into the machine"** shows the address and port to use.
 
 ---
 
@@ -79,8 +79,8 @@ Save. If the machine asks to restart, let it.
 
 1. On **eSSL devices**, the machine appears within a minute with its serial number and **Online**. If not, see "If something goes wrong" below.
 2. Give it a name, like *Main gate*. **Don't tick "Receive punches" yet.**
-3. Click **Get user list**. This only reads the machine's users; it changes nothing on the machine.
-4. After about 10 seconds, every user on the machine appears under **"User IDs on the machine that match no employee"**, with the name stored on the machine.
+3. Open **Machine settings** and click **Get user list**. This only reads the machine's users; it changes nothing on the machine.
+4. After about 10 seconds, click **Link them** at the top. Every user on the machine appears under **"User IDs on the machine that match no employee"**, with the name stored on the machine.
 5. For each one, pick the matching employee and click **Link**. Go by the name on the machine. If unsure, check the employee's code in the eSSL software on the company PC. People who are not in the payroll app, such as visitors or ex-staff, can be left unlinked; their punches are ignored.
 6. Now tick **Receive punches from this machine** and **Save**.
 
@@ -99,7 +99,7 @@ Enrol new people on the machine the same way as today, through the company's usu
 
 | # | Do this | Expected |
 |---|---|---|
-| 1 | A linked person punches | Within ~10 seconds the punch is on **eSSL devices → Latest punches** in the app, marked **In attendance** |
+| 1 | A linked person punches | Within ~10 seconds the punch is on **eSSL devices → Machine settings → Latest punches** in the app, marked **In attendance** |
 | 2 | Same person, on the company PC | The eSSL software downloads the same punch as usual |
 | 3 | Compare the machine's user count with Step 1 | Same number. The app changed nothing on the machine. |
 | 4 | Ping the machine from the company PC (`ping <machine IP>`) | Replies, as before |
@@ -111,7 +111,7 @@ If test 2 fails, the problem is not the app: the app only reads. Check that the 
 
 ## Taking older punches into the app
 
-Punches from before the machine was linked can be pulled in: on **eSSL devices**, set a date in **Send punches again since** and click **Ask machine**. This only reads.
+Punches from before the machine was linked can be pulled in: on **eSSL devices → Machine settings**, set a date in **Send punches again since** and click **Ask machine**. This only reads.
 
 - If the eSSL software is set to **clear logs from the machine after download**, older punches may no longer be on the machine. The app only gets punches from the time it was connected.
 - **November** in the app came from the muster roll PDF and is locked as typed-in days. Machine punches for November won't change it.
@@ -127,4 +127,4 @@ Punches from before the machine was linked can be pulled in: on **eSSL devices**
 | Punch goes to the wrong person in the app | The link is wrong. Fix the **Device user ID** on the employee's page in the app. |
 | Commands stay **Sent** | The machine model doesn't support that command. Punches still arrive. |
 
-**To disconnect the app completely:** on the machine, clear the Cloud Server address (or set it back to what it was), then on **eSSL devices** use **Remove this machine**. Nothing on the machine or the company PC needs undoing.
+**To disconnect the app completely:** on the machine, clear the Cloud Server address (or set it back to what it was), then on **eSSL devices → Machine settings** use **Remove this machine**. Nothing on the machine or the company PC needs undoing.

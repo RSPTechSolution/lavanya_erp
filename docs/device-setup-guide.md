@@ -37,7 +37,7 @@ This guide gets the attendance machine sending punches to the payroll app, then 
 
 3. Open `http://localhost:8081` in the browser and sign in as admin.
 
-4. Go to **eSSL devices** (left menu, under ADMIN). The box at the top, **"Type this into the machine"**, shows the PC's **server address** (for example `192.168.1.4`) and **port** (`8081`). Write them down.
+4. Go to **eSSL devices** (left menu, under ADMIN). Open **Machine settings** at the bottom. The box **"Type this into the machine"** shows the PC's **server address** (for example `192.168.1.4`) and **port** (`8081`). Write them down.
 
 5. Stop Windows from sleeping while testing: **Settings → System → Power → Screen and sleep → "When plugged in, put my device to sleep after" → Never**.
 
@@ -71,7 +71,7 @@ The menu names below are the usual eSSL ones; your model may word them slightly 
 
 ## Part 3 — Switch the machine on in the app (2 min)
 
-1. On the **eSSL devices** page, wait up to a minute (the page refreshes by itself every 10 seconds). A new panel appears with the machine's **serial number** and a green **Online** tag.
+1. On the **eSSL devices** page, wait up to a minute (the page refreshes by itself every 10 seconds). The machine appears at the top with a green **Online** tag, and under **Machine settings** with its **serial number**.
 2. Type a name, e.g. **Main gate**.
 3. Tick **Receive punches from this machine** and click **Save**.
 
@@ -85,15 +85,15 @@ The **user ID** of each person on the machine must match the **Device user ID** 
 
 **If people are not enrolled on the machine yet** (fresh machine):
 
-1. On the eSSL devices page, click **Send employees to machine**. The app adds every employee's ID and name to the machine. Watch **Commands to the machine** change from *Waiting* to *Done* (it takes about 10 seconds for every 10 people).
+1. On the eSSL devices page, open **Machine settings** and click **Send employees to machine**. The app adds every employee's ID and name to the machine. Watch **Commands to the machine** change from *Waiting* to *Done* (it takes about 10 seconds for every 10 people).
 2. On the machine: **Menu → User Mgt. → All Users** → pick the person → enrol their **Face** and/or **Fingerprint**.
 
 **If people are already enrolled on the machine:**
 
-1. Click **Get user list**. After about 10 seconds, any machine user whose ID matches nobody in the app appears under **"User IDs on the machine that match no employee"**, with their name from the machine.
+1. Open **Machine settings** and click **Get user list**. After about 10 seconds, click **Link them** at the top: any machine user whose ID matches nobody in the app appears under **"User IDs on the machine that match no employee"**, with their name from the machine.
 2. For each one, choose the right employee from the list and click **Link**. Any punches they already made go into their attendance straight away.
 
-> If any employee has no Device user ID, use the button **Use employee code as device ID for them** at the bottom of the page.
+> If any employee has no Device user ID, use the button **Use employee code as device ID for them** in **Machine settings**.
 
 ---
 
@@ -103,13 +103,13 @@ Do these in order and tick each one.
 
 | # | Do this | You should see |
 |---|---|---|
-| 1 | Person A punches **face** | Within about 10 seconds, on **eSSL devices → Latest punches**: their name, **By: Face**, status **In attendance** |
+| 1 | Person A punches **face** | Within about 10 seconds, on **eSSL devices → Machine settings → Latest punches**: their name, **By: Face**, status **In attendance** |
 | 2 | Person B punches **finger** | Same, with **By: Finger** |
 | 3 | Open the **Dashboard** | **Today at the gate** shows **Live** and both people: *In · Face* and *In · Finger*. The ring at the top counts them |
 | 4 | Open **Attendance** (today's date) | Person A and B have an **In** time and show **Missed punch** (they haven't punched out yet, which is correct) |
 | 5 | Person A punches again (this is their "out") | Attendance shows an **Out** time and **Worked** hours; the status becomes **Present** (or Half day if it's been short) |
-| 6 | Someone the app doesn't know punches (enrol a test user with ID `9999` on the machine) | They appear under **User IDs that match no employee** with *1 punch waiting*. Link them, and the punch moves into attendance |
-| 7 | Pull old punches: set a date in **Send punches again since**, then **Ask machine** | Command shows **Done**; older punches appear (anything already received is not counted twice) |
+| 6 | Someone the app doesn't know punches (enrol a test user with ID `9999` on the machine) | The page says one person is not linked. Click **Link them**, choose the employee, and the punch moves into attendance |
+| 7 | Pull old punches: in **Machine settings** set a date in **Send punches again since**, then **Ask machine** | Command shows **Done**; older punches appear (anything already received is not counted twice) |
 | 8 | Unplug the machine's network cable for 2 minutes, punch, plug back in | The punch made while offline arrives after reconnecting |
 
 All eight working means the device side is done.
@@ -118,7 +118,7 @@ All eight working means the device side is done.
 
 ## Part 6 — If something doesn't work
 
-Look at **"What the machines sent"** at the bottom of the eSSL devices page. It lists every request from the machine.
+Look at **"What the machines sent"** on the eSSL devices page, under **Machine settings**. It lists every request from the machine.
 
 | Problem | What to check |
 |---|---|
