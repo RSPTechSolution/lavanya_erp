@@ -68,7 +68,7 @@ export function EmployeeForm({ employee, shifts, role, section }: { employee: E;
         <F name="accountNo" label={t("emp.accountNo")} e={e} s={s} />
         <F name="ifsc" label="IFSC" e={e} s={s} />
       </div>
-      <div style={{ marginTop: 18, display: "flex", gap: 10 }}><button className="btn p" disabled={pending}>{pending ? t("common.saving") : e.id ? t("emp.saveChanges") : t("emp.create")}</button></div>
+      <div style={{ marginTop: 18, display: "flex", gap: 10 }}><button className="btn p" disabled={pending} aria-busy={pending}>{pending ? t("common.saving") : e.id ? t("emp.saveChanges") : t("emp.create")}</button></div>
     </form>
   );
 }

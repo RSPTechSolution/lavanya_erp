@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Submit } from "@/components/Submit";
+import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
@@ -60,7 +61,7 @@ export default async function EmployeesPage({
         {isHr ? (
           <>
             <Link className="btn" href="/employees/new">{t("emp.add")}</Link>
-            <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
+            <form action={generateEmployeesAction}><Submit className="btn p">{t("emps.generate")}</Submit></form>
           </>
         ) : (
           <Link className="btn p" href="/employees/new">{t("emp.add")}</Link>
@@ -102,7 +103,7 @@ export default async function EmployeesPage({
             ) : isHr ? (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
                 <span>{t("emps.generateHint")}</span>
-                <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
+                <form action={generateEmployeesAction}><Submit className="btn p">{t("emps.generate")}</Submit></form>
               </div>
             ) : (
               t("emps.addOrImport")

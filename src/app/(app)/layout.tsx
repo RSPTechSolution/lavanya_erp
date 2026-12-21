@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Submit } from "@/components/Submit";
+import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
@@ -50,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Avatar user={user} size={34} />
             <div><b>{user.name}</b>{user.designation || (user.role === "ADMIN" ? t("nav.adminRole") : t("nav.hrRole"))}</div>
           </Link>
-          <form action={logout}><button title={t("nav.signOut")}>{t("nav.signOut")}</button></form>
+          <form action={logout}><Submit title={t("nav.signOut")}>{t("nav.signOut")}</Submit></form>
         </div>
         <div className="stripes" aria-hidden="true"><i className="o" /><i className="s" /></div>
       </aside>

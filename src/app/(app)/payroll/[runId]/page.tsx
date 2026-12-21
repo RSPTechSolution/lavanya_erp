@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Submit } from "@/components/Submit";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -60,10 +61,10 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <div className="ph-head">
         <div><h1>{monthIn(lang, run.year, run.month)}</h1><div className="sub"><Link href="/payroll">{t("nav.payroll")}</Link> · <span className={c}>{l}</span> · {t("run.employeesN", { n: slips.length })}</div></div>
         <span className="sp" />
-        {draft && <form action={recalc}>{hidden}<button className="btn">{t("run.recalc")}</button></form>}
-        {draft && <form action={finalize}>{hidden}<button className="btn p" disabled={slips.length === 0}>{t("run.finalize")}</button></form>}
-        {run.status === "FINAL" && <form action={reopen}>{hidden}<button className="btn">{t("run.reopen")}</button></form>}
-        {run.status === "FINAL" && <form action={lock}>{hidden}<button className="btn dark" title={t("run.lockTitle")}>{t("run.lock")}</button></form>}
+        {draft && <form action={recalc}>{hidden}<Submit className="btn">{t("run.recalc")}</Submit></form>}
+        {draft && <form action={finalize}>{hidden}<Submit className="btn p" disabled={slips.length === 0}>{t("run.finalize")}</Submit></form>}
+        {run.status === "FINAL" && <form action={reopen}>{hidden}<Submit className="btn">{t("run.reopen")}</Submit></form>}
+        {run.status === "FINAL" && <form action={lock}>{hidden}<Submit className="btn dark" title={t("run.lockTitle")}>{t("run.lock")}</Submit></form>}
       </div>
       <section className="temper" aria-label={t("run.progress")}>
         <div><h2>{t("run.monthEnd")}</h2><p>{draft ? t("run.hintDraft") : run.status === "FINAL" ? t("run.hintFinal") : t("run.hintLocked")}</p></div>
@@ -83,7 +84,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                 <input className="input" id="reason" name="reason" required minLength={5} placeholder={t("run.whyExample")} /></div>
               {later.length > 0 && <div className="notice">{t("run.laterFinal", { months: later.join(", ") })}</div>}
               <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("run.unlockNote")}</p>
-              <div><button className="btn dark">{t("run.unlockButton")}</button></div>
+              <div><Submit className="btn dark">{t("run.unlockButton")}</Submit></div>
             </form>
           </details>
         </div></section>
@@ -115,7 +116,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                 <td className="t r">{p.loanDeduction ? inr(p.loanDeduction) : "—"}</td><td className="t r">{p.advanceDeduction ? inr(p.advanceDeduction) : "—"}</td>
                 <td className="t r">{draft ? (
                   <form action={otherDeduction} style={{ display: "inline-flex", gap: 4 }}>{hidden}<input type="hidden" name="employeeId" value={p.employeeId} />
-                    <input className="input sm" name="amount" type="number" min={0} defaultValue={p.otherDeduction} style={{ width: 80, textAlign: "right" }} aria-label={t("run.otherDedFor", { name: p.employee.name })} /><button className="btn sm">{t("run.set")}</button></form>
+                    <input className="input sm" name="amount" type="number" min={0} defaultValue={p.otherDeduction} style={{ width: 80, textAlign: "right" }} aria-label={t("run.otherDedFor", { name: p.employee.name })} /><Submit className="btn sm">{t("run.set")}</Submit></form>
                 ) : p.otherDeduction ? inr(p.otherDeduction) : "—"}</td>
                 <td className="t r"><b>{inr(p.netPay)}</b></td>
                 <td>{!draft && <span className="slip-links"><a className="btn sm" href={`/api/payroll/${run.id}/slip-${p.employeeId}.pdf`}>{t("run.slip")}</a>{LANGS.map((l) => <a key={l} className="slip-lang" href={`/api/payroll/${run.id}/slip-${p.employeeId}.pdf?lang=${l}`} title={LANG_NAMES[l]} lang={l}>{LANG_SHORT[l]}</a>)}</span>}
@@ -129,7 +130,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                             <form key={ln.id} action={skipEmi} style={{ display: "flex", gap: 8, alignItems: "center", whiteSpace: "nowrap" }}>{hidden}
                               <input type="hidden" name="loanId" value={ln.id} /><input type="hidden" name="month" value={key} /><input type="hidden" name="skip" value={skipped ? "0" : "1"} />
                               <span className="muted" style={{ fontSize: 12 }}>{t("run.emiLine", { type: ln.type === "LOAN" ? t("emp.loan") : t("emp.advance"), amount: inr(ln.emi) })}{skipped && ` · ${t("run.skipped")}`}</span>
-                              <button className="btn sm">{skipped ? t("run.undoSkip") : t("run.skipThisMonth")}</button>
+                              <Submit className="btn sm">{skipped ? t("run.undoSkip") : t("run.skipThisMonth")}</Submit>
                             </form>
                           );
                         })}

@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { LogoMark } from "./Logo";
 import { useT } from "@/i18n/client";
+import { download } from "./download";
 
 /** Call before a navigation that does not come from a link click (router.push), so the loader shows. */
 export function startRouteProgress() {
@@ -24,6 +25,7 @@ function Bar() {
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
   const first = useRef(true);
+  const going = useRef<Element | null>(null);
 
   useEffect(() => {
     function start() {
@@ -33,15 +35,30 @@ function Bar() {
       setW(8);
       // creeps towards 90% and waits there: it never claims to be done before the page is
       tick.current = setInterval(() => setW((x) => (x < 90 ? x + (90 - x) * 0.08 : x)), 200);
-      wait.current = setTimeout(() => setSlow(true), 450);
+      wait.current = setTimeout(() => setSlow(true), 1200);
+    }
+    /** Marks what was clicked, so it lights up at once and stays lit until its page is there. */
+    function mark(a: Element | null) {
+      going.current?.removeAttribute("data-going");
+      a?.setAttribute("data-going", "");
+      going.current = a;
     }
     function onClick(e: MouseEvent) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
-      if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+      if (url.origin !== location.origin) return;
+      if (url.pathname.startsWith("/api/")) {
+        e.preventDefault();
+        if (a.hasAttribute("data-busy")) return;
+        a.setAttribute("data-busy", "");
+        // Shown for a moment even when the file is ready at once.
+        void Promise.all([download(a.href), new Promise((r) => setTimeout(r, 500))]).finally(() => a.removeAttribute("data-busy"));
+        return;
+      }
       if (url.pathname === location.pathname && url.search === location.search) return;
+      mark(a);
       start();
     }
     document.addEventListener("click", onClick, true);
@@ -59,6 +76,8 @@ function Bar() {
     if (tick.current) clearInterval(tick.current);
     if (wait.current) clearTimeout(wait.current);
     tick.current = null;
+    going.current?.removeAttribute("data-going");
+    going.current = null;
     setW(100);
     setSlow(false);
     const t = setTimeout(() => { setOn(false); setW(0); }, 420);

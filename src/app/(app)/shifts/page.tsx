@@ -1,3 +1,4 @@
+import { Submit } from "@/components/Submit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -70,7 +71,7 @@ export default async function ShiftsPage() {
       <div className="field"><label>{t("shift.break")}</label><input className="input sm" type="number" min="0" step="5" name="breakMinutes" defaultValue={s?.breakMinutes ?? 30} title={t("shift.breakHint")} /></div>
       <div className="field"><label>{t("shift.otAfter")}</label><input className="input sm" type="number" step="0.5" name="otAfterHours" defaultValue={s?.otAfterHours ?? 8} /></div>
       <label className="check" style={{ paddingBottom: 7 }}><input type="checkbox" name="otAllowed" defaultChecked={s?.otAllowed ?? false} /> {t("shift.payOt")}</label>
-      <button className={s ? "btn sm" : "btn sm p"}>{s ? t("common.save") : t("shift.add")}</button>
+      <Submit className={s ? "btn sm" : "btn sm p"}>{s ? t("common.save") : t("shift.add")}</Submit>
     </form>
   );
   return (
@@ -83,11 +84,11 @@ export default async function ShiftsPage() {
           <form action={addHoliday} className="toolbar" style={{ marginBottom: 12 }}>
             <input className="input" type="date" name="date" required style={{ width: 170 }} aria-label={t("shift.holidayDate")} />
             <input className="input" name="name" placeholder={t("shift.holidayExample")} required style={{ width: 280 }} aria-label={t("shift.holidayName")} />
-            <button className="btn p">{t("shift.addHoliday")}</button>
+            <Submit className="btn p">{t("shift.addHoliday")}</Submit>
           </form>
           {holidays.length === 0 ? <div className="muted">{t("shift.noHolidays")}</div> : (
             <table className="tbl"><tbody>{holidays.map((h) => (
-              <tr key={h.id}><td>{dateIn(lang, h.date)}</td><td>{h.name}</td><td className="r"><form action={removeHoliday}><input type="hidden" name="id" value={h.id} /><button className="btn sm danger">{t("profile.remove")}</button></form></td></tr>
+              <tr key={h.id}><td>{dateIn(lang, h.date)}</td><td>{h.name}</td><td className="r"><form action={removeHoliday}><input type="hidden" name="id" value={h.id} /><Submit className="btn sm danger">{t("profile.remove")}</Submit></form></td></tr>
             ))}</tbody></table>
           )}
         </div>

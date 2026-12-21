@@ -104,7 +104,7 @@ export function ProfileForm({ user, action, canSetRole }: { user: U; action: (s:
         <Field name="email" label={t("profile.email")} value={user.email} s={s} type="email" />
         <Field name="mobile" label={t("profile.mobile")} value={user.mobile} s={s} type="tel" />
       </div>
-      <div><button className="btn p" disabled={pending}>{pending ? t("common.saving") : t("profile.save")}</button></div>
+      <div><button className="btn p" disabled={pending} aria-busy={pending}>{pending ? t("common.saving") : t("profile.save")}</button></div>
     </form>
   );
 }
@@ -121,7 +121,7 @@ export function PasswordForm({ action }: { action: (s: ProfileState, f: FormData
         <div className="field"><label htmlFor="pw-n">{t("auth.newPassword")}</label><input className="input" id="pw-n" name="next" type="password" autoComplete="new-password" minLength={8} required /></div>
         <div className="field"><label htmlFor="pw-r">{t("auth.repeatPassword")}</label><input className="input" id="pw-r" name="confirm" type="password" autoComplete="new-password" minLength={8} required /></div>
       </div>
-      <div><button className="btn" disabled={pending}>{pending ? t("common.saving") : t("auth.changePassword")}</button></div>
+      <div><button className="btn" disabled={pending} aria-busy={pending}>{pending ? t("common.saving") : t("auth.changePassword")}</button></div>
     </form>
   );
 }

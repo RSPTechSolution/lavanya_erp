@@ -1,4 +1,5 @@
-import Link from "next/link";
+import Link from "@/components/Link";
+import { SoftLinks } from "@/components/SoftLinks";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
@@ -49,6 +50,8 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
   })();
   const holidays = new Set(hol.map((h) => h.date));
   const weeklyOff = Number(settings["attendance.weeklyOff"]);
+  const byPerson = new Map<number, (typeof days)[number][]>();
+  for (const d of days) byPerson.set(d.employeeId, [...(byPerson.get(d.employeeId) ?? []), d]);
   const prev = new Date(year, month - 2, 1);
   const next = new Date(year, month, 1);
   const k = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -71,21 +74,21 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
         <div className="day-legend" aria-label={t("att.legend")}>{Object.entries(CELL).map(([code, c]) => <span key={code}><b style={{ background: c.bg, color: c.c }}>{c.t}</b> = {t(`common.status.${code}` as MsgKey)}</span>)}</div>
         <div className="tbl-wrap"><table className="tbl" style={{ fontSize: 12 }}>
           <thead><tr><th>{t("att.employee")}</th>{dates.map((d) => <th key={d} style={{ padding: "8px 0", textAlign: "center", width: 26 }}>{Number(d.slice(8))}</th>)}<th className="r">P</th><th className="r">½</th><th className="r">L</th><th className="r">A</th><th className="r">!</th><th className="r">OT</th></tr></thead>
-          <tbody>
+          <SoftLinks>
             {employees.map((e) => {
-              const mine = days.filter((d) => d.employeeId === e.id);
+              const mine = byPerson.get(e.id) ?? [];
               const rec = new Map(mine.map((d) => [d.date, d.status]));
               const s = summarizeMonth({ year, month, days: mine, holidays, weeklyOff, doj: e.doj, dol: e.dol });
               return (
-                <tr key={e.id}>
+                <tr key={e.id} title={e.name}>
                   <td><span className="code">{e.empCode}</span> {e.name}</td>
                   {dates.map((d) => {
                     const future = d > today;
                     const st = future && !rec.get(d) ? null : dayStatus(d, rec.get(d), holidays, weeklyOff);
                     const c = st ? CELL[st] : null;
                     return (
-                      <td key={d} style={{ padding: 2, textAlign: "center" }}>
-                        <Link href={`/attendance?date=${d}`} title={`${e.name} · ${d}`} style={{ display: "block", borderRadius: 5, padding: "4px 0", fontWeight: 700, textDecoration: "none", background: c?.bg, color: c?.c }}>{c?.t ?? "·"}</Link>
+                      <td key={d} className="dc">
+                        <a href={`/attendance?date=${d}`} className={st ? `d-${st}` : undefined}>{c?.t ?? "·"}</a>
                       </td>
                     );
                   })}
@@ -94,7 +97,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
                 </tr>
               );
             })}
-          </tbody>
+          </SoftLinks>
         </table></div>
         {employees.length === 0 && <div className="empty"><b>{t("att.noActive")}</b></div>}
       </section>

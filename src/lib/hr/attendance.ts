@@ -111,9 +111,10 @@ export async function getHrMissedPunches(
   const sourceIds = [...sourceToHr.keys()];
   const dw = dateWhere(filter);
 
-  const [hrAllOverrides, mainMp] = await Promise.all([
+  // Runs on every HR page (the count in the side bar), so it reads the open days only, not the whole history.
+  const [hrOpen, mainMp] = await Promise.all([
     prisma.hrAttendanceDay.findMany({
-      where: { hrEmployeeId: { in: hrIds }, ...(dw ? { date: dw } : {}) },
+      where: { hrEmployeeId: { in: hrIds }, status: "MP", ...(dw ? { date: dw } : {}) },
     }),
     sourceIds.length > 0
       ? prisma.attendanceDay.findMany({
@@ -122,7 +123,10 @@ export async function getHrMissedPunches(
       : Promise.resolve([]),
   ]);
 
-  const overriddenKeys = new Set(hrAllOverrides.map((d) => `${d.hrEmployeeId}|${d.date}`));
+  const hrOwn = mainMp.length
+    ? await prisma.hrAttendanceDay.findMany({ where: { date: { in: [...new Set(mainMp.map((d) => d.date))] } }, select: { hrEmployeeId: true, date: true } })
+    : [];
+  const overriddenKeys = new Set(hrOwn.map((d) => `${d.hrEmployeeId}|${d.date}`));
   const result: MergedHrDay[] = [];
 
   for (const d of mainMp) {
@@ -143,8 +147,7 @@ export async function getHrMissedPunches(
       editedBy: d.editedBy,
     });
   }
-  for (const d of hrAllOverrides) {
-    if (d.status !== "MP") continue;
+  for (const d of hrOpen) {
     result.push({
       hrEmployeeId: d.hrEmployeeId,
       date: d.date,

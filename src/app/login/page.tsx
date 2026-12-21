@@ -27,7 +27,7 @@ export default function LoginPage() {
           {state?.error && <div className="notice err" role="alert">{state.error}</div>}
           <div className="field"><label htmlFor="username">{t("auth.username")}</label><input className="input" id="username" name="username" autoComplete="username" required autoFocus /></div>
           <div className="field"><label htmlFor="password">{t("auth.password")}</label><input className="input" id="password" name="password" type="password" autoComplete="current-password" required /></div>
-          <button className="btn p" disabled={pending} style={{ justifyContent: "center", height: 42 }}>{pending ? t("auth.signingIn") : t("auth.signIn")}</button>
+          <button className="btn p" disabled={pending} aria-busy={pending} style={{ justifyContent: "center", height: 42 }}>{pending ? t("auth.signingIn") : t("auth.signIn")}</button>
         </form>
       </div>
     </div>
