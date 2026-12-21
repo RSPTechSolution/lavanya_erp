@@ -49,6 +49,7 @@ export const payroll = {
   "run.allSlips": { en: "All salary slips (PDF)", hi: "सभी वेतन पर्चियाँ (PDF)", pa: "ਸਾਰੀਆਂ ਤਨਖਾਹ ਪਰਚੀਆਂ (PDF)" },
   "run.ecrFile": { en: "PF ECR file", hi: "PF ECR फ़ाइल", pa: "PF ECR ਫ਼ਾਈਲ" },
   "run.esiFile": { en: "ESI upload file", hi: "ESI अपलोड फ़ाइल", pa: "ESI ਅੱਪਲੋਡ ਫ਼ਾਈਲ" },
+  "run.form1": { en: "FORM-1 wages register", hi: "फ़ॉर्म-1 वेतन रजिस्टर", pa: "ਫ਼ਾਰਮ-1 ਤਨਖਾਹ ਰਜਿਸਟਰ" },
   "run.attRegister": { en: "Attendance register", hi: "हाज़िरी रजिस्टर", pa: "ਹਾਜ਼ਰੀ ਰਜਿਸਟਰ" },
   "run.salarySheet": { en: "Salary sheet", hi: "वेतन शीट", pa: "ਤਨਖਾਹ ਸ਼ੀਟ" },
   "run.editableNote": { en: "Other deductions can be edited until you finalize", hi: "फ़ाइनल करने तक अन्य कटौती बदल सकते हैं", pa: "ਫ਼ਾਈਨਲ ਕਰਨ ਤੱਕ ਹੋਰ ਕਟੌਤੀ ਬਦਲ ਸਕਦੇ ਹੋ" },

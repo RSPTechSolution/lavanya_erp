@@ -1,0 +1,164 @@
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import ExcelJS from "exceljs";
+import PDFDocument from "pdfkit";
+import { fitText, registerFonts } from "@/lib/reports/pdfText";
+import { prisma } from "@/lib/db";
+import { performanceDays, performanceGrid, musterGrid, wagesGrid, hmm, type PersonMonth } from "@/lib/reports/companySheets";
+import { gridToXlsx, gridToPdf, paginate, type Grid } from "@/lib/reports/grid";
+import { createOrRefreshRun, finalizeRun } from "@/lib/payroll/run";
+import { makeEmployee, ADMIN } from "./helpers";
+
+const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
+vi.mock("@/lib/session", async (orig) => ({ ...(await orig<object>()), getSessionUser: async () => session.user }));
+
+const at = (date: string, time: string) => new Date(`${date}T${time}:00`);
+const shift = { name: "General", start: "09:00", end: "17:30" };
+const rec = (date: string, status: string, x: object = {}) => ({ date, status, inTime: null, outTime: null, workedMinutes: 0, lateMinutes: 0, otMinutes: 0, ...x }) as never;
+const base = { year: 2039, month: 5, holidays: new Set(["2039-05-04"]), weeklyOff: 0, shift, doj: null, dol: null, today: "2039-06-01" };
+const texts = (g: Grid) => [...g.header, ...g.blocks.flat()].map((r) => r.cells.map((c) => c.text));
+
+describe("performance days", () => {
+  it("writes hours as H.MM", () => {
+    expect(hmm(472)).toBe("7.52");
+    expect(hmm(480)).toBe("8.00");
+    expect(hmm(0)).toBe("");
+  });
+  it("uses the sheet's status words and computes early departure", () => {
+    const d = performanceDays({ ...base, days: [
+      rec("2039-05-02", "P", { inTime: at("2039-05-02", "09:09"), outTime: at("2039-05-02", "17:10"), workedMinutes: 451 }),
+      rec("2039-05-03", "L"),
+    ] });
+    expect(d[0]).toMatchObject({ status: "WO", shift: "OFF" }); // 1 May 2039 is a Sunday
+    expect(d[1]).toMatchObject({ status: "P", shift: "GEN", in: "09:09", out: "17:10", worked: "7.31", early: "0.20" });
+    expect(d[2].status).toBe("EL");
+    expect(d[3].status).toBe("HLD");
+    expect(d[4].status).toBe("A");
+  });
+  it("measures a night shift's early departure against the next morning", () => {
+    const d = performanceDays({ ...base, shift: { name: "Night", start: "21:00", end: "06:00" }, days: [
+      rec("2039-05-02", "P", { inTime: at("2039-05-02", "21:00"), outTime: at("2039-05-03", "05:30") }),
+    ] });
+    expect(d[1].early).toBe("0.30");
+  });
+  it("leaves days before joining, after leaving and still to come blank", () => {
+    const d = performanceDays({ ...base, doj: new Date(2039, 4, 10), dol: new Date(2039, 4, 20), today: "2039-05-12", days: [] });
+    expect(d[8].status).toBe("");
+    expect(d[9].status).toBe("A");
+    expect(d[12].status).toBe("");
+    expect(d[30].status).toBe("");
+  });
+});
+
+const person: PersonMonth = { empCode: "T001", name: "TEST WORKER", designation: "FITTER", days: performanceDays({ ...base, days: [rec("2039-05-02", "P", { workedMinutes: 480 }), rec("2039-05-03", "HD"), rec("2039-05-05", "L")] }) };
+const wage = { empCode: "T001", name: "TEST WORKER", fatherName: "FATHER NAME", designation: "FITTER", deviceUserId: "248", dob: new Date(1980, 0, 2), mobile: "9999999999", dol: null, doj: new Date(2024, 7, 1), esiIp: "2613676401", pfNo: "10118", uan: "101375231797",
+  rate: 18000, basicRate: 12000, otRate: 0, otMinutes: 0, work: 23, off: 7, leave: 0, paidDays: 30, gross: 18000, otPay: 0, pfEmployee: 2160, eps: 1499, pfEmployerEpf: 661, esiEmployee: 135, lwfEmployee: 5, recovery: 0, otherDeduction: 0, loanBalance: 0, totalDeductions: 2300, netPay: 15700, bankName: "State Bank", accountNo: "001234567890" };
+
+describe("the company's layouts", () => {
+  it("Monthly Performance has the original's titles and rows", () => {
+    const g = performanceGrid({ company: "Lavanya International", year: 2039, month: 5, people: [person] });
+    const all = texts(g);
+    expect(all.flat()).toContain("Company Name:LAVANYA INTERNATIONAL");
+    expect(all.flat()).toContain("Monthly Performance from 01/05/2039 To 31/05/2039");
+    const first = g.blocks[0].map((r) => r.cells.find((c) => c.col === 0 || c.col === 1)?.text ?? "");
+    expect(first.filter(Boolean)).toEqual(["** Code & Name :-", "DATE", "SHIFT", "IN", "OUT", "W.HOUR", "LATE", "EARLY DEPAT.", "OT", "STATUS", "SHIFT ATTENDED"]);
+    const sum = all.find((r) => r.includes("WeeklyOff"))!;
+    expect(sum[sum.indexOf("Present") + 1]).toBe(1.5);
+    expect(sum[sum.indexOf("Leave") + 1]).toBe(1);
+    expect(sum[sum.indexOf("Hours Worked") + 1]).toBe("8.00");
+  });
+  it("Muster Roll counts offs and holidays together", () => {
+    const all = texts(musterGrid({ company: "Lavanya International", year: 2039, month: 5, people: [person] }));
+    expect(all).toContainEqual(["Sr.No", "Payroll", "Employee's Name", "DW", "HLD", "CL", "EL", "TOTAL"]);
+    expect(all).toContainEqual([1, "T001", "TEST WORKER", 1.5, 6, 0, 1, 8.5]);
+  });
+  it("FORM-1 puts each value on the original's line", () => {
+    const g = wagesGrid({ company: "Lavanya International", address: "Ludhiana", year: 2039, month: 5, rows: [wage] });
+    expect(texts(g).flat()).toContain("Payment of Salary/Wages Register for the month of May, 2039");
+    const line = (n: number) => Object.fromEntries(g.blocks[0][n].cells.map((c) => [c.col, c.text]));
+    expect(line(0)).toMatchObject({ 0: 1, 1: "TEST WORKER", 2: "01/08/2024", 3: 18000, 6: 18000, 10: 18000, 11: 135, 14: 2300, 15: 15700 });
+    expect(line(1)).toMatchObject({ 1: "S/O FATHER NAME", 2: "T001", 4: 23, 11: 2160, 12: 5, 16: "State Bank" });
+    expect(line(2)).toMatchObject({ 1: "FITTER - 248", 2: "2613676401", 4: 7, 11: 1499, 16: "001234567890" });
+    expect(line(3)).toMatchObject({ 1: "02/01/1980", 2: "10118", 4: 30, 11: 661 });
+    expect(line(4)).toMatchObject({ 1: "9999999999  / /", 2: "101375231797" });
+  });
+  it("prints 4 workers a page on Performance and 7 on FORM-1, in the PDF and in Excel's page breaks", async () => {
+    const p = performanceGrid({ company: "X", year: 2039, month: 5, people: Array(9).fill(person) });
+    const w = wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: Array(8).fill(wage) });
+    expect(paginate(p).map((x) => x.length)).toEqual([4, 4, 1]);
+    expect(paginate(w).map((x) => x.length)).toEqual([7, 1]);
+    const pdf = (await gridToPdf(p)).toString("latin1");
+    expect(pdf.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(3);
+  });
+  it("FORM-1 prints a full PF number, not a shortened one", async () => {
+    const g = wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [wage] });
+    const doc = new PDFDocument();
+    registerFonts(doc);
+    for (const no of ["PBJAL00452170000001", "PBLDH00452170000012345"]) expect(fitText(doc, no, { size: g.fontSize }, g.cols[2] - 3).text).toBe(no);
+  });
+  it("Excel keeps long numbers as text and money as numbers", async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await gridToXlsx(wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [wage] }))) as unknown as ArrayBuffer);
+    const v = wb.worksheets[0].getSheetValues().flat();
+    expect(v).toContain("001234567890");
+    expect(v).toContain(15700);
+  });
+});
+
+describe("downloads", () => {
+  let runId = 0;
+  const code = `CS${Date.now()}`;
+  beforeAll(async () => {
+    await prisma.employee.updateMany({ data: { active: false } });
+    const e = await makeEmployee({ empCode: code, name: "Sheet Worker", uan: "100999888776", esiIp: "2612345679" });
+    await prisma.salaryStructure.create({ data: { employeeId: e.id, effectiveFrom: new Date("2020-01-01"), basic: 10000, da: 2000, hra: 3000, conveyance: 0, otherAllowance: 0 } });
+    await prisma.loan.create({ data: { employeeId: e.id, type: "LOAN", amount: 1000, emi: 100, startMonth: "2039-05", balance: 1000 } });
+    // Worked every day so the pay covers the instalment.
+    for (let d = 2; d <= 7; d++) await prisma.attendanceDay.create({ data: { employeeId: e.id, date: `2039-05-0${d}`, status: "P", workedMinutes: 480 } });
+    const run = await createOrRefreshRun(2039, 5, ADMIN);
+    await finalizeRun(run.id, ADMIN);
+    runId = run.id;
+  });
+  afterAll(async () => {
+    await prisma.loanRepayment.deleteMany({ where: { payrollRunId: runId } });
+    await prisma.payslip.deleteMany({ where: { runId } });
+    await prisma.payrollRun.delete({ where: { id: runId } });
+  });
+  const values = async (res: Response) => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    return wb.worksheets[0].getSheetValues().flat();
+  };
+  const sheet = async (kind: string, month = "2039-05") => {
+    const { GET } = await import("@/app/api/reports/company/[kind]/route");
+    return GET(new Request(`http://x/?month=${month}`), { params: Promise.resolve({ kind }) });
+  };
+  const payroll = async (kind: string) => {
+    const { GET } = await import("@/app/api/payroll/[runId]/[kind]/route");
+    return GET(new Request("http://x/"), { params: Promise.resolve({ runId: String(runId), kind }) });
+  };
+
+  it("serves the attendance sheets in both file types", async () => {
+    session.user = { ...ADMIN };
+    for (const k of ["performance", "muster"]) {
+      expect(await values(await sheet(`${k}.xlsx`))).toContain(code);
+      expect(Buffer.from(await (await sheet(`${k}.pdf`)).arrayBuffer()).subarray(0, 4).toString()).toBe("%PDF");
+    }
+  });
+  it("refuses a signed-out user, a bad month and an unknown file", async () => {
+    session.user = null;
+    expect((await sheet("muster.pdf")).status).toBe(401);
+    session.user = { ...ADMIN };
+    expect((await sheet("muster.pdf", "2039-13")).status).toBe(400);
+    expect((await sheet("other.pdf")).status).toBe(404);
+  });
+  it("FORM-1 matches the payslip and shows the balance left after the month", async () => {
+    session.user = { ...ADMIN };
+    const slip = await prisma.payslip.findFirstOrThrow({ where: { runId, employee: { empCode: code } } });
+    expect(slip.loanDeduction).toBe(100);
+    const v = await values(await payroll("wages.xlsx"));
+    expect(v).toContain(slip.netPay);
+    expect(v).toContain(slip.totalDeductions);
+    expect(v).toContain(900);
+    expect((await payroll("wages.pdf")).headers.get("content-type")).toBe("application/pdf");
+  });
+});
