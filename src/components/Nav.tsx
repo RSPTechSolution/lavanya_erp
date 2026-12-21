@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 
 type Item = { href: string; label: string; icon: string; badge?: number };
 
-export function Nav({ main, monthEnd, admin }: { main: Item[]; monthEnd: Item[]; admin: Item[] }) {
+export function Nav({ main, monthEnd, admin, titles }: { main: Item[]; monthEnd: Item[]; admin: Item[]; titles: { monthEnd: string; admin: string; nav: string } }) {
   const path = usePathname();
   const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const render = (i: Item) => (
@@ -16,11 +16,11 @@ export function Nav({ main, monthEnd, admin }: { main: Item[]; monthEnd: Item[];
     </Link>
   );
   return (
-    <nav className="nav" aria-label="Main">
+    <nav className="nav" aria-label={titles.nav}>
       {main.map(render)}
-      <p>MONTH END</p>
+      <p>{titles.monthEnd}</p>
       {monthEnd.map(render)}
-      {admin.length > 0 && <p>ADMIN</p>}
+      {admin.length > 0 && <p>{titles.admin}</p>}
       {admin.map(render)}
     </nav>
   );

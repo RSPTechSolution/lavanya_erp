@@ -1,0 +1,27 @@
+import type { Phrase } from "../langs";
+
+export const common = {
+  "common.save": { en: "Save", hi: "सहेजें", pa: "ਸੰਭਾਲੋ" },
+  "common.cancel": { en: "Cancel", hi: "रद्द करें", pa: "ਰੱਦ ਕਰੋ" },
+  "common.download": { en: "Download", hi: "डाउनलोड", pa: "ਡਾਊਨਲੋਡ" },
+  "common.yes": { en: "Yes", hi: "हाँ", pa: "ਹਾਂ" },
+  "common.no": { en: "No", hi: "नहीं", pa: "ਨਹੀਂ" },
+  "common.lang.en": { en: "English", hi: "अंग्रेज़ी", pa: "ਅੰਗਰੇਜ਼ੀ" },
+  "common.lang.hi": { en: "Hindi", hi: "हिन्दी", pa: "ਹਿੰਦੀ" },
+  "common.lang.pa": { en: "Punjabi", hi: "पंजाबी", pa: "ਪੰਜਾਬੀ" },
+  "common.saving": { en: "Saving…", hi: "सहेज रहे हैं…", pa: "ਸੰਭਾਲ ਰਹੇ ਹਾਂ…" },
+  "common.loading": { en: "Loading", hi: "लोड हो रहा है", pa: "ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ" },
+  "common.loadingDots": { en: "Loading…", hi: "लोड हो रहा है…", pa: "ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ…" },
+  "common.previousDay": { en: "Previous day", hi: "पिछला दिन", pa: "ਪਿਛਲਾ ਦਿਨ" },
+  "common.nextDay": { en: "Next day", hi: "अगला दिन", pa: "ਅਗਲਾ ਦਿਨ" },
+  "common.date": { en: "Date", hi: "तारीख", pa: "ਤਾਰੀਖ" },
+  "common.fixFields": { en: "Some fields need fixing.", hi: "कुछ खाने ठीक करने हैं।", pa: "ਕੁਝ ਖਾਨੇ ਠੀਕ ਕਰਨੇ ਹਨ।" },
+  "common.saved": { en: "Saved.", hi: "सहेज लिया।", pa: "ਸੰਭਾਲ ਲਿਆ।" },
+  "common.status.P": { en: "Present", hi: "हाज़िर", pa: "ਹਾਜ਼ਰ" },
+  "common.status.A": { en: "Absent", hi: "गैरहाज़िर", pa: "ਗੈਰਹਾਜ਼ਰ" },
+  "common.status.HD": { en: "Half day", hi: "आधा दिन", pa: "ਅੱਧਾ ਦਿਨ" },
+  "common.status.L": { en: "Paid leave", hi: "सवेतन छुट्टी", pa: "ਤਨਖਾਹ ਸਮੇਤ ਛੁੱਟੀ" },
+  "common.status.WO": { en: "Weekly off", hi: "साप्ताहिक छुट्टी", pa: "ਹਫ਼ਤਾਵਾਰੀ ਛੁੱਟੀ" },
+  "common.status.H": { en: "Holiday", hi: "त्योहार की छुट्टी", pa: "ਤਿਉਹਾਰ ਦੀ ਛੁੱਟੀ" },
+  "common.status.MP": { en: "Missed punch", hi: "पंच छूटा", pa: "ਪੰਚ ਛੁੱਟਿਆ" },
+} satisfies Record<string, Phrase>;

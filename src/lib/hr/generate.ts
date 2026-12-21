@@ -17,7 +17,8 @@ export type GenerateResult = {
 /**
  * Copy PF/ESI-eligible employees from the main Employee table into HrEmployee (along with
  * their salary structures and open loans). Already-generated employees are skipped so HR edits
- * in HrEmployee are never overwritten, and main tables are never modified.
+ * in HrEmployee are never overwritten (except an empty slip language, which is filled from the source), and
+ * main tables are never modified.
  */
 export async function generateHrEmployees(userId?: number): Promise<GenerateResult> {
   const [eligible, existing] = await Promise.all([
@@ -30,7 +31,7 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
       },
     }),
     prisma.hrEmployee.findMany({
-      select: { sourceEmployeeId: true, empCode: true, deviceUserId: true },
+      select: { id: true, sourceEmployeeId: true, empCode: true, deviceUserId: true, slipLanguage: true },
     }),
   ]);
 
@@ -43,8 +44,14 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
 
   await prisma.$transaction(
     async (tx) => {
+      const hrBySource = new Map(existing.filter((x) => x.sourceEmployeeId != null).map((x) => [x.sourceEmployeeId!, x]));
       for (const e of eligible) {
         if (usedSourceIds.has(e.id) || usedEmpCodes.has(e.empCode)) {
+          // Already generated: only an empty slip language is filled in; anything HR set stays.
+          const hr = hrBySource.get(e.id);
+          if (hr && hr.slipLanguage == null && e.slipLanguage) {
+            await tx.hrEmployee.update({ where: { id: hr.id }, data: { slipLanguage: e.slipLanguage } });
+          }
           skipped++;
           continue;
         }
@@ -79,6 +86,7 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
             esiApplicable: e.esiApplicable,
             active: e.active,
             deviceUserId,
+            slipLanguage: e.slipLanguage,
             shiftId: e.shiftId,
           },
         });

@@ -3,6 +3,7 @@ import { keepValues } from "./keepForm";
 /* eslint-disable @next/next/no-img-element -- preview is a local data URL */
 import { useActionState, useEffect, useRef, useState } from "react";
 import { photoUrl } from "./Avatar";
+import { useT } from "@/i18n/client";
 
 export type ProfileState = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 type U = { id: number; name: string; username: string; role: "ADMIN" | "HR"; email: string | null; mobile: string | null; designation: string | null; photoAt: Date | null };
@@ -33,6 +34,7 @@ function Field({ name, label, value, s, type = "text", hint }: { name: string; l
 
 export function ProfileForm({ user, action, canSetRole }: { user: U; action: (s: ProfileState, f: FormData) => Promise<ProfileState>; canSetRole?: boolean }) {
   const [s, formAction, pending] = useActionState(action, undefined);
+  const { t } = useT();
   const [photo, setPhoto] = useState<string>("");
   const [removed, setRemoved] = useState(false);
   const [photoErr, setPhotoErr] = useState("");
@@ -47,13 +49,13 @@ export function ProfileForm({ user, action, canSetRole }: { user: U; action: (s:
   async function take(file?: File) {
     setPhotoErr("");
     if (!file) return;
-    if (!file.type.startsWith("image/")) return setPhotoErr("Choose a photo (JPG or PNG).");
-    if (file.size > 15 * 1024 * 1024) return setPhotoErr("That file is over 15 MB. Choose a smaller photo.");
+    if (!file.type.startsWith("image/")) return setPhotoErr(t("profile.choosePhoto"));
+    if (file.size > 15 * 1024 * 1024) return setPhotoErr(t("profile.tooBig"));
     try {
       setPhoto(await shrink(file));
       setRemoved(false);
     } catch {
-      setPhotoErr("This photo format can't be read here. Save it as JPG or PNG and try again.");
+      setPhotoErr(t("profile.cantRead"));
     }
   }
 
@@ -69,7 +71,7 @@ export function ProfileForm({ user, action, canSetRole }: { user: U; action: (s:
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); take(e.dataTransfer.files[0]); }}
       >
-        <button type="button" className="pf-pic" onClick={() => fileRef.current?.click()} aria-label="Change photo">
+        <button type="button" className="pf-pic" onClick={() => fileRef.current?.click()} aria-label={t("profile.changePhoto")}>
           {current ? <img src={current} alt="" /> : <span>{user.name.trim().slice(0, 1).toUpperCase() || "?"}</span>}
           <i aria-hidden="true">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
@@ -77,12 +79,12 @@ export function ProfileForm({ user, action, canSetRole }: { user: U; action: (s:
         </button>
         <div className="pf-photo-t">
           <b>{user.name}</b>
-          <span className="muted">@{user.username} · {user.role === "ADMIN" ? "Admin" : "HR"}</span>
+          <span className="muted">@{user.username} · {user.role === "ADMIN" ? t("profile.admin") : "HR"}</span>
           <div className="pf-photo-a">
-            <button type="button" className="btn sm" onClick={() => fileRef.current?.click()}>{current ? "Change photo" : "Upload photo"}</button>
-            {current && <button type="button" className="btn sm ghost" onClick={() => { setPhoto(""); setRemoved(true); }}>Remove</button>}
+            <button type="button" className="btn sm" onClick={() => fileRef.current?.click()}>{current ? t("profile.changePhoto") : t("profile.uploadPhoto")}</button>
+            {current && <button type="button" className="btn sm ghost" onClick={() => { setPhoto(""); setRemoved(true); }}>{t("profile.remove")}</button>}
           </div>
-          <span className="hint">{photoErr ? <span className="err">{photoErr}</span> : photo ? "New photo ready. Click Save to keep it." : removed ? "Photo will be removed when you save." : "JPG or PNG. You can also drop a photo here."}</span>
+          <span className="hint">{photoErr ? <span className="err">{photoErr}</span> : photo ? t("profile.photoReady") : removed ? t("profile.photoWillGo") : t("profile.photoHint")}</span>
         </div>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
       </div>
@@ -91,34 +93,35 @@ export function ProfileForm({ user, action, canSetRole }: { user: U; action: (s:
       {s?.ok && <div className="notice" role="status">{s.ok}</div>}
 
       <div className="form-grid">
-        <Field name="name" label="Full name *" value={user.name} s={s} />
-        <Field name="designation" label="Designation" value={user.designation} s={s} hint="Shown under your name, e.g. HR Executive" />
+        <Field name="name" label={t("profile.fullName")} value={user.name} s={s} />
+        <Field name="designation" label={t("profile.designation")} value={user.designation} s={s} hint={t("profile.designationHint")} />
         {canSetRole ? (
           <div className="field">
-            <label htmlFor="p-role">Role</label>
-            <select className="select" id="p-role" name="role" defaultValue={user.role}><option value="HR">HR · PF/ESI employees only</option><option value="ADMIN">Admin · everything</option></select>
+            <label htmlFor="p-role">{t("profile.role")}</label>
+            <select className="select" id="p-role" name="role" defaultValue={user.role}><option value="HR">{t("profile.roleHr")}</option><option value="ADMIN">{t("profile.roleAdmin")}</option></select>
           </div>
         ) : <div />}
-        <Field name="email" label="Email" value={user.email} s={s} type="email" />
-        <Field name="mobile" label="Mobile" value={user.mobile} s={s} type="tel" />
+        <Field name="email" label={t("profile.email")} value={user.email} s={s} type="email" />
+        <Field name="mobile" label={t("profile.mobile")} value={user.mobile} s={s} type="tel" />
       </div>
-      <div><button className="btn p" disabled={pending}>{pending ? "Saving…" : "Save profile"}</button></div>
+      <div><button className="btn p" disabled={pending}>{pending ? t("common.saving") : t("profile.save")}</button></div>
     </form>
   );
 }
 
 export function PasswordForm({ action }: { action: (s: ProfileState, f: FormData) => Promise<ProfileState> }) {
   const [s, formAction, pending] = useActionState(action, undefined);
+  const { t } = useT();
   return (
     <form action={formAction} className="profile" key={s?.ok}>
       {s?.error && <div className="notice err" role="alert">{s.error}</div>}
       {s?.ok && <div className="notice" role="status">{s.ok}</div>}
       <div className="form-grid">
-        <div className="field"><label htmlFor="pw-c">Current password</label><input className="input" id="pw-c" name="current" type="password" autoComplete="current-password" required /></div>
-        <div className="field"><label htmlFor="pw-n">New password</label><input className="input" id="pw-n" name="next" type="password" autoComplete="new-password" minLength={8} required /></div>
-        <div className="field"><label htmlFor="pw-r">Repeat new password</label><input className="input" id="pw-r" name="confirm" type="password" autoComplete="new-password" minLength={8} required /></div>
+        <div className="field"><label htmlFor="pw-c">{t("auth.currentPassword")}</label><input className="input" id="pw-c" name="current" type="password" autoComplete="current-password" required /></div>
+        <div className="field"><label htmlFor="pw-n">{t("auth.newPassword")}</label><input className="input" id="pw-n" name="next" type="password" autoComplete="new-password" minLength={8} required /></div>
+        <div className="field"><label htmlFor="pw-r">{t("auth.repeatPassword")}</label><input className="input" id="pw-r" name="confirm" type="password" autoComplete="new-password" minLength={8} required /></div>
       </div>
-      <div><button className="btn" disabled={pending}>{pending ? "Saving…" : "Change password"}</button></div>
+      <div><button className="btn" disabled={pending}>{pending ? t("common.saving") : t("auth.changePassword")}</button></div>
     </form>
   );
 }

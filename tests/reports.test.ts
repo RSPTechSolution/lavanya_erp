@@ -47,7 +47,7 @@ describe("salary sheet and slips", () => {
     daysInMonth: 30, paidDays: 30, basic: 10000, da: 2000, hra: 3000, conveyance: 0, otherAllowance: 1000, otPay: 0, gross: 16000,
     pfEmployee: 1440, esiEmployee: 120, lwfEmployee: 5, loanDeduction: 0, advanceDeduction: 0, otherDeduction: 0, totalDeductions: 1565, netPay: 14435 };
   it("builds a workbook with a header, the row and a total", async () => {
-    const buf = await buildSalarySheet({ company: "Lavanya International", month: "November 2026" }, [slip]);
+    const buf = await buildSalarySheet({ company: "Lavanya International", year: 2026, month: 11, lang: "en" }, [slip]);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
     const ws = wb.worksheets[0];
@@ -57,7 +57,7 @@ describe("salary sheet and slips", () => {
     expect(values).toContain("TOTAL");
   });
   it("renders a PDF", async () => {
-    const buf = await buildSlipPdf({ name: "Lavanya International", address: "Punjab" }, "November 2026", [slip]);
+    const buf = await buildSlipPdf({ name: "Lavanya International", address: "Punjab" }, { year: 2026, month: 11 }, [{ ...slip, lang: "en" }]);
     expect(buf.subarray(0, 5).toString()).toBe("%PDF-");
   });
 });

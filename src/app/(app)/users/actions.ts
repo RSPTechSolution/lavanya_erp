@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/session";
 import { audit } from "@/lib/audit";
 import { updateProfile } from "@/lib/profile";
 import type { ProfileState } from "@/components/ProfileForm";
+import { getT } from "@/i18n/server";
 
 export async function createUser(_: { error?: string; ok?: string } | undefined, form: FormData) {
   const me = await requireAdmin();
@@ -13,14 +14,15 @@ export async function createUser(_: { error?: string; ok?: string } | undefined,
   const username = String(form.get("username") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
   const role = form.get("role") === "ADMIN" ? "ADMIN" : "HR";
-  if (!name || !username) return { error: "Name and username are required." };
-  if (!/^[a-z0-9._-]{3,}$/.test(username)) return { error: "Username: at least 3 letters or numbers, no spaces." };
-  if (password.length < 8) return { error: "Starting password needs at least 8 characters." };
-  if (await prisma.user.findUnique({ where: { username } })) return { error: `Username "${username}" is already taken.` };
+  const { t } = await getT();
+  if (!name || !username) return { error: t("users.needNameUser") };
+  if (!/^[a-z0-9._-]{3,}$/.test(username)) return { error: t("users.badUsername") };
+  if (password.length < 8) return { error: t("users.shortPassword") };
+  if (await prisma.user.findUnique({ where: { username } })) return { error: t("users.taken", { username }) };
   const u = await prisma.user.create({ data: { name, username, role, passwordHash: await hashPassword(password), mustChangePassword: true } });
   await audit(me.id, "User", u.id, "CREATE", { name, username, role });
   revalidatePath("/users");
-  return { ok: `${name} can now sign in as ${username}. They will set their own password on first sign-in.` };
+  return { ok: t("users.created", { name, username }) };
 }
 
 export async function toggleUser(form: FormData) {
@@ -60,5 +62,5 @@ export async function saveUserProfile(_: ProfileState, form: FormData): Promise<
   }
   revalidatePath("/users");
   revalidatePath("/", "layout");
-  return { ok: "Saved." };
+  return { ok: (await getT()).t("common.saved") };
 }

@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { DayPoint } from "@/lib/dashboard";
 import type { GateFeed as Feed } from "@/lib/gate";
+import { useT } from "@/i18n/client";
+import { MESSAGES, viaIn, type MsgKey } from "@/i18n";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ease = (p: number) => 1 - Math.pow(1 - p, 4);
@@ -69,20 +71,21 @@ function useArmed() {
 /** Ring of today's headcount: leaf for in, orange for missed punches. */
 export function Gauge({ inCount, missed, total }: { inCount: number; missed: number; total: number }) {
   const on = useArmed();
+  const { t: tr } = useT();
   const C = 2 * Math.PI * 82;
   const t = total || 1;
   const leaf = C * (inCount / t), orange = C * (missed / t);
   const gap = inCount && missed ? 6 : 0;
   return (
-    <div className="gauge" role="img" aria-label={`${inCount + missed} of ${total} in today, ${missed} with a missed punch`}>
+    <div className="gauge" role="img" aria-label={tr("dash.gaugeLabel", { inToday: inCount + missed, total, missed })}>
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <defs><linearGradient id="gLeaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5f7d5a" /><stop offset="1" stopColor="#8fd14f" /></linearGradient></defs>
         <circle className="trk" cx="100" cy="100" r="82" />
         {inCount > 0 && <circle className="g1" cx="100" cy="100" r="82" style={{ strokeDasharray: C, strokeDashoffset: on ? C - Math.max(0, leaf - gap) : C }} />}
         {missed > 0 && <circle className="g2" cx="100" cy="100" r="82" style={{ strokeDasharray: C, strokeDashoffset: on ? C - Math.max(2, orange - gap) : C, transform: `rotate(${(inCount / t) * 360}deg)`, transformOrigin: "100px 100px" }} />}
       </svg>
-      <div className="mid"><b className="n"><CountUp to={inCount + missed} /></b><span>in today of {total}</span></div>
-      <div className="lg"><span><i style={{ background: "var(--leaf)" }} />In</span><span><i style={{ background: "var(--or)" }} />Missed</span></div>
+      <div className="mid"><b className="n"><CountUp to={inCount + missed} /></b><span>{tr("dash.inTodayOf", { total })}</span></div>
+      <div className="lg"><span><i style={{ background: "var(--leaf)" }} />{tr("dash.in")}</span><span><i style={{ background: "var(--or)" }} />{tr("dash.missed")}</span></div>
     </div>
   );
 }
@@ -103,14 +106,15 @@ export function DueRing({ daysLeft, fill }: { daysLeft: number; fill: number }) 
 }
 
 type Mode = "present" | "late" | "ot";
-const MODES: { key: Mode; label: string; color: string }[] = [
-  { key: "present", label: "Present", color: "#8fd14f" },
-  { key: "late", label: "Late", color: "#f5b14a" },
-  { key: "ot", label: "Overtime", color: "#ff7a2e" },
+const MODES: { key: Mode; label: MsgKey; color: string }[] = [
+  { key: "present", label: "dash.modePresent", color: "#8fd14f" },
+  { key: "late", label: "dash.modeLate", color: "#f5b14a" },
+  { key: "ot", label: "dash.modeOt", color: "#ff7a2e" },
 ];
 
 /** Smooth area chart of each day of the payroll month, with a hover readout. */
-export function MonthChart({ points, headcount, monthLabel }: { points: DayPoint[]; headcount: number; monthLabel: string }) {
+export function MonthChart({ points, headcount, monthLabel, monthShort }: { points: DayPoint[]; headcount: number; monthLabel: string; monthShort: string }) {
+  const { t: tr } = useT();
   const [mode, setMode] = useState<Mode>("present");
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -135,9 +139,9 @@ export function MonthChart({ points, headcount, monthLabel }: { points: DayPoint
   const ticks = [minV, (minV + maxV) / 2, maxV].map((v) => (mode === "ot" ? Math.round(v * 10) / 10 : Math.round(v)));
   const fmt = (p: DayPoint) => {
     const day = Number(p.date.slice(8));
-    if (mode === "present") return [`${p.present} of ${headcount} present`, `${day} ${monthLabel} · ${Math.round((p.present / (headcount || 1)) * 100)}%`];
-    if (mode === "late") return [`${p.late} came in late`, `${day} ${monthLabel}`];
-    return [`${Math.floor(p.otMinutes / 60)}h ${String(p.otMinutes % 60).padStart(2, "0")}m overtime`, `${day} ${monthLabel}`];
+    if (mode === "present") return [tr("dash.presentOf", { n: p.present, total: headcount }), `${day} ${monthLabel} · ${Math.round((p.present / (headcount || 1)) * 100)}%`];
+    if (mode === "late") return [tr("dash.cameLate", { n: p.late }), `${day} ${monthLabel}`];
+    return [tr("dash.otAmount", { time: `${Math.floor(p.otMinutes / 60)}h ${String(p.otMinutes % 60).padStart(2, "0")}m` }), `${day} ${monthLabel}`];
   };
   const onMove = (e: React.PointerEvent) => {
     if (!box.current || !pts.length) return;
@@ -150,16 +154,16 @@ export function MonthChart({ points, headcount, monthLabel }: { points: DayPoint
   const h = hover != null ? pts[hover] : null;
   return (
     <>
-      <h3>Attendance · {monthLabel} <span>{mode === "present" ? "present each working day" : mode === "late" ? "late arrivals each day" : "overtime hours each day"}</span>
-        <div className="seg" role="group" aria-label="Chart measure">{MODES.map((m) => <button key={m.key} type="button" className={mode === m.key ? "on" : ""} aria-pressed={mode === m.key} onClick={() => setMode(m.key)}>{m.label}</button>)}</div>
+      <h3>{tr("dash.attendanceOf", { month: monthLabel })} <span>{mode === "present" ? tr("dash.presentEach") : mode === "late" ? tr("dash.lateEach") : tr("dash.otEach")}</span>
+        <div className="seg" role="group" aria-label={tr("dash.chartMeasure")}>{MODES.map((m) => <button key={m.key} type="button" className={mode === m.key ? "on" : ""} aria-pressed={mode === m.key} onClick={() => setMode(m.key)}>{tr(m.label)}</button>)}</div>
       </h3>
       <div className="area" ref={box} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-        {pts.length === 0 ? <div className="empty"><b>No attendance yet</b>Punches for {monthLabel} will chart here.</div> : (
-          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-label={`${cfg.label} per day in ${monthLabel}`}>
+        {pts.length === 0 ? <div className="empty"><b>{tr("dash.noAttendance")}</b>{tr("dash.willChart", { month: monthLabel })}</div> : (
+          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-label={tr("dash.perDay", { measure: tr(cfg.label), month: monthLabel })}>
             <defs><linearGradient id={`ag-${mode}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={cfg.color} stopOpacity=".38" /><stop offset="1" stopColor={cfg.color} stopOpacity="0" /></linearGradient></defs>
             {ticks.map((v, i) => <g key={i}><line className="gl" x1={pl} x2={W - 8} y1={y(v)} y2={y(v)} /><text x={0} y={y(v) + 4}>{v}</text></g>)}
             {points.map((p, i) => p.off ? <rect key={p.date} x={x(i) - 7} y={pt} width={14} height={H - pt - pb} rx={4} fill="#ffffff06" /> : null)}
-            {points.map((p, i) => (i % 7 === 0 ? <text key={"l" + p.date} x={x(i) - 8} y={H - 4}>{Number(p.date.slice(8))} {monthLabel.slice(0, 3)}</text> : null))}
+            {points.map((p, i) => (i % 7 === 0 ? <text key={"l" + p.date} x={x(i) - 8} y={H - 4}>{Number(p.date.slice(8))} {monthShort}</text> : null))}
             <path key={"a" + mode} className="fadein" style={{ ["--d" as string]: ".9s" }} d={`${d} L${pts[pts.length - 1][0]} ${H - pb} L${pts[0][0]} ${H - pb} Z`} fill={`url(#ag-${mode})`} />
             <path key={"l" + mode} className="draw" pathLength={1000} style={{ ["--len" as string]: 1000, ["--d" as string]: ".3s", filter: `drop-shadow(0 4px 10px ${cfg.color}55)` }} d={d} fill="none" stroke={cfg.color} strokeWidth={2.5} strokeLinecap="round" />
             {h && <><line x1={h[0]} x2={h[0]} y1={pt} y2={H - pb} stroke="#ffffff22" strokeDasharray="3 4" /><circle cx={h[0]} cy={h[1]} r={5} fill="#0e1411" stroke={cfg.color} strokeWidth={2.5} /></>}
@@ -195,6 +199,8 @@ export function PayFlow({ gross, parts }: { gross: number; parts: { key: string;
     return s;
   });
   const fmt = new Intl.NumberFormat("en-IN");
+  const { t: tr } = useT();
+  const label = (p: { key: string; label: string }) => (`dash.flow.${p.key}` in MESSAGES ? tr(`dash.flow.${p.key}` as MsgKey) : p.label);
   return (
     <div className="flow">
       <svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
@@ -213,7 +219,7 @@ export function PayFlow({ gross, parts }: { gross: number; parts: { key: string;
         </g>
       </svg>
       <div className="lab">
-        {parts.map((p) => <div key={p.key}><span><i style={{ background: FLOW_COLORS[p.key] }} />{p.label}</span><b className="n">₹{fmt.format(p.value)}</b></div>)}
+        {parts.map((p) => <div key={p.key}><span><i style={{ background: FLOW_COLORS[p.key] }} />{label(p)}</span><b className="n">₹{fmt.format(p.value)}</b></div>)}
       </div>
     </div>
   );
@@ -224,6 +230,7 @@ const AV = ["#f5b14a", "#8fd14f", "#7d9c77", "#ff7a2e", "#a9c6f0"];
 /** Latest punches today; refreshes every 20 seconds while the tab is visible. */
 export function GateFeed({ initial }: { initial: Feed }) {
   const [feed, setFeed] = useState(initial);
+  const { t: tr, lang } = useT();
   useEffect(() => {
     const id = setInterval(async () => {
       if (document.hidden) return;
@@ -236,13 +243,13 @@ export function GateFeed({ initial }: { initial: Feed }) {
   }, []);
   return (
     <>
-      <h4>Today at the gate {feed.live ? <span className="live">Live</span> : <span>{feed.lastSync ? `Last sync ${feed.lastSync}` : "No device synced"}</span>}</h4>
-      {feed.items.length === 0 ? <div className="muted" style={{ fontSize: 13 }}>No punches yet today.</div> : (
+      <h4>{tr("dash.gateToday")} {feed.live ? <span className="live">{tr("dash.live")}</span> : <span>{feed.lastSync ? tr("dash.lastSync", { time: feed.lastSync }) : tr("dash.noDevice")}</span>}</h4>
+      {feed.items.length === 0 ? <div className="muted" style={{ fontSize: 13 }}>{tr("dash.noPunches")}</div> : (
         <ul className="feed" aria-live="polite">
           {feed.items.map((p, i) => (
             <li key={p.id} style={{ animationDelay: `${0.5 + i * 0.08}s` }}>
               <i className="av" style={{ background: AV[p.employeeId % AV.length] }}>{p.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</i>
-              <div>{p.name}<br /><span>{p.dept} · {p.kind}{p.via ? ` · ${p.via}` : ""}</span></div>
+              <div>{p.name}<br /><span>{p.dept} · {p.kind === "In" ? tr("dash.kindIn") : tr("dash.kindOut")}{p.via ? ` · ${viaIn(lang, p.via)}` : ""}</span></div>
               <time>{p.time}</time>
             </li>
           ))}

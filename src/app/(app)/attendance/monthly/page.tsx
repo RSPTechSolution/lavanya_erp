@@ -5,7 +5,9 @@ import { employeeScope } from "@/lib/access";
 import { getHrAttendanceDays } from "@/lib/hr/attendance";
 import { getSettingsMap } from "@/lib/settings";
 import { monthDates, summarizeMonth, dayStatus } from "@/lib/attendance/summary";
-import { monthName, fmtMinutes, ymd } from "@/lib/format";
+import { fmtMinutes, ymd } from "@/lib/format";
+import { getT } from "@/i18n/server";
+import { monthIn, type MsgKey } from "@/i18n";
 
 const CELL: Record<string, { t: string; bg: string; c: string }> = {
   P: { t: "P", bg: "var(--sage-l)", c: "var(--sage-d)" },
@@ -19,6 +21,8 @@ const CELL: Record<string, { t: string; bg: string; c: string }> = {
 
 export default async function MonthlyPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const user = await requireUser();
+  const { lang, t } = await getT();
+  const monthName = (y: number, mo: number) => monthIn(lang, y, mo);
   const { month: m } = await searchParams;
   const ym = m && /^\d{4}-\d{2}$/.test(m) ? m : ymd(new Date()).slice(0, 7);
   const year = Number(ym.slice(0, 4));
@@ -51,16 +55,17 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <div className="ph-head">
-        <div><h1>{monthName(year, month)}</h1><div className="sub"><Link href="/attendance">Attendance</Link> · monthly grid</div></div>
+        <div><h1>{monthName(year, month)}</h1><div className="sub"><Link href="/attendance">{t("nav.attendance")}</Link> · {t("att.monthlySub")}</div></div>
         <span className="sp" />
         <Link className="btn" href={`?month=${k(prev)}`}>← {monthName(prev.getFullYear(), prev.getMonth() + 1)}</Link>
         <Link className="btn" href={`?month=${k(next)}`}>{monthName(next.getFullYear(), next.getMonth() + 1)} →</Link>
-        <a className="btn" href={`/api/reports/attendance?month=${ym}`}>Download register</a>
+        <a className="btn" href={`/api/reports/attendance?month=${ym}`}>{t("att.downloadRegister")}</a>
       </div>
       <section className="panel">
-        <div className="panel-h"><h2>Register</h2><span className="m">P present · ½ half day · L leave · A absent · – weekly off · H holiday · ! missed punch. Click a day to edit it.</span></div>
+        <div className="panel-h"><h2>{t("att.register")}</h2><span className="m">{t("att.clickDay")}</span></div>
+        <div className="day-legend" aria-label={t("att.legend")}>{Object.entries(CELL).map(([code, c]) => <span key={code}><b style={{ background: c.bg, color: c.c }}>{c.t}</b> = {t(`common.status.${code}` as MsgKey)}</span>)}</div>
         <div className="tbl-wrap"><table className="tbl" style={{ fontSize: 12 }}>
-          <thead><tr><th>Employee</th>{dates.map((d) => <th key={d} style={{ padding: "8px 0", textAlign: "center", width: 26 }}>{Number(d.slice(8))}</th>)}<th className="r">P</th><th className="r">½</th><th className="r">L</th><th className="r">A</th><th className="r">!</th><th className="r">OT</th></tr></thead>
+          <thead><tr><th>{t("att.employee")}</th>{dates.map((d) => <th key={d} style={{ padding: "8px 0", textAlign: "center", width: 26 }}>{Number(d.slice(8))}</th>)}<th className="r">P</th><th className="r">½</th><th className="r">L</th><th className="r">A</th><th className="r">!</th><th className="r">OT</th></tr></thead>
           <tbody>
             {employees.map((e) => {
               const mine = days.filter((d) => d.employeeId === e.id);
@@ -86,7 +91,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
             })}
           </tbody>
         </table></div>
-        {employees.length === 0 && <div className="empty"><b>No active employees</b></div>}
+        {employees.length === 0 && <div className="empty"><b>{t("att.noActive")}</b></div>}
       </section>
     </>
   );

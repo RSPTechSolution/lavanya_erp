@@ -4,7 +4,9 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope, getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
 import { audit } from "@/lib/audit";
-import { inr, monthName, ymd } from "@/lib/format";
+import { inr, ymd } from "@/lib/format";
+import { getT } from "@/i18n/server";
+import { monthIn } from "@/i18n";
 
 async function addLoan(form: FormData) {
   "use server";
@@ -53,6 +55,7 @@ async function closeLoan(form: FormData) {
 
 export default async function LoansPage({ searchParams }: { searchParams: Promise<{ employee?: string; show?: string }> }) {
   const user = await requireUser();
+  const { lang, t } = await getT();
   const sp = await searchParams;
   const show = sp.show ?? "open";
   const [employees, loans] = await (async () => {
@@ -68,40 +71,40 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
       prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
     ]);
   })();
-  const outstanding = loans.filter((l) => l.status === "OPEN").reduce((t, l) => t + l.balance, 0);
+  const outstanding = loans.filter((l) => l.status === "OPEN").reduce((a, l) => a + l.balance, 0);
   const thisMonth = ymd(new Date()).slice(0, 7);
   return (
     <>
-      <div className="ph-head"><div><h1>Loans &amp; advances</h1><div className="sub">EMIs are deducted when a month&apos;s payroll is finalized · outstanding {inr(outstanding)}</div></div></div>
+      <div className="ph-head"><div><h1>{t("loan.title")}</h1><div className="sub">{t("loan.sub", { amount: inr(outstanding) })}</div></div></div>
       <div className="grid-main">
         <section className="panel">
-          <div className="panel-h"><h2>{show === "open" ? "Open" : "All"}</h2>
-            <div className="r seg"><Link className={show === "open" ? "on" : ""} href="?show=open">Open</Link><Link className={show === "all" ? "on" : ""} href="?show=all">All</Link></div></div>
-          {loans.length === 0 ? <div className="empty"><b>No {show === "open" ? "open " : ""}loans or advances</b>Use the form to give one.</div> : (
+          <div className="panel-h"><h2>{show === "open" ? t("loan.open") : t("loan.all")}</h2>
+            <div className="r seg"><Link className={show === "open" ? "on" : ""} href="?show=open">{t("loan.open")}</Link><Link className={show === "all" ? "on" : ""} href="?show=all">{t("loan.all")}</Link></div></div>
+          {loans.length === 0 ? <div className="empty"><b>{show === "open" ? t("loan.noneOpen") : t("emp.noLoans")}</b>{t("loan.useForm")}</div> : (
             <div className="tbl-wrap"><table className="tbl">
-              <thead><tr><th>Employee</th><th>Type</th><th className="r">Amount</th><th className="r">EMI</th><th>From</th><th className="r">Recovered</th><th className="r">Balance</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>{t("att.employee")}</th><th>{t("emp.type")}</th><th className="r">{t("emp.amount")}</th><th className="r">EMI</th><th>{t("emp.from")}</th><th className="r">{t("loan.recovered")}</th><th className="r">{t("emp.balance")}</th><th>{t("users.status")}</th><th></th></tr></thead>
               <tbody>{loans.map((l) => (
                 <tr key={l.id}>
                   <td><span className="code">{l.employee.empCode}</span> <Link className="row-link" href={`/employees/${l.employeeId}?tab=loans`}>{l.employee.name}</Link></td>
-                  <td>{l.type === "LOAN" ? "Loan" : "Advance"}</td><td className="t r">{inr(l.amount)}</td><td className="t r">{inr(l.emi)}</td><td>{l.startMonth}{l.skips.length > 0 && <div className="muted" style={{ fontSize: 12 }}>Skipped: {l.skips.map((k) => monthName(Number(k.month.slice(0, 4)), Number(k.month.slice(5, 7)))).join(", ")}</div>}</td>
-                  <td className="t r">{inr(l.repayments.reduce((t, r) => t + r.amount, 0))}</td><td className="t r"><b>{inr(l.balance)}</b></td>
-                  <td>{l.status === "OPEN" ? <span className="chip o">Open</span> : <span className="chip">Closed</span>}</td>
-                  <td className="r">{l.status === "OPEN" && <form action={closeLoan}><input type="hidden" name="id" value={l.id} /><button className="btn sm danger" title="Stop deducting; the remaining balance is written off">Close</button></form>}</td>
+                  <td>{l.type === "LOAN" ? t("emp.loan") : t("emp.advance")}</td><td className="t r">{inr(l.amount)}</td><td className="t r">{inr(l.emi)}</td><td>{l.startMonth}{l.skips.length > 0 && <div className="muted" style={{ fontSize: 12 }}>{t("loan.skippedList", { months: l.skips.map((k) => monthIn(lang, Number(k.month.slice(0, 4)), Number(k.month.slice(5, 7)))).join(", ") })}</div>}</td>
+                  <td className="t r">{inr(l.repayments.reduce((a, r) => a + r.amount, 0))}</td><td className="t r"><b>{inr(l.balance)}</b></td>
+                  <td>{l.status === "OPEN" ? <span className="chip o">{t("emp.open")}</span> : <span className="chip">{t("emp.closed")}</span>}</td>
+                  <td className="r">{l.status === "OPEN" && <form action={closeLoan}><input type="hidden" name="id" value={l.id} /><button className="btn sm danger" title={t("loan.closeTitle")}>{t("loan.close")}</button></form>}</td>
                 </tr>
               ))}</tbody>
             </table></div>
           )}
         </section>
         <section className="panel">
-          <div className="panel-h"><h2>Give a loan or advance</h2></div>
+          <div className="panel-h"><h2>{t("emp.giveLoan")}</h2></div>
           <form action={addLoan} className="panel-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="field"><label htmlFor="l-emp">Employee</label><select className="select" id="l-emp" name="employeeId" defaultValue={sp.employee ?? ""} required><option value="" disabled>Choose…</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.empCode} · {e.name}</option>)}</select></div>
-            <div className="field"><label htmlFor="l-type">Type</label><select className="select" id="l-type" name="type"><option value="LOAN">Loan (monthly EMI)</option><option value="ADVANCE">Advance (recovered in one go unless EMI set)</option></select></div>
-            <div className="field"><label htmlFor="l-amt">Amount (₹)</label><input className="input" id="l-amt" name="amount" type="number" min={1} required /></div>
-            <div className="field"><label htmlFor="l-emi">Monthly EMI (₹)</label><input className="input" id="l-emi" name="emi" type="number" min={0} placeholder="For advances, leave empty to recover fully" /></div>
-            <div className="field"><label htmlFor="l-start">First deduction month</label><input className="input" id="l-start" name="startMonth" type="month" defaultValue={thisMonth} required /></div>
-            <div className="field"><label htmlFor="l-rem">Note</label><input className="input" id="l-rem" name="remarks" /></div>
-            <button className="btn p" style={{ justifyContent: "center" }}>Save</button>
+            <div className="field"><label htmlFor="l-emp">{t("att.employee")}</label><select className="select" id="l-emp" name="employeeId" defaultValue={sp.employee ?? ""} required><option value="" disabled>{t("loan.choose")}</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.empCode} · {e.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="l-type">{t("emp.type")}</label><select className="select" id="l-type" name="type"><option value="LOAN">{t("loan.typeLoan")}</option><option value="ADVANCE">{t("loan.typeAdvance")}</option></select></div>
+            <div className="field"><label htmlFor="l-amt">{t("loan.amount")}</label><input className="input" id="l-amt" name="amount" type="number" min={1} required /></div>
+            <div className="field"><label htmlFor="l-emi">{t("loan.emi")}</label><input className="input" id="l-emi" name="emi" type="number" min={0} placeholder={t("loan.emiHint")} /></div>
+            <div className="field"><label htmlFor="l-start">{t("loan.firstMonth")}</label><input className="input" id="l-start" name="startMonth" type="month" defaultValue={thisMonth} required /></div>
+            <div className="field"><label htmlFor="l-rem">{t("att.note")}</label><input className="input" id="l-rem" name="remarks" /></div>
+            <button className="btn p" style={{ justifyContent: "center" }}>{t("common.save")}</button>
           </form>
         </section>
       </div>

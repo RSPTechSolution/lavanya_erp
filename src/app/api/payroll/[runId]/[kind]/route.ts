@@ -4,17 +4,17 @@ import { getSessionUser } from "@/lib/session";
 import { payslipsForUser } from "@/lib/payroll/run";
 import { payslipsForHrRun } from "@/lib/hr/payroll";
 import { getSettingsMap } from "@/lib/settings";
-import { monthName } from "@/lib/format";
 import { assertDownloadable, NotDownloadableError } from "@/lib/reports/guard";
 import { buildSalarySheet, type SheetRow } from "@/lib/reports/salarySheet";
 import { buildSlipPdf } from "@/lib/reports/slipPdf";
+import { slipLangFor, getLang } from "@/i18n/server";
 import { buildEcrLines } from "@/lib/reports/ecr";
 import { buildEsiRows } from "@/lib/reports/esi";
 
 const file = (body: Uint8Array | string, type: string, name: string) =>
   new Response(typeof body === "string" ? body : new Uint8Array(body), { headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name}"` } });
 
-export async function GET(_: Request, { params }: { params: Promise<{ runId: string; kind: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ runId: string; kind: string }> }) {
   const user = await getSessionUser();
   if (!user) return new Response("Sign in first", { status: 401 });
   const { runId, kind } = await params;
@@ -33,17 +33,19 @@ export async function GET(_: Request, { params }: { params: Promise<{ runId: str
     ? (await payslipsForHrRun(run.id)).map((p) => ({ ...p, employeeId: p.hrEmployeeId, employee: p.hrEmployee }))
     : await payslipsForUser(user, run.id);
   const settings = await getSettingsMap();
-  const month = monthName(run.year, run.month);
   const tag = `${run.year}-${String(run.month).padStart(2, "0")}`;
   const rows: SheetRow[] = slips.map((p) => ({ ...p, ...p.employee, empCode: p.employee.empCode, name: p.employee.name }));
 
   if (kind === "sheet.xlsx") {
-    return file(await buildSalarySheet({ company: settings["company.name"], month }, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `salary-sheet-${tag}.xlsx`);
+    return file(await buildSalarySheet({ company: settings["company.name"], year: run.year, month: run.month, lang: await getLang() }, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `salary-sheet-${tag}.xlsx`);
   }
   if (kind === "slips.pdf" || /^slip-\d+\.pdf$/.test(kind)) {
     const only = kind === "slips.pdf" ? rows : rows.filter((_, i) => slips[i].employeeId === Number(kind.slice(5, -4)));
     if (only.length === 0) return new Response("No such payslip", { status: 404 });
-    const pdf = await buildSlipPdf({ name: settings["company.name"], address: settings["company.address"] }, month, only);
+    // Each slip in its worker's language; a single slip may ask for another with ?lang=en|hi|pa.
+    const ask = kind === "slips.pdf" ? null : new URL(req.url).searchParams.get("lang");
+    const withLang = only.map((r) => ({ ...r, lang: slipLangFor(ask, { slipLanguage: (r as { slipLanguage?: string | null }).slipLanguage ?? null }, settings) }));
+    const pdf = await buildSlipPdf({ name: settings["company.name"], address: settings["company.address"] }, { year: run.year, month: run.month }, withLang);
     return file(pdf, "application/pdf", kind === "slips.pdf" ? `salary-slips-${tag}.pdf` : `slip-${only[0].empCode}-${tag}.pdf`);
   }
   // Filing files: Admin uses all PF/ESI-covered payslips in main run; HR uses HR's own generated payslips.
