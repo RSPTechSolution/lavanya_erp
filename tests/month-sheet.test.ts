@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
-import { buildMonthSheet, importMonthSheet } from "@/lib/excel/monthSheet";
+import { buildMonthSheet, buildSampleSheet, importMonthSheet } from "@/lib/excel/monthSheet";
 import { parseSheetTime } from "@/lib/excel/attendance";
 import { fmtTime } from "@/lib/format";
 import { makeEmployee, ADMIN, HR } from "./helpers";
@@ -123,6 +123,15 @@ describe("month sheet", () => {
     expect(await prisma.hrAttendanceDay.count({ where: { hrEmployeeId: h.id, date: "2041-08-05" } })).toBe(1);
     expect(await prisma.attendanceDay.count({ where: { date: "2041-08-05" } })).toBe(0);
     await prisma.hrEmployee.delete({ where: { id: h.id } });
+  });
+
+  it("the sample shows filled lines, and its example workers are never imported", async () => {
+    const buf = await buildSampleSheet(2041, 9, "en");
+    const ws = (await load(buf)).worksheets[0];
+    expect(ws.getRow(3).getCell(1).value).toBe("EXAMPLE-001");
+    expect([3, 4].map((r) => ws.getRow(r).getCell(5).value)).toEqual(["09:02", "17:32"]);
+    expect(ws.getRow(3).getCell(4).value).toBeNull(); // 1 September 2041 is a Sunday
+    expect(await importMonthSheet(buf, ADMIN, TODAY)).toEqual({ month: "2041-09", days: 0, people: 0 });
   });
 
   it("reads 9.05 typed as text as five past nine", () => {

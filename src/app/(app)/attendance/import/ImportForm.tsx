@@ -19,6 +19,7 @@ export default function ImportForm({ month: initial }: { month: string }) {
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
             <div className="field"><label htmlFor="month">{t("pay.month")}</label><input className="input" id="month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
             {month && <a className="btn" href={`/api/attendance/sheet?month=${month}`}>{t("att.download")}</a>}
+            {month && <a className="btn" href={`/api/attendance/sheet?month=${month}&sample=1`}>{t("att.downloadSample")}</a>}
           </div>
         </div>
         <div>

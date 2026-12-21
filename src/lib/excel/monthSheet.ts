@@ -11,7 +11,7 @@ import { writeTypedDays } from "@/lib/attendance/typedDay";
 import { loadPeople } from "@/lib/reports/companyData";
 import { fmtTime, monthName, ymd } from "@/lib/format";
 import { t, type Lang } from "@/i18n";
-import { cellText, sheetByName } from "./employees";
+import { cellText, isExampleCode, sheetByName } from "./employees";
 import { parseSheetTime } from "./attendance";
 
 // A month of in/out times on one sheet: an IN and an OUT line per worker, a column per day.
@@ -37,17 +37,34 @@ async function timesOnFile(user: Pick<SessionUser, "role">, ids: number[], dates
 /** The month's sheet, with everyone employed in it and the times already on file. */
 export async function buildMonthSheet(user: Pick<SessionUser, "role">, year: number, month: number, lang: Lang): Promise<Buffer> {
   const dates = monthDates(year, month);
-  const [people, settings, hol] = await Promise.all([
-    loadPeople(user, year, month),
-    getSettingsMap(),
-    prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
-  ]);
+  const people = await loadPeople(user, year, month);
+  const onFile = await timesOnFile(user, [...people.keys()], dates);
+  const workers = [...people].map(([id, p]) => ({ code: p.empCode, name: p.name, times: dates.map((d) => onFile.get(`${id}|${d}`)) }));
+  return writeSheet(year, month, lang, workers, await daysOff(dates));
+}
+
+/** The same sheet with two made-up workers filled in, to show what to type. Their EXAMPLE codes are skipped on import. */
+export async function buildSampleSheet(year: number, month: number, lang: Lang): Promise<Buffer> {
+  const dates = monthDates(year, month);
+  const off = await daysOff(dates);
+  const worker = (code: string, name: string, k: number): Worker => ({
+    code, name, times: dates.map((_, i) => (off[i] ? undefined : { in: `09:0${(i + k) % 10}`, out: `17:3${(i + k) % 10}` })),
+  });
+  return writeSheet(year, month, lang, [worker("EXAMPLE-001", "Ram Kumar", 1), worker("EXAMPLE-002", "Shyam Lal", 4)], off);
+}
+
+type Worker = { code: string; name: string; times: ({ in: string; out: string } | undefined)[] };
+
+/** Which dates are the weekly off or a holiday. */
+async function daysOff(dates: string[]): Promise<boolean[]> {
+  const [settings, hol] = await Promise.all([getSettingsMap(), prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } })]);
   const weeklyOff = Number(settings["attendance.weeklyOff"] ?? 0);
   const holidays = new Set(hol.map((h) => h.date));
-  const off = dates.map((d) => holidays.has(d) || new Date(`${d}T00:00:00`).getDay() === weeklyOff);
+  return dates.map((d) => holidays.has(d) || new Date(`${d}T00:00:00`).getDay() === weeklyOff);
+}
 
-  const onFile = await timesOnFile(user, [...people.keys()], dates);
-
+async function writeSheet(year: number, month: number, lang: Lang, workers: Worker[], off: boolean[]): Promise<Buffer> {
+  const dates = monthDates(year, month);
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(SHEET, {
     views: [{ state: "frozen", xSplit: HEAD.length, ySplit: 2 }],
@@ -63,8 +80,8 @@ export async function buildMonthSheet(user: Pick<SessionUser, "role">, year: num
   ws.getRow(1).font = { bold: true };
   ws.getRow(2).font = { bold: true, color: { argb: "FFFFFFFF" } };
   ws.getRow(2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C2620" } };
-  for (const [id, p] of people) for (const kind of ["IN", "OUT"] as const) {
-    ws.addRow([p.empCode, p.name.toUpperCase(), kind, ...dates.map((d) => onFile.get(`${id}|${d}`)?.[kind === "IN" ? "in" : "out"] || null)]);
+  for (const p of workers) for (const kind of ["IN", "OUT"] as const) {
+    ws.addRow([p.code, p.name.toUpperCase(), kind, ...p.times.map((x) => x?.[kind === "IN" ? "in" : "out"] || null)]);
   }
   const line = { style: "thin" as const, color: { argb: "FFBFC5C1" } }, edge = { style: "thin" as const, color: { argb: "FF1C2620" } };
   for (let r = 2; r <= ws.rowCount; r++) for (let c = 1; c <= columns; c++) {
@@ -121,6 +138,7 @@ export async function importMonthSheet(buf: Buffer, user: U, today = ymd(new Dat
     if (n <= 2) return;
     const times = new Map<number, string>();
     const code = cellText(r.getCell(1).value);
+    if (isExampleCode(code)) return;
     for (const [c, day] of dayAt) {
       const v = r.getCell(c).value;
       const time = parseSheetTime(v);
