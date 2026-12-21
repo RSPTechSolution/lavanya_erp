@@ -45,7 +45,7 @@ Sign in as **admin** with password **admin123**. You must choose a new password 
 
 ## Month-end, in order
 
-1. Fix missed punches under **Attendance → Exceptions**.
+1. Without the machine, bring in the month's in and out times with **Attendance → Import attendance**. Fix missed punches under **Attendance → Exceptions**.
 2. **Payroll → Run** for the month. Check the draft and add any other deductions.
 3. **Finalize**. This recovers loan EMIs and makes FORM-1, the salary sheet and the slips available.
 4. **PF / ESI**: pay both by the 15th; the dashboard shows the amounts. The upload files have no button (the company did not want them); the page is still at `/filings`.

@@ -61,6 +61,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         <DateNav date={date} show={show} />
         <Link className="btn" href={`/attendance/monthly?month=${date.slice(0, 7)}`}>{t("att.monthlyGrid")}</Link>
         <Link className="btn" href="/attendance/exceptions">{t("att.exceptions")}</Link>
+        <Link className="btn p" href={`/attendance/import?month=${date.slice(0, 7)}`}>{t("att.import")}</Link>
       </div>
       {locked && <div className="notice warn">{t("att.locked")}</div>}
       <section className="panel">

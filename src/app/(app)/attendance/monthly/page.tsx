@@ -59,6 +59,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
         <span className="sp" />
         <Link className="btn" href={`?month=${k(prev)}`}>← {monthName(prev.getFullYear(), prev.getMonth() + 1)}</Link>
         <Link className="btn" href={`?month=${k(next)}`}>{monthName(next.getFullYear(), next.getMonth() + 1)} →</Link>
+        <Link className="btn p" href={`/attendance/import?month=${ym}`}>{t("att.import")}</Link>
       </div>
       <section className="panel"><div className="panel-h"><h2>{t("att.companySheets")}</h2>
         <div className="r">
