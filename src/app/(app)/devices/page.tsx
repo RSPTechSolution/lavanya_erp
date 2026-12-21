@@ -1,5 +1,6 @@
+import { Submit } from "@/components/Submit";
 import os from "node:os";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -52,7 +53,7 @@ function LinkTable({ people, employees, t }: { people: Unlinked[]; employees: Em
                 <option value="">{t("dev.chooseEmployee")}</option>
                 {employees.map((e) => <option key={e.id} value={e.id}>{e.empCode} · {e.name}{e.deviceUserId ? ` (${t("dev.nowId", { id: e.deviceUserId })})` : ""}</option>)}
               </select>
-              <button className="btn sm">{t("dev.link")}</button>
+              <Submit className="btn sm">{t("dev.link")}</Submit>
             </form>
           </td>
         </tr>
@@ -219,7 +220,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
                 <input type="hidden" name="id" value={d.id} />
                 <input className="input sm" name="name" defaultValue={d.name ?? ""} placeholder={t("dev.nameExample")} style={{ width: 200 }} aria-label={t("dev.machineName")} />
                 <label className="check"><input type="checkbox" name="enabled" defaultChecked={d.enabled} /> {t("dev.receive")}</label>
-                <button className="btn sm p">{t("common.save")}</button>
+                <Submit className="btn sm p">{t("common.save")}</Submit>
                 <span className="muted" style={{ fontSize: 12.5 }}>
                   {t("dev.counts", { total, waiting, users })}{d.lastPunchAt ? ` · ${t("dev.lastPunch", { when: `${fmtDate(d.lastPunchAt)} ${fmtTime(d.lastPunchAt)}` })}` : ""}
                 </span>
@@ -231,11 +232,11 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
                   <input type="hidden" name="id" value={d.id} />
                   <span className="muted" style={{ fontSize: 13 }}>{t("dev.sendAgain")}</span>
                   <input className="input sm" type="date" name="from" defaultValue={ymd(monthAgo)} style={{ width: 150 }} aria-label={t("dev.fromDate")} />
-                  <button className="btn sm">{t("dev.ask")}</button>
+                  <Submit className="btn sm">{t("dev.ask")}</Submit>
                 </form>
-                <form action={fetchUsers}><input type="hidden" name="id" value={d.id} /><button className="btn sm">{t("dev.getUsers")}</button></form>
-                <form action={sendEmployees}><input type="hidden" name="id" value={d.id} /><button className="btn sm" title={t("dev.sendTitle")}>{t("dev.send")}</button></form>
-                {queued > 0 && <form action={cancelQueued}><input type="hidden" name="id" value={d.id} /><button className="btn sm danger">{t("dev.cancelWaiting", { n: queued })}</button></form>}
+                <form action={fetchUsers}><input type="hidden" name="id" value={d.id} /><Submit className="btn sm">{t("dev.getUsers")}</Submit></form>
+                <form action={sendEmployees}><input type="hidden" name="id" value={d.id} /><Submit className="btn sm" title={t("dev.sendTitle")}>{t("dev.send")}</Submit></form>
+                {queued > 0 && <form action={cancelQueued}><input type="hidden" name="id" value={d.id} /><Submit className="btn sm danger">{t("dev.cancelWaiting", { n: queued })}</Submit></form>}
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 16 }}>
@@ -277,7 +278,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
                   <input type="hidden" name="id" value={d.id} />
                   <label className="check"><input type="checkbox" name="punches" /> {t("dev.alsoDelete")}</label>
                   <label className="check"><input type="checkbox" name="sure" required /> {t("dev.sure")}</label>
-                  <button className="btn sm danger">{t("dev.remove")}</button>
+                  <Submit className="btn sm danger">{t("dev.remove")}</Submit>
                 </form>
               </details>
             </div>
@@ -287,7 +288,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
 
       <section className="panel">
         <div className="panel-h"><h2>{t("dev.ids")}</h2><span className="m">{noIdCount ? t("dev.noIdCount", { n: noIdCount }) : t("dev.allHaveId")}</span>
-          {noIdCount > 0 && <div className="r"><form action={codesAsIds}><button className="btn sm">{t("dev.useCodes")}</button></form></div>}
+          {noIdCount > 0 && <div className="r"><form action={codesAsIds}><Submit className="btn sm">{t("dev.useCodes")}</Submit></form></div>}
         </div>
         <div className="panel-b muted" style={{ fontSize: 13 }}>{t("dev.idsNote")}</div>
       </section>

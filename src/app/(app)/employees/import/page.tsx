@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useActionState } from "react";
 import { importEmployees } from "./actions";
 import { useT } from "@/i18n/client";
@@ -18,7 +18,7 @@ export default function ImportPage() {
         <section className="panel">
           <form action={action} className="panel-b" style={{ paddingTop: 18, display: "flex", flexDirection: "column", gap: 14 }}>
             <div className="field"><label htmlFor="file">{t("imp.file")}</label><input className="input" style={{ paddingTop: 7 }} id="file" name="file" type="file" accept=".xlsx" required /></div>
-            <div><button className="btn p" disabled={pending}>{pending ? t("imp.importing") : t("imp.import")}</button></div>
+            <div><button className="btn p" disabled={pending} aria-busy={pending}>{pending ? t("imp.importing") : t("imp.import")}</button></div>
             {s?.ok && <div className="notice">{s.ok} <Link href="/employees">{t("imp.seeEmployees")}</Link></div>}
             {s?.errors && s.errors.length > 0 && (() => {
               const saved = s.errors.find((e) => !e.sheet && e.message.startsWith("Employees were saved"));

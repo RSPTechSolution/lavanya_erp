@@ -65,7 +65,7 @@ a { color: inherit; }
 .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .rail { background: #0b100d99; border-right: 1px solid var(--line); color: var(--s5); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: hidden; }
 .rail .stripes { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; pointer-events: none; overflow: hidden; }
-.rail .stripes i { position: absolute; width: 420px; transform: rotate(-38deg); background-size: 200% 100%; animation: drift 6s linear infinite; }
+.rail .stripes i { position: absolute; width: 420px; transform: rotate(-38deg); background-size: 200% 100%; }
 .rail .stripes .o { left: -70px; bottom: 40px; height: 22px; background-image: linear-gradient(90deg, #e8641e, #ff9a4d, #e8641e); }
 .rail .stripes .s { left: -50px; bottom: -4px; height: 40px; background-image: linear-gradient(90deg, #4d6a48, #7d9c77, #4d6a48); opacity: .7; }
 @keyframes drift { to { background-position: -200% 0; } }
@@ -100,10 +100,8 @@ a { color: inherit; }
 .who button { background: none; border: 0; color: var(--s5); cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap; }
 .who button:hover { color: #fff; }
 .main { padding: 24px 30px 40px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.main > * { animation: rise .7s var(--ease) both; }
-.main > :nth-child(2) { animation-delay: .06s; } .main > :nth-child(3) { animation-delay: .12s; }
-.main > :nth-child(4) { animation-delay: .18s; } .main > :nth-child(n+5) { animation-delay: .24s; }
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+.main > * { animation: rise .18s ease-out both; }
+@keyframes rise { from { opacity: .6; transform: translateY(4px); } }
 
 /* ---------- header ---------- */
 .ph-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -114,8 +112,22 @@ a { color: inherit; }
 /* ---------- controls ---------- */
 .btn { height: 38px; padding: 0 16px; border-radius: 11px; border: 1px solid #ffffff1f; background: #ffffff0a; font: inherit; font-weight: 600; font-size: 13.5px; color: var(--char); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; transition: background .2s, filter .2s, transform .15s var(--ease); white-space: nowrap; }
 .btn:hover { background: #ffffff14; }
-.btn:active { transform: translateY(1px); }
+.btn:active { transform: scale(.95); filter: brightness(1.35); transition-duration: 0s; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
+/* pressed: something answers the click at once, before the server has */
+.nav a:active, .seg a:active, .seg button:active, .tabs a:active, .lang-switch button:active, .who-me:active { background: #ff7a2e4d; transition-duration: 0s; }
+.row-link:active, a.kpi:active, .dc a:active { filter: brightness(1.6); }
+/* waiting: the clicked link or button stays lit until its page, file or save is done */
+.nav a[data-going] { background: linear-gradient(90deg, #e8641e59, #e8641e1f); color: #fff; }
+.seg a[data-going], .tabs a[data-going] { background: #ff7a2e40; color: #fff; }
+.row-link[data-going], .sub a[data-going] { color: var(--orange2); }
+.btn[data-going] { border-color: var(--or); }
+.dc a[data-going] { outline: 2px solid var(--or); }
+.btn[aria-busy="true"], a[data-busy] { opacity: .85; cursor: progress; }
+.nav a[data-going]::after, .btn[data-going]::after, .btn[aria-busy="true"]::after, a[data-busy]::after { content: ""; display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+.nav a[data-going]::after { margin-left: auto; color: var(--or); }
+.nav a[data-going] em { display: none; }
+.lang-switch button[aria-busy="true"] { background: #ff7a2e80; color: #fff; }
 .btn.p { background: linear-gradient(180deg, #ff8a45, #e8641e); border-color: #ff9a5a; color: #fff; box-shadow: 0 10px 26px -10px #e8641ecc, 0 1px 0 #ffffff55 inset; }
 .btn.p:hover { filter: brightness(1.07); }
 .btn.dark { background: #0b100d; border-color: var(--line); color: #fff; }
@@ -220,6 +232,15 @@ a.row-link { color: var(--orange2); text-decoration: none; font-weight: 600; }
 .empty { padding: 40px 20px; text-align: center; color: var(--s5); }
 .empty b { display: block; color: var(--char); font-size: 15px; margin-bottom: 4px; }
 .empty a { color: var(--orange2); }
+.dc { padding: 2px !important; text-align: center; }
+.dc a { display: block; border-radius: 5px; padding: 4px 0; font-weight: 700; text-decoration: none; }
+.dc .d-P { background: var(--sage-l); color: var(--sage-d); }
+.dc .d-HD { background: var(--amber-l); color: var(--amber-d); }
+.dc .d-L { background: #6f9ad024; color: #a9c6f0; }
+.dc .d-A { background: transparent; color: var(--s4); }
+.dc .d-WO { background: var(--s1); color: var(--s4); }
+.dc .d-H { background: var(--s1); color: var(--s5); }
+.dc .d-MP { background: var(--orange-l); color: var(--orange2); }
 .fold { cursor: pointer; padding: 14px 20px; font-size: 13.5px; font-weight: 600; color: var(--s4); }
 .fold:hover { color: var(--char); }
 .settings-b { display: grid; gap: 16px; margin-top: 6px; }
@@ -351,7 +372,7 @@ a.kpi:hover { border-color: #ffffff26; transform: translateY(-2px); }
 
 /* ---------- page loader ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.route-veil { position: fixed; inset: 0 0 0 240px; z-index: 90; display: grid; place-items: center; background: #0e1411a6; backdrop-filter: blur(2px); animation: veilIn .3s ease both; }
+.route-veil { position: fixed; inset: 0 0 0 240px; z-index: 90; display: grid; place-items: center; background: #0e1411a6; animation: veilIn .3s ease both; }
 @keyframes veilIn { from { opacity: 0; } }
 .forge-load { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 34px 20px; border-radius: 24px; background: radial-gradient(closest-side, #1c2720f2, #161f1ae6 70%, #161f1a00); animation: forgeIn .45s var(--ease) both; }
 @keyframes forgeIn { from { opacity: 0; scale: .9; } }

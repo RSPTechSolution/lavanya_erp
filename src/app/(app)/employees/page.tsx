@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Submit } from "@/components/Submit";
+import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
@@ -9,11 +10,11 @@ import { getT } from "@/i18n/server";
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; show?: string; generated?: string; skipped?: string; eligible?: string }>;
+  searchParams: Promise<{ q?: string; show?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
 }) {
   const user = await requireUser();
   const { t } = await getT();
-  const { q = "", show = "active", generated, skipped, eligible } = await searchParams;
+  const { q = "", show = "active", generated, skipped, eligible, loans, closed, check } = await searchParams;
   const isHr = user.role === "HR";
 
   const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
@@ -42,6 +43,8 @@ export default async function EmployeesPage({
   const missing = employees.filter((e) => e.pfApplicable && !e.uan).length;
   const genCount = generated !== undefined ? Number(generated) : null;
   const skipCount = skipped !== undefined ? Number(skipped) : 0;
+  const loansAdded = Number(loans) || 0;
+  const loansClosed = Number(closed) || 0;
   const eligCount = eligible !== undefined ? Number(eligible) : 0;
 
   return (
@@ -58,21 +61,24 @@ export default async function EmployeesPage({
         {isHr ? (
           <>
             <Link className="btn" href="/employees/new">{t("emp.add")}</Link>
-            <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
+            <form action={generateEmployeesAction}><Submit className="btn p">{t("emps.generate")}</Submit></form>
           </>
         ) : (
           <Link className="btn p" href="/employees/new">{t("emp.add")}</Link>
         )}
       </div>
       {isHr && genCount !== null && !isNaN(genCount) && (
-        <div className={`notice ${genCount > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
+        <div className={`notice ${genCount > 0 || loansAdded > 0 || loansClosed > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
           {eligCount === 0
             ? t("emps.noneEligible")
             : genCount > 0
               ? `${t("emps.generated", { n: genCount })}${skipCount ? ` ${t("emps.keptSome", { n: skipCount })}` : ""}`
               : t("emps.allThere", { n: eligCount })}
+          {loansAdded > 0 && ` ${t("emps.loansAdded", { n: loansAdded })}`}
+          {loansClosed > 0 && ` ${t("emps.loansClosed", { n: loansClosed })}`}
         </div>
       )}
+      {isHr && genCount !== null && check && <div className="notice warn">{t("emps.loansCheck", { codes: check })} <Link className="row-link" href="/loans">{t("nav.loans")}</Link></div>}
       <section className="panel">
         <div className="panel-h">
           <form className="toolbar" style={{ flex: 1 }}>
@@ -97,7 +103,7 @@ export default async function EmployeesPage({
             ) : isHr ? (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
                 <span>{t("emps.generateHint")}</span>
-                <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
+                <form action={generateEmployeesAction}><Submit className="btn p">{t("emps.generate")}</Submit></form>
               </div>
             ) : (
               t("emps.addOrImport")

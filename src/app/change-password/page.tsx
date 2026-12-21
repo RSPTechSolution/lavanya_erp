@@ -16,7 +16,7 @@ export default function ChangePasswordPage() {
         <div className="field"><label htmlFor="current">{t("auth.currentPassword")}</label><input className="input" id="current" name="current" type="password" required /></div>
         <div className="field"><label htmlFor="next">{t("auth.newPassword")}</label><input className="input" id="next" name="next" type="password" minLength={8} required /></div>
         <div className="field"><label htmlFor="confirm">{t("auth.repeatPassword")}</label><input className="input" id="confirm" name="confirm" type="password" minLength={8} required /></div>
-        <button className="btn p" disabled={pending} style={{ justifyContent: "center", height: 42 }}>{pending ? t("common.saving") : t("auth.saveContinue")}</button>
+        <button className="btn p" disabled={pending} aria-busy={pending} style={{ justifyContent: "center", height: 42 }}>{pending ? t("common.saving") : t("auth.saveContinue")}</button>
       </form>
     </div>
   );

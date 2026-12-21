@@ -128,54 +128,48 @@ export type WagesRow = {
 /** The register prints the member number, 10118 of PBLDH00452170000010118 (region, office, 7 + 3 digits, then 7 for the member). */
 const pfMember = (no: string | null) => /^[A-Z]{5}\d{10}(\d{7})$/.exec(no?.trim() ?? "")?.[1].replace(/^0+(?=\d)/, "") ?? no;
 
-/** FORM-1 headings: each column's five lines. */
-const WAGE_HEADS: { lines: string[]; align: Cell["align"] }[] = [
-  { lines: ["Sr.", "No."], align: "left" },
-  { lines: ["Employee's Name", "Father's Name", "Designation / Emp Id", "Birth Date / Skill", "Mobile No / Left Date"], align: "left" },
-  { lines: ["Join On", "Emp Code", "ESI No", "PF No", "UAN"], align: "left" },
-  { lines: ["TW Rate   ", "Basic &", "OT Rate", "OT Min"], align: "right" },
-  { lines: ["DAYS", "Work", "Off", "Total"], align: "right" },
-  { lines: ["Sick", "Casual", "Earned", "NH Day"], align: "right" },
-  { lines: ["Wages", "Amount", "", "OT All"], align: "right" },
-  { lines: ["Arr(1)", "Arr(2)", "Arr PF"], align: "right" },
-  { lines: ["C.A"], align: "right" },
-  { lines: ["S.A", "PDT", "ARREAR"], align: "right" },
-  { lines: ["Total", "Amount"], align: "right" },
-  { lines: ["ESI", "PF", "FPF", "EPF"], align: "right" },
-  { lines: ["", "LWF"], align: "right" },
-  { lines: ["", "PDT", "", "Advance"], align: "right" },
-  { lines: ["Total   ", "Dedu   ", "ction   ", "L. Bal   "], align: "right" },
-  { lines: ["Net", "Amount", "Payable"], align: "right" },
-  { lines: ["", "Signature"], align: "right" },
-];
-
+/**
+ * FORM-1 in the look of Monthly Performance: one boxed block per worker, every figure beside its own name.
+ * The company asked for this in place of the printed register's stacked headings.
+ */
 export function wagesGrid(o: { company: string; address: string; year: number; month: number; rows: WagesRow[] }): Grid {
-  // Measured from the printed register.
-  const cols = [55, 310, 120, 120, 75, 100, 115, 98, 109, 308, 213, 99, 205, 105, 98, 103, 167].map((x) => (x * 764) / 2400);
-  const title = `Payment of Salary/Wages Register for the month of ${monthName(o.year, o.month).replace(" ", ", ")}`;
-  const heads: Row[] = [0, 1, 2, 3, 4].map((n) => ({
-    ...(n === 0 ? { h: 13.15, valign: "bottom" as const } : n === 4 ? { h: 12.15, valign: "top" as const, rule: true } : {}),
-    cells: WAGE_HEADS.flatMap((h, col): Cell[] => (h.lines[n] ? [{ col, text: h.lines[n], bold: true, align: h.align }] : [])),
-  }));
+  // Six pairs of name and figure, then the space to sign in.
+  const cols = [50, 72, 36, 30, 54, 42, 54, 42, 60, 42, 46, 118, 112];
+  const sign = cols.length - 1;
+  const title = (text: string): Row => ({ box: true, cells: [{ col: 0, span: cols.length, text, bold: true, align: "center" }] });
   const block = (r: WagesRow, i: number): Row[] => {
-    const v = (col: number, x: number, decimals = 0): Cell[] => (x ? [{ col, text: x, align: "right", decimals }] : []);
-    const days = (col: number, x: number): Cell => ({ col, text: x, align: "right", decimals: 1 });
-    const s = (col: number, text: string | null, align: Cell["align"] = "left", bold = false): Cell[] => (text ? [{ col, text, align, bold }] : []);
+    const money = (x: number): [number | string, number] => [x || "", 0];
+    const days = (x: number): [number | string, number] => [x || "", 1];
+    const text = (x: string | null): [string, number] => [x ?? "", 0];
+    const lines: [string, [number | string, number]][][] = [
+      [["Join On", text(dmy(r.doj))], ["Work", days(r.work)], ["Rate", money(r.rate)], ["ESI", money(r.esiEmployee)], ["Total Amount", [r.gross, 0]], ["Bank", text(r.bankName)]],
+      [["Birth Date", text(dmy(r.dob))], ["Off", days(r.off)], ["Basic + DA", money(r.basicRate)], ["PF", money(r.pfEmployee)], ["Total Deduction", [r.totalDeductions, 0]], ["Account No", text(r.accountNo)]],
+      [["ESI No", text(r.esiIp)], ["Leave", days(r.leave)], ["OT Rate", money(r.otRate)], ["LWF", money(r.lwfEmployee)], ["Net Payable", [r.netPay, 0]], ["Mobile No", text(r.mobile)]],
+      [["PF No", text(pfMember(r.pfNo))], ["Total", days(r.paidDays)], ["Wages", money(r.gross - r.otPay)], ["Advance", money(r.recovery)], ["Loan Balance", money(r.loanBalance)], ["Emp Id", text(r.deviceUserId)]],
+      [["UAN", text(r.uan)], ["OT Min", money(r.otMinutes)], ["OT Amount", money(r.otPay)], ["Other", money(r.otherDeduction)], ["FPF / EPF", text(r.eps || r.pfEmployerEpf ? `${r.eps} / ${r.pfEmployerEpf}` : "")], ["Left Date", text(dmy(r.dol))]],
+    ];
     return [
-      { h: 15.15, valign: "bottom", cells: [{ col: 0, text: i + 1, align: "center" }, ...s(1, r.name.toUpperCase(), "left", true), ...s(2, dmy(r.doj)), ...v(3, r.rate), ...v(6, r.gross - r.otPay), ...v(10, r.gross), ...v(11, r.esiEmployee), ...v(14, r.totalDeductions), ...v(15, r.netPay)] },
-      { cells: [...s(1, r.fatherName && `S/O ${r.fatherName.toUpperCase()}`), ...s(2, r.empCode), ...v(3, r.basicRate, 2), days(4, r.work), ...v(11, r.pfEmployee), ...v(12, r.lwfEmployee), ...v(13, r.otherDeduction), ...s(16, r.bankName, "right")] },
-      { cells: [...s(1, `${(r.designation ?? "").toUpperCase()}${r.deviceUserId ? ` - ${r.deviceUserId}` : ""}`.trim()), ...s(2, r.esiIp), ...v(3, r.otRate, 2), days(4, r.off), ...v(5, r.leave, 1), ...v(11, r.eps), ...s(16, r.accountNo, "right")] },
-      { cells: [...s(1, dmy(r.dob)), ...s(2, pfMember(r.pfNo)), ...v(3, r.otMinutes), days(4, r.paidDays), ...v(6, r.otPay), ...v(11, r.pfEmployerEpf), ...v(13, r.recovery), ...v(14, r.loanBalance)] },
-      { h: 11.15, valign: "top", rule: true, cells: [...s(1, `${r.mobile ?? ""}  ${dmy(r.dol) || "/ /"}`.trim()), ...s(2, r.uan)] },
+      { box: true, cells: [
+        { col: 0, text: `Sr.No ${i + 1}`, bold: true }, { col: 1, text: r.empCode, bold: true }, { col: 2, span: 4, text: r.name.toUpperCase(), bold: true },
+        { col: 6, span: 4, text: r.fatherName ? `S/O  ${r.fatherName.toUpperCase()}` : "", bold: true },
+        { col: 10, span: 2, text: `Designation :-  ${(r.designation ?? "").toUpperCase()}`.trim(), bold: true }, { col: sign, text: "Signature", bold: true, align: "center" },
+      ] },
+      ...lines.map((pairs, n): Row => ({
+        box: true, open: n < lines.length - 1 ? [sign] : [],
+        cells: pairs.flatMap(([label, [v, decimals]], k): Cell[] => [
+          { col: k * 2, text: label },
+          { col: k * 2 + 1, text: v, bold: true, decimals, align: k === 0 || k === 5 ? "left" : "right" },
+        ]),
+      })),
+      { box: true, cells: [] },
     ];
   };
   return {
-    name: "Wages Register", landscape: true, cols, rowHeight: 9.15, fontSize: 6.48, font: "Tahoma", scale: 0.81, margin: { top: 62, bottom: 66 }, page: { row: 2, col: 15, span: 2 },
+    name: "Wages Register", landscape: true, cols, rowHeight: 10.4, fontSize: 7.4, font: "Calibri", scale: 0.67, margin: { top: 16, bottom: 14 },
     header: [
-      { h: 13, cells: [{ col: 0, span: 17, text: o.company.toUpperCase(), size: 8.1, bold: true, align: "center" }] },
-      { cells: [{ col: 0, span: 3, text: "FORM - 1", bold: true }, { col: 5, span: 7, text: o.address.toUpperCase(), bold: true, align: "center" }] },
-      { rule: true, cells: [{ col: 0, span: 3, text: "(Under Payment of Wages Act)", bold: true }, { col: 5, span: 7, text: title, bold: true, align: "center" }, { col: 12, text: "WORKER", bold: true, align: "center" }] },
-      ...heads,
+      title(`Company Name:${o.company.toUpperCase()}`), ...(o.address ? [title(o.address.toUpperCase())] : []),
+      title("FORM - 1 (Under Payment of Wages Act)"),
+      title(`Payment of Salary/Wages Register for the month of ${monthName(o.year, o.month).replace(" ", ", ")}`),
     ],
     blocks: o.rows.map(block),
   };

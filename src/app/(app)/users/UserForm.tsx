@@ -16,7 +16,7 @@ export function UserForm() {
       <div className="field"><label htmlFor="u-pass">{t("users.startingPassword")}</label><input className="input" id="u-pass" name="password" type="text" minLength={8} required /></div>
       <div className="field"><label htmlFor="u-role">{t("users.role")}</label>
         <select className="select" id="u-role" name="role" defaultValue="HR"><option value="HR">{t("users.roleHr")}</option><option value="ADMIN">{t("users.roleAdmin")}</option></select></div>
-      <button className="btn p" disabled={pending} style={{ justifyContent: "center" }}>{pending ? t("users.adding") : t("users.add")}</button>
+      <button className="btn p" disabled={pending} aria-busy={pending} style={{ justifyContent: "center" }}>{pending ? t("users.adding") : t("users.add")}</button>
     </form>
   );
 }

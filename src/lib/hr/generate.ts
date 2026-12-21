@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { syncHrLoans, type LoanSync } from "./loanSync";
 
 /** Main-table employees eligible to be generated into HR's separate table (those with PF/ESI). */
 export const ELIGIBLE_FOR_HR_WHERE: Prisma.EmployeeWhereInput = {
@@ -8,7 +9,7 @@ export const ELIGIBLE_FOR_HR_WHERE: Prisma.EmployeeWhereInput = {
   OR: [{ pfApplicable: true }, { esiApplicable: true }],
 };
 
-export type GenerateResult = {
+export type GenerateResult = LoanSync & {
   created: number;
   skipped: number;
   totalEligible: number;
@@ -16,9 +17,9 @@ export type GenerateResult = {
 
 /**
  * Copy PF/ESI-eligible employees from the main Employee table into HrEmployee (along with
- * their salary structures and open loans). Already-generated employees are skipped so HR edits
+ * their salary structures). Already-generated employees are skipped so HR edits
  * in HrEmployee are never overwritten (except an empty slip language, which is filled from the source), and
- * main tables are never modified.
+ * main tables are never modified. Every run also brings over the admin's loans (see syncHrLoans).
  */
 export async function generateHrEmployees(userId?: number): Promise<GenerateResult> {
   const [eligible, existing] = await Promise.all([
@@ -27,7 +28,6 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
       orderBy: { empCode: "asc" },
       include: {
         salaries: { orderBy: { effectiveFrom: "asc" } },
-        loans: { where: { status: "OPEN" }, orderBy: { createdAt: "asc" } },
       },
     }),
     prisma.hrEmployee.findMany({
@@ -42,7 +42,7 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
   let created = 0;
   let skipped = 0;
 
-  await prisma.$transaction(
+  const loans = await prisma.$transaction(
     async (tx) => {
       const hrBySource = new Map(existing.filter((x) => x.sourceEmployeeId != null).map((x) => [x.sourceEmployeeId!, x]));
       for (const e of eligible) {
@@ -106,32 +106,18 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
           });
         }
 
-        if (e.loans.length > 0) {
-          await tx.hrLoan.createMany({
-            data: e.loans.map((l) => ({
-              hrEmployeeId: hrEmp.id,
-              type: l.type,
-              amount: l.amount,
-              emi: l.emi,
-              startMonth: l.startMonth,
-              balance: l.balance,
-              status: l.status,
-              remarks: l.remarks,
-            })),
-          });
-        }
-
         usedSourceIds.add(e.id);
         usedEmpCodes.add(e.empCode);
         created++;
       }
+      return syncHrLoans(tx);
     },
     { timeout: 60_000 },
   );
 
   if (userId != null) {
-    await audit(userId, "HrEmployee", 0, "CREATE", { generated: created, skipped, totalEligible: eligible.length });
+    await audit(userId, "HrEmployee", 0, "CREATE", { generated: created, skipped, totalEligible: eligible.length, ...loans });
   }
 
-  return { created, skipped, totalEligible: eligible.length };
+  return { created, skipped, totalEligible: eligible.length, ...loans };
 }

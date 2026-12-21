@@ -59,7 +59,7 @@ export function DayRow({ r, date, locked }: { r: DayRowData; date: string; locke
         <form id={fid} onSubmit={keepValues(action)} style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input type="hidden" name="employeeId" value={r.employeeId} /><input type="hidden" name="date" value={date} />
           <input className="input sm" name="remarks" defaultValue={r.remarks} placeholder={t("att.note")} disabled={locked} style={{ width: 96 }} aria-label={t("att.noteFor", { name: r.name })} />
-          <button className="btn sm" disabled={pending || locked}>{pending ? "…" : t("common.save")}</button>
+          <button className="btn sm" disabled={pending || locked} aria-busy={pending}>{pending ? "…" : t("common.save")}</button>
           {s?.ok && <span className="chip" role="status">{t("att.saved")}</span>}
           {s?.error && <span className="chip r" role="alert">{s.error}</span>}
         </form>

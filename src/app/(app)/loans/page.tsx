@@ -1,5 +1,6 @@
+import { Submit } from "@/components/Submit";
 import { revalidatePath } from "next/cache";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope, getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
@@ -89,7 +90,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
                   <td>{l.type === "LOAN" ? t("emp.loan") : t("emp.advance")}</td><td className="t r">{inr(l.amount)}</td><td className="t r">{inr(l.emi)}</td><td>{l.startMonth}{l.skips.length > 0 && <div className="muted" style={{ fontSize: 12 }}>{t("loan.skippedList", { months: l.skips.map((k) => monthIn(lang, Number(k.month.slice(0, 4)), Number(k.month.slice(5, 7)))).join(", ") })}</div>}</td>
                   <td className="t r">{inr(l.repayments.reduce((a, r) => a + r.amount, 0))}</td><td className="t r"><b>{inr(l.balance)}</b></td>
                   <td>{l.status === "OPEN" ? <span className="chip o">{t("emp.open")}</span> : <span className="chip">{t("emp.closed")}</span>}</td>
-                  <td className="r">{l.status === "OPEN" && <form action={closeLoan}><input type="hidden" name="id" value={l.id} /><button className="btn sm danger" title={t("loan.closeTitle")}>{t("loan.close")}</button></form>}</td>
+                  <td className="r">{l.status === "OPEN" && <form action={closeLoan}><input type="hidden" name="id" value={l.id} /><Submit className="btn sm danger" title={t("loan.closeTitle")}>{t("loan.close")}</Submit></form>}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -104,7 +105,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
             <div className="field"><label htmlFor="l-emi">{t("loan.emi")}</label><input className="input" id="l-emi" name="emi" type="number" min={0} placeholder={t("loan.emiHint")} /></div>
             <div className="field"><label htmlFor="l-start">{t("loan.firstMonth")}</label><input className="input" id="l-start" name="startMonth" type="month" defaultValue={thisMonth} required /></div>
             <div className="field"><label htmlFor="l-rem">{t("att.note")}</label><input className="input" id="l-rem" name="remarks" /></div>
-            <button className="btn p" style={{ justifyContent: "center" }}>{t("common.save")}</button>
+            <Submit className="btn p" style={{ justifyContent: "center" }}>{t("common.save")}</Submit>
           </form>
         </section>
       </div>

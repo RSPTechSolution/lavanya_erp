@@ -142,6 +142,7 @@ model Punch {
 
   @@unique([employeeId, timestamp])
   @@index([employeeId, forDate])
+  @@index([timestamp])
 }
 
 model AttendanceDay {
@@ -161,6 +162,8 @@ model AttendanceDay {
   updatedAt      DateTime  @updatedAt
 
   @@unique([employeeId, date])
+  @@index([date])
+  @@index([status])
 }
 
 model Holiday {
@@ -388,6 +391,7 @@ model HrPunch {
 
   @@unique([hrEmployeeId, timestamp])
   @@index([hrEmployeeId, forDate])
+  @@index([timestamp])
 }
 
 model HrAttendanceDay {
@@ -407,6 +411,8 @@ model HrAttendanceDay {
   updatedAt      DateTime   @updatedAt
 
   @@unique([hrEmployeeId, date])
+  @@index([date])
+  @@index([status])
 }
 
 model HrLoan {
@@ -420,6 +426,8 @@ model HrLoan {
   balance    Float
   status     String            @default("OPEN") // OPEN | CLOSED
   remarks    String?
+  /// The admin's loan this one was copied from; empty for a loan HR added itself.
+  sourceLoanId Int?            @unique
   createdAt  DateTime          @default(now())
   repayments HrLoanRepayment[]
   skips      HrLoanSkip[]

@@ -1,3 +1,4 @@
+import { Submit } from "@/components/Submit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -72,7 +73,7 @@ export default async function SettingsPage() {
               <span className="muted" style={{ fontSize: 12 }}>{t("set.slipLangHint")}</span></div>
             <label className="check"><input type="checkbox" name="esi.includeOT" defaultChecked={s["esi.includeOT"] === "true"} /> {t("set.includeOt")}</label>
           </div>
-          <div style={{ marginTop: 18 }}><button className="btn p">{t("set.save")}</button></div>
+          <div style={{ marginTop: 18 }}><Submit className="btn p">{t("set.save")}</Submit></div>
         </form>
       </section>
     </>

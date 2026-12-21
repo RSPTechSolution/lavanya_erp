@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { addDays } from "@/lib/attendance/dates";

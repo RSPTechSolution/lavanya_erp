@@ -52,7 +52,8 @@ describe("salary sheet and slips", () => {
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
     const ws = wb.worksheets[0];
     const values = ws.getSheetValues().flat().map(String);
-    expect(values).toContain("Ravi Kumar");
+    expect(values).toContain("RAVI KUMAR");
+    expect(values).not.toContain("Conveyance"); // nobody has any
     expect(values).toContain("14435");
     expect(values).toContain("TOTAL");
   });

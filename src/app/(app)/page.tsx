@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Submit } from "@/components/Submit";
+import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
@@ -260,7 +261,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {nudge}
           </p>
           <div className="actions">
-            {isHr && headcount === 0 && <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>}
+            {isHr && headcount === 0 && <form action={generateEmployeesAction}><Submit className="btn p">{t("emps.generate")}</Submit></form>}
             {openMpAll > 0 && <Link className="btn p" href="/attendance/exceptions">{openMpAll === 1 ? t("dash.fixOne") : t("dash.fixMany", { n: openMpAll })}</Link>}
             <Link className={`btn${openMpAll || (isHr && headcount === 0) ? "" : " p"}`} href="/payroll">{t("dash.runPayroll")}</Link>
             <Link className="btn" href={`/attendance?date=${today}`}>{t("dash.addAttendance")}</Link>
@@ -368,7 +369,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               isHr ? (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
                   <span>{t("dash.generateNote")}</span>
-                  <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
+                  <form action={generateEmployeesAction}><Submit className="btn p">{t("emps.generate")}</Submit></form>
                 </div>
               ) : (
                 <><Link href="/employees/import">{t("dash.importEmployees")}</Link> {t("dash.fromExcel")}</>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireUser } from "@/lib/session";
 import { getT } from "@/i18n/server";
 import { ymd } from "@/lib/format";

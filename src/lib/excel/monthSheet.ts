@@ -77,18 +77,17 @@ async function writeSheet(year: number, month: number, lang: Lang, workers: Work
   }
   ws.addRow(["Month", `${pad(month)}-${year}`, "", t(lang, "att.sheetHint")]);
   ws.addRow([...HEAD, ...dates.map((d) => d.slice(8))]);
-  ws.getRow(1).font = { bold: true };
-  ws.getRow(2).font = { bold: true, color: { argb: "FFFFFFFF" } };
-  ws.getRow(2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C2620" } };
   for (const p of workers) for (const kind of ["IN", "OUT"] as const) {
     ws.addRow([p.code, p.name.toUpperCase(), kind, ...p.times.map((x) => x?.[kind === "IN" ? "in" : "out"] || null)]);
   }
-  const line = { style: "thin" as const, color: { argb: "FFBFC5C1" } }, edge = { style: "thin" as const, color: { argb: "FF1C2620" } };
-  for (let r = 2; r <= ws.rowCount; r++) for (let c = 1; c <= columns; c++) {
+  // The look of Monthly Performance: Calibri bold in plain black boxes.
+  const thin = { style: "thin" as const };
+  for (let r = 1; r <= ws.rowCount; r++) for (let c = 1; c <= columns; c++) {
     const x = ws.getRow(r).getCell(c);
     x.numFmt = "@";
-    // A darker line under each worker's pair.
-    x.border = { left: line, right: line, top: line, bottom: r % 2 === 0 ? edge : line };
+    x.font = { name: "Calibri", size: 11, bold: true };
+    if (r === 1) continue;
+    x.border = { top: thin, left: thin, bottom: thin, right: thin };
     if (c > 2) x.alignment = { horizontal: "center" };
     if (r > 2 && c >= FIRST_DAY && off[c - FIRST_DAY]) x.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4E7E5" } };
   }

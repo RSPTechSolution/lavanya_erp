@@ -28,7 +28,7 @@ export function SalaryForm({ employeeId, current }: { employeeId: number; curren
         {f("otherAllowance", t("sal.otherAllowance"))}
         {f("otRatePerHour", t("sal.otRate"))}
       </div>
-      <div style={{ marginTop: 16 }}><button className="btn p" disabled={pending}>{pending ? t("common.saving") : t("sal.save")}</button></div>
+      <div style={{ marginTop: 16 }}><button className="btn p" disabled={pending} aria-busy={pending}>{pending ? t("common.saving") : t("sal.save")}</button></div>
     </form>
   );
 }

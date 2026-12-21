@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Submit } from "@/components/Submit";
+import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
@@ -33,7 +34,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         <span className="sp" />
         <form action={runMonth} className="toolbar">
           <input className="input" type="month" name="month" defaultValue={defMonth} required style={{ width: 170 }} aria-label={t("pay.month")} />
-          <button className="btn p">{t("pay.run")}</button>
+          <Submit className="btn p">{t("pay.run")}</Submit>
         </form>
       </div>
       {error && <div className="notice err">{error}</div>}
