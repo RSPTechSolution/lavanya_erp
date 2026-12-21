@@ -1,0 +1,113 @@
+"use server";
+import { processDeviceLogs } from "@/lib/essl/device";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
+import { audit } from "@/lib/audit";
+import { generateHrEmployees } from "@/lib/hr/generate";
+import { employeeSchema, salarySchema } from "@/lib/validation/employee";
+import { getT } from "@/i18n/server";
+
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string } | undefined;
+
+function formToObject(form: FormData) {
+  const o: Record<string, string> = {};
+  for (const [k, v] of form.entries()) if (typeof v === "string") o[k] = v;
+  for (const b of ["pfEsiCovered", "pfApplicable", "esiApplicable", "active"]) o[b] = form.get(b) ? "true" : "false";
+  return o;
+}
+
+export async function generateEmployeesAction() {
+  const user = await requireUser();
+  if (user.role !== "HR") redirect("/employees");
+  const r = await generateHrEmployees(user.id);
+  revalidatePath("/employees");
+  revalidatePath("/");
+  redirect(`/employees?generated=${r.created}&skipped=${r.skipped}&eligible=${r.totalEligible}`);
+}
+
+export async function saveEmployee(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { t } = await getT();
+  const id = form.get("id") ? Number(form.get("id")) : null;
+  const parsed = employeeSchema.safeParse(formToObject(form));
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] = i.message;
+    return { error: t("common.fixFields"), fieldErrors };
+  }
+  const data = parsed.data;
+  if (user.role === "HR") {
+    data.pfEsiCovered = true;
+    const dupe = await prisma.hrEmployee.findFirst({ where: { empCode: data.empCode, NOT: id ? { id } : undefined } });
+    if (dupe) return { error: t("emp.codeUsed", { code: data.empCode, name: dupe.name }), fieldErrors: { empCode: t("emp.alreadyUsed") } };
+    if (data.deviceUserId) {
+      const d = await prisma.hrEmployee.findFirst({ where: { deviceUserId: data.deviceUserId, NOT: id ? { id } : undefined } });
+      if (d) return { error: t("emp.deviceUsed", { id: data.deviceUserId, name: d.name }), fieldErrors: { deviceUserId: t("emp.alreadyUsed") } };
+    }
+    if (id) {
+      const before = await getHrEmployeeForUser(user, id);
+      await prisma.hrEmployee.update({ where: { id }, data });
+      const changes: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(data)) {
+        const b = (before as Record<string, unknown>)[k];
+        if (String(b ?? "") !== String(v ?? "")) changes[k] = { from: b, to: v };
+      }
+      await audit(user.id, "HrEmployee", id, "UPDATE", changes);
+      revalidatePath(`/employees/${id}`);
+      revalidatePath("/employees");
+      return { ok: t("common.saved") };
+    }
+    const e = await prisma.hrEmployee.create({ data });
+    await audit(user.id, "HrEmployee", e.id, "CREATE", data);
+    revalidatePath("/employees");
+    redirect(`/employees/${e.id}?tab=salary`);
+  }
+
+  const dupe = await prisma.employee.findFirst({ where: { empCode: data.empCode, NOT: id ? { id } : undefined } });
+  if (dupe) return { error: t("emp.codeUsed", { code: data.empCode, name: dupe.name }), fieldErrors: { empCode: t("emp.alreadyUsed") } };
+  if (data.deviceUserId) {
+    const d = await prisma.employee.findFirst({ where: { deviceUserId: data.deviceUserId, NOT: id ? { id } : undefined } });
+    if (d) return { error: t("emp.deviceUsed", { id: data.deviceUserId, name: d.name }), fieldErrors: { deviceUserId: t("emp.alreadyUsed") } };
+  }
+  if (id) {
+    const before = await getEmployeeForUser(user, id);
+    await prisma.employee.update({ where: { id }, data });
+    const changes: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(data)) {
+      const b = (before as Record<string, unknown>)[k];
+      if (String(b ?? "") !== String(v ?? "")) changes[k] = { from: b, to: v };
+    }
+    await audit(user.id, "Employee", id, "UPDATE", changes);
+    // punches the machine sent for this ID before it was linked are applied now
+    if (data.deviceUserId) await processDeviceLogs({ pins: [data.deviceUserId] });
+    revalidatePath(`/employees/${id}`);
+    return { ok: t("common.saved") };
+  }
+  const e = await prisma.employee.create({ data });
+  await audit(user.id, "Employee", e.id, "CREATE", data);
+  if (data.deviceUserId) await processDeviceLogs({ pins: [data.deviceUserId] });
+  redirect(`/employees/${e.id}?tab=salary`);
+}
+
+export async function saveSalaryStructure(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { t } = await getT();
+  const employeeId = Number(form.get("employeeId"));
+  const parsed = salarySchema.safeParse(Object.fromEntries(form.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (user.role === "HR") {
+    await getHrEmployeeForUser(user, employeeId);
+    const s = await prisma.hrSalaryStructure.create({ data: { hrEmployeeId: employeeId, ...parsed.data } });
+    await audit(user.id, "HrSalaryStructure", s.id, "CREATE", { hrEmployeeId: employeeId, ...parsed.data });
+    revalidatePath(`/employees/${employeeId}`);
+    return { ok: t("emp.salarySaved") };
+  }
+  await getEmployeeForUser(user, employeeId);
+  const s = await prisma.salaryStructure.create({ data: { employeeId, ...parsed.data } });
+  await audit(user.id, "SalaryStructure", s.id, "CREATE", { employeeId, ...parsed.data });
+  revalidatePath(`/employees/${employeeId}`);
+  return { ok: t("emp.salarySaved") };
+}

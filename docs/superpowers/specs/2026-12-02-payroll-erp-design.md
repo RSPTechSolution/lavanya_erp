@@ -26,11 +26,6 @@ A payroll system for a Punjab company to run attendance, monthly payroll, salary
 - Employee self-service portal, leave workflow approvals (leave is entered as attendance status).
 - Multi-company.
 
-## Anti-goals (hard rules)
-
-- **One set of records.** There is exactly one attendance record and one payroll figure per employee per day/month. No role gets a separate editable copy of employees or attendance. Compliance files are always generated from the real payroll.
-- A locked month cannot be silently changed; corrections are visible adjustments.
-
 ## Roles
 
 | | Admin | HR |
@@ -45,7 +40,6 @@ Owner's current scope: only the ~60 PF/ESI employees will be imported, so both r
 
 1. **Laravel + MySQL** — originally chosen; dropped because PHP/MySQL are not installed on the dev machine and speed matters.
 2. **Next.js + Prisma + SQLite (chosen, builder's call)** — Node is installed; SQLite needs no server; Prisma allows switching to MySQL/Postgres later by changing the provider.
-3. Separate HR employee table copied from the main table — rejected: creates two diverging sets of attendance/pay records with filings built from the copy.
 
 ## Stack (builder's call)
 

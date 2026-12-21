@@ -1,0 +1,510 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  HR
+}
+
+enum PunchSource {
+  DEVICE
+  MANUAL
+}
+
+enum DayStatus {
+  P
+  A
+  HD
+  L
+  WO
+  H
+  MP
+}
+
+enum LoanType {
+  LOAN
+  ADVANCE
+}
+
+enum RunStatus {
+  DRAFT
+  FINAL
+  LOCKED
+}
+
+model User {
+  id                 Int        @id @default(autoincrement())
+  name               String
+  username           String     @unique
+  passwordHash       String
+  role               Role       @default(HR)
+  active             Boolean    @default(true)
+  mustChangePassword Boolean    @default(false)
+  email              String?
+  mobile             String?
+  designation        String?
+  /// Profile photo, resized in the browser to a small square before upload.
+  photo              Bytes?
+  photoType          String?
+  photoAt            DateTime?
+  /// Screen language: en, hi or pa. Empty = Settings ui.language.
+  language           String?
+  createdAt          DateTime   @default(now())
+  auditLogs          AuditLog[]
+}
+
+model Shift {
+  id            Int        @id @default(autoincrement())
+  name          String     @unique
+  start         String // "09:00"
+  end           String // "17:00"
+  fullDayHours  Float      @default(8)
+  halfDayHours  Float      @default(4)
+  graceMinutes  Int        @default(15)
+  otAllowed     Boolean    @default(false)
+  otAfterHours  Float        @default(8)
+  breakMinutes  Int          @default(30) // unpaid break taken out of the day's hours
+  employees     Employee[]
+  hrEmployees   HrEmployee[]
+}
+
+model Employee {
+  id            Int               @id @default(autoincrement())
+  empCode       String            @unique
+  name          String
+  fatherName    String?
+  dob           DateTime?
+  gender        String?
+  doj           DateTime?
+  dol           DateTime?
+  department    String?
+  designation   String?
+  mobile        String?
+  address       String?
+  bankName      String?
+  accountNo     String?
+  ifsc          String?
+  pan           String?
+  aadhaar       String?
+  uan           String?
+  pfNo          String?
+  esiIp         String?
+  pfEsiCovered  Boolean           @default(true)
+  pfApplicable  Boolean           @default(true)
+  esiApplicable Boolean           @default(true)
+  active        Boolean           @default(true)
+  deviceUserId  String?           @unique
+  /// Salary slip language: en, hi or pa. Empty = Settings slip.language.
+  slipLanguage  String?
+  shiftId       Int?
+  shift         Shift?            @relation(fields: [shiftId], references: [id])
+  salaries      SalaryStructure[]
+  punches       Punch[]
+  days          AttendanceDay[]
+  loans         Loan[]
+  payslips      Payslip[]
+  hrEmployee    HrEmployee?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+}
+
+model SalaryStructure {
+  id             Int      @id @default(autoincrement())
+  employeeId     Int
+  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  effectiveFrom  DateTime
+  basic          Float    @default(0)
+  da             Float    @default(0)
+  hra            Float    @default(0)
+  conveyance     Float    @default(0)
+  otherAllowance Float    @default(0)
+  otRatePerHour  Float    @default(0)
+  createdAt      DateTime @default(now())
+}
+
+model Punch {
+  id           Int         @id @default(autoincrement())
+  employeeId   Int
+  employee     Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  timestamp    DateTime
+  source       PunchSource
+  deviceSerial String?
+  createdBy    Int?
+  /// Times typed by hand carry the day they were typed for, so a night-shift window never moves them.
+  forDate      String?
+  createdAt    DateTime    @default(now())
+
+  @@unique([employeeId, timestamp])
+  @@index([employeeId, forDate])
+}
+
+model AttendanceDay {
+  id             Int       @id @default(autoincrement())
+  employeeId     Int
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date           String // "2026-12-02"
+  inTime         DateTime?
+  outTime        DateTime?
+  workedMinutes  Int       @default(0)
+  lateMinutes    Int       @default(0)
+  otMinutes      Int       @default(0)
+  status         DayStatus
+  remarks        String?
+  manualOverride Boolean   @default(false)
+  editedBy       Int?
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([employeeId, date])
+}
+
+model Holiday {
+  id   Int    @id @default(autoincrement())
+  date String @unique
+  name String
+}
+
+model Loan {
+  id         Int             @id @default(autoincrement())
+  employeeId Int
+  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  type       LoanType
+  amount     Float
+  emi        Float
+  startMonth String // "2026-12"
+  balance    Float
+  status     String          @default("OPEN") // OPEN | CLOSED
+  remarks    String?
+  createdAt  DateTime        @default(now())
+  repayments LoanRepayment[]
+  skips      LoanSkip[]
+}
+
+model LoanRepayment {
+  id           Int        @id @default(autoincrement())
+  loanId       Int
+  loan         Loan       @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  payrollRunId Int
+  run          PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  amount       Float
+}
+
+model PayrollRun {
+  id         Int             @id @default(autoincrement())
+  year       Int
+  month      Int
+  status     RunStatus       @default(DRAFT)
+  createdBy  Int?
+  createdAt  DateTime        @default(now())
+  finalizedAt DateTime?
+  payslips   Payslip[]
+  repayments LoanRepayment[]
+
+  @@unique([year, month])
+}
+
+model Payslip {
+  id                Int        @id @default(autoincrement())
+  runId             Int
+  run               PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  employeeId        Int
+  employee          Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  daysInMonth       Int
+  paidDays          Float
+  ncpDays           Float
+  basic             Int
+  da                Int
+  hra               Int
+  conveyance        Int
+  otherAllowance    Int
+  otPay             Int
+  gross             Int
+  pfWage            Int
+  esiWage           Int
+  pfEmployee        Int
+  eps               Int
+  pfEmployerEpf     Int
+  esiEmployee       Int
+  esiEmployer       Int
+  lwfEmployee       Int
+  lwfEmployer       Int
+  loanDeduction     Int
+  advanceDeduction  Int
+  otherDeduction    Int
+  totalDeductions   Int
+  netPay            Int
+  warnings          String     @default("")
+
+  @@unique([runId, employeeId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model Device {
+  id       Int       @id @default(autoincrement())
+  serial   String    @unique
+  name     String?
+  enabled  Boolean   @default(false)
+  lastSeen DateTime?
+  unmappedPins String @default("")
+  attlogStamp  String    @default("None") // last ATTLOG stamp the device reported; sent back so it does not resend everything
+  operlogStamp String    @default("None")
+  info         String    @default("") // firmware details from the handshake
+  lastPunchAt  DateTime? // device-clock time of the newest punch it sent
+  clockOffset  Int? // minutes the device clock is ahead (+) or behind (-) this PC, from real-time punches
+}
+
+/// Every attendance line a device sends, kept as received. Lines become Punches once the device
+/// is switched on and the user ID belongs to an employee; until then they wait here.
+model DeviceLog {
+  id          Int       @id @default(autoincrement())
+  serial      String
+  pin         String
+  timestamp   String // device local time, "YYYY-MM-DD HH:MM:SS"
+  status      String    @default("")
+  verify      String    @default("")
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  employeeId  Int?
+
+  @@unique([serial, pin, timestamp])
+  @@index([processedAt])
+  @@index([pin])
+}
+
+/// Users enrolled on a device, as the device reports them.
+model DeviceUser {
+  id        Int      @id @default(autoincrement())
+  serial    String
+  pin       String
+  name      String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@unique([serial, pin])
+}
+
+/// Commands waiting for a device to collect on its next poll.
+model DeviceCommand {
+  id        Int       @id @default(autoincrement())
+  serial    String
+  command   String
+  label     String    @default("")
+  status    String    @default("QUEUED") // QUEUED | SENT | DONE | FAILED
+  result    String?
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  doneAt    DateTime?
+
+  @@index([serial, status])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
+  entity    String
+  entityId  Int
+  action    String
+  changes   String
+  createdAt DateTime @default(now())
+}
+
+/// Separate employee table for HR, generated from PF/ESI-eligible main employees.
+/// Edits here never modify main Employee, SalaryStructure, AttendanceDay, Loan, or PayrollRun tables.
+model HrEmployee {
+  id               Int                 @id @default(autoincrement())
+  sourceEmployeeId Int?                @unique
+  sourceEmployee   Employee?           @relation(fields: [sourceEmployeeId], references: [id], onDelete: SetNull)
+  empCode          String              @unique
+  name             String
+  fatherName       String?
+  dob              DateTime?
+  gender           String?
+  doj              DateTime?
+  dol              DateTime?
+  department       String?
+  designation      String?
+  mobile           String?
+  address          String?
+  bankName         String?
+  accountNo        String?
+  ifsc             String?
+  pan              String?
+  aadhaar          String?
+  uan              String?
+  pfNo             String?
+  esiIp            String?
+  pfEsiCovered     Boolean             @default(true)
+  pfApplicable     Boolean             @default(true)
+  esiApplicable    Boolean             @default(true)
+  active           Boolean             @default(true)
+  deviceUserId     String?             @unique
+  /// Salary slip language: en, hi or pa. Empty = Settings slip.language.
+  slipLanguage     String?
+  shiftId          Int?
+  shift            Shift?              @relation(fields: [shiftId], references: [id])
+  salaries         HrSalaryStructure[]
+  punches          HrPunch[]
+  days             HrAttendanceDay[]
+  loans            HrLoan[]
+  payslips         HrPayslip[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
+
+model HrSalaryStructure {
+  id             Int        @id @default(autoincrement())
+  hrEmployeeId   Int
+  hrEmployee     HrEmployee @relation(fields: [hrEmployeeId], references: [id], onDelete: Cascade)
+  effectiveFrom  DateTime
+  basic          Float      @default(0)
+  da             Float      @default(0)
+  hra            Float      @default(0)
+  conveyance     Float      @default(0)
+  otherAllowance Float      @default(0)
+  otRatePerHour  Float      @default(0)
+  createdAt      DateTime   @default(now())
+}
+
+model HrPunch {
+  id           Int         @id @default(autoincrement())
+  hrEmployeeId Int
+  hrEmployee   HrEmployee  @relation(fields: [hrEmployeeId], references: [id], onDelete: Cascade)
+  timestamp    DateTime
+  source       PunchSource
+  deviceSerial String?
+  createdBy    Int?
+  /// Times typed by hand carry the day they were typed for, so a night-shift window never moves them.
+  forDate      String?
+  createdAt    DateTime    @default(now())
+
+  @@unique([hrEmployeeId, timestamp])
+  @@index([hrEmployeeId, forDate])
+}
+
+model HrAttendanceDay {
+  id             Int        @id @default(autoincrement())
+  hrEmployeeId   Int
+  hrEmployee     HrEmployee @relation(fields: [hrEmployeeId], references: [id], onDelete: Cascade)
+  date           String // "2026-12-02"
+  inTime         DateTime?
+  outTime        DateTime?
+  workedMinutes  Int        @default(0)
+  lateMinutes    Int        @default(0)
+  otMinutes      Int        @default(0)
+  status         DayStatus
+  remarks        String?
+  manualOverride Boolean    @default(false)
+  editedBy       Int?
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([hrEmployeeId, date])
+}
+
+model HrLoan {
+  id         Int               @id @default(autoincrement())
+  hrEmployeeId Int
+  hrEmployee HrEmployee        @relation(fields: [hrEmployeeId], references: [id], onDelete: Cascade)
+  type       LoanType
+  amount     Float
+  emi        Float
+  startMonth String // "2026-12"
+  balance    Float
+  status     String            @default("OPEN") // OPEN | CLOSED
+  remarks    String?
+  createdAt  DateTime          @default(now())
+  repayments HrLoanRepayment[]
+  skips      HrLoanSkip[]
+}
+
+model HrLoanRepayment {
+  id             Int          @id @default(autoincrement())
+  loanId         Int
+  loan           HrLoan       @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  hrPayrollRunId Int
+  run            HrPayrollRun @relation(fields: [hrPayrollRunId], references: [id], onDelete: Cascade)
+  amount         Float
+}
+
+model HrPayrollRun {
+  id          Int               @id @default(autoincrement())
+  year        Int
+  month       Int
+  status      RunStatus         @default(DRAFT)
+  createdBy   Int?
+  createdAt   DateTime          @default(now())
+  finalizedAt DateTime?
+  payslips    HrPayslip[]
+  repayments  HrLoanRepayment[]
+
+  @@unique([year, month])
+}
+
+model HrPayslip {
+  id               Int          @id @default(autoincrement())
+  runId            Int
+  run              HrPayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  hrEmployeeId     Int
+  hrEmployee       HrEmployee   @relation(fields: [hrEmployeeId], references: [id], onDelete: Cascade)
+  daysInMonth      Int
+  paidDays         Float
+  ncpDays          Float
+  basic            Int
+  da               Int
+  hra              Int
+  conveyance       Int
+  otherAllowance   Int
+  otPay            Int
+  gross            Int
+  pfWage           Int
+  esiWage          Int
+  pfEmployee       Int
+  eps              Int
+  pfEmployerEpf    Int
+  esiEmployee      Int
+  esiEmployer      Int
+  lwfEmployee      Int
+  lwfEmployer      Int
+  loanDeduction    Int
+  advanceDeduction Int
+  otherDeduction   Int
+  totalDeductions  Int
+  netPay           Int
+  warnings         String       @default("")
+
+  @@unique([runId, hrEmployeeId])
+}
+
+/// One loan's EMI not deducted in one month ("2026-12"). The balance is untouched, so the loan runs a month longer.
+model LoanSkip {
+  id        Int      @id @default(autoincrement())
+  loanId    Int
+  loan      Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  month     String
+  reason    String?
+  createdBy Int?
+  createdAt DateTime @default(now())
+
+  @@unique([loanId, month])
+}
+
+/// One loan's EMI not deducted in one month ("2026-12"). The balance is untouched, so the loan runs a month longer.
+model HrLoanSkip {
+  id        Int      @id @default(autoincrement())
+  loanId    Int
+  loan      HrLoan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  month     String
+  reason    String?
+  createdBy Int?
+  createdAt DateTime @default(now())
+
+  @@unique([loanId, month])
+}

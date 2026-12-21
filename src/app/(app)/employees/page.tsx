@@ -1,0 +1,131 @@
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { employeeScope } from "@/lib/access";
+import { Icon } from "@/components/Icon";
+import { generateEmployeesAction } from "./actions";
+import { getT } from "@/i18n/server";
+
+export default async function EmployeesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; show?: string; generated?: string; skipped?: string; eligible?: string }>;
+}) {
+  const user = await requireUser();
+  const { t } = await getT();
+  const { q = "", show = "active", generated, skipped, eligible } = await searchParams;
+  const isHr = user.role === "HR";
+
+  const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
+  const searchFilter = q ? { OR: [{ name: { contains: q } }, { empCode: { contains: q } }, { department: { contains: q } }] } : {};
+
+  const [employees, counts] = isHr
+    ? await Promise.all([
+        prisma.hrEmployee.findMany({
+          where: { ...statusFilter, ...searchFilter },
+          orderBy: { empCode: "asc" },
+          include: { salaries: { orderBy: { effectiveFrom: "desc" }, take: 1 } },
+        }),
+        prisma.hrEmployee.groupBy({ by: ["active"], _count: true }),
+      ])
+    : await Promise.all([
+        prisma.employee.findMany({
+          where: { ...employeeScope(user), ...statusFilter, ...searchFilter },
+          orderBy: { empCode: "asc" },
+          include: { salaries: { orderBy: { effectiveFrom: "desc" }, take: 1 } },
+        }),
+        prisma.employee.groupBy({ by: ["active"], where: employeeScope(user), _count: true }),
+      ]);
+
+  const active = counts.find((c) => c.active)?._count ?? 0;
+  const left = counts.find((c) => !c.active)?._count ?? 0;
+  const missing = employees.filter((e) => e.pfApplicable && !e.uan).length;
+  const genCount = generated !== undefined ? Number(generated) : null;
+  const skipCount = skipped !== undefined ? Number(skipped) : 0;
+  const eligCount = eligible !== undefined ? Number(eligible) : 0;
+
+  return (
+    <>
+      <div className="ph-head">
+        <div>
+          <h1>{t("nav.employees")}</h1>
+          <div className="sub">{isHr ? t("emps.subHr") : t("emps.subAll")} · {t("emps.activeCount", { n: active })}</div>
+        </div>
+        <span className="sp" />
+        <a className="btn" href="/api/employees/template">{t("emps.template")}</a>
+        <Link className="btn" href="/employees/import">{t("emps.import")}</Link>
+        <a className="btn" href="/api/employees/export">{t("emps.export")}</a>
+        {isHr ? (
+          <>
+            <Link className="btn" href="/employees/new">{t("emp.add")}</Link>
+            <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
+          </>
+        ) : (
+          <Link className="btn p" href="/employees/new">{t("emp.add")}</Link>
+        )}
+      </div>
+      {isHr && genCount !== null && !isNaN(genCount) && (
+        <div className={`notice ${genCount > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
+          {eligCount === 0
+            ? t("emps.noneEligible")
+            : genCount > 0
+              ? `${t("emps.generated", { n: genCount })}${skipCount ? ` ${t("emps.keptSome", { n: skipCount })}` : ""}`
+              : t("emps.allThere", { n: eligCount })}
+        </div>
+      )}
+      <section className="panel">
+        <div className="panel-h">
+          <form className="toolbar" style={{ flex: 1 }}>
+            <div style={{ position: "relative", width: 300 }}>
+              <span style={{ position: "absolute", left: 11, top: 10, color: "var(--s4)" }}><Icon name="search" size={16} /></span>
+              <input className="input" name="q" defaultValue={q} placeholder={t("emps.search")} style={{ paddingLeft: 34 }} />
+              <input type="hidden" name="show" value={show} />
+            </div>
+            <div className="seg">
+              <Link className={show === "active" ? "on" : ""} href={`?show=active&q=${encodeURIComponent(q)}`}>{t("emps.active")} {active}</Link>
+              <Link className={show === "left" ? "on" : ""} href={`?show=left&q=${encodeURIComponent(q)}`}>{t("emps.left")} {left}</Link>
+              <Link className={show === "all" ? "on" : ""} href={`?show=all&q=${encodeURIComponent(q)}`}>{t("emps.all")}</Link>
+            </div>
+          </form>
+          {missing > 0 && <span className="chip o">{t("emps.missingUan", { n: missing })}</span>}
+        </div>
+        {employees.length === 0 ? (
+          <div className="empty">
+            <b>{q ? t("emps.noMatch") : isHr ? t("emps.noneHr") : t("emps.none")}</b>
+            {q ? (
+              t("emps.tryShorter")
+            ) : isHr ? (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
+                <span>{t("emps.generateHint")}</span>
+                <form action={generateEmployeesAction}><button className="btn p">{t("emps.generate")}</button></form>
+              </div>
+            ) : (
+              t("emps.addOrImport")
+            )}
+          </div>
+        ) : (
+          <div className="tbl-wrap"><table className="tbl">
+            <thead><tr><th>{t("emps.code")}</th><th>{t("emps.name")}</th><th>{t("emp.department")}</th><th>{t("profile.designation")}</th><th>UAN</th><th>ESI IP</th><th className="r">{t("emps.grossMonth")}</th><th>PF/ESI</th></tr></thead>
+            <tbody>
+              {employees.map((e) => {
+                const s = e.salaries[0];
+                const gross = s ? s.basic + s.da + s.hra + s.conveyance + s.otherAllowance : 0;
+                return (
+                  <tr key={e.id}>
+                    <td><span className="code">{e.empCode}</span></td>
+                    <td><Link className="row-link" href={`/employees/${e.id}`}>{e.name}</Link>{!e.active && <span className="chip g" style={{ marginLeft: 8 }}>{t("emps.left")}</span>}</td>
+                    <td>{e.department ?? "—"}</td><td>{e.designation ?? "—"}</td>
+                    <td className="t">{e.uan ?? (!e.pfEsiCovered ? "—" : <span className="chip o">{t("emps.missing")}</span>)}</td>
+                    <td className="t">{e.esiIp ?? "—"}</td>
+                    <td className="t r">{gross ? "₹" + gross.toLocaleString("en-IN") : <span className="chip y">{t("emps.noSalary")}</span>}</td>
+                    <td>{e.pfEsiCovered ? <span className="chip">{t("emps.covered")}</span> : <span className="chip g">{t("emps.notCovered")}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table></div>
+        )}
+      </section>
+    </>
+  );
+}
