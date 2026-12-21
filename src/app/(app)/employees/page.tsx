@@ -9,11 +9,11 @@ import { getT } from "@/i18n/server";
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; show?: string; generated?: string; skipped?: string; eligible?: string }>;
+  searchParams: Promise<{ q?: string; show?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
 }) {
   const user = await requireUser();
   const { t } = await getT();
-  const { q = "", show = "active", generated, skipped, eligible } = await searchParams;
+  const { q = "", show = "active", generated, skipped, eligible, loans, closed, check } = await searchParams;
   const isHr = user.role === "HR";
 
   const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
@@ -42,6 +42,8 @@ export default async function EmployeesPage({
   const missing = employees.filter((e) => e.pfApplicable && !e.uan).length;
   const genCount = generated !== undefined ? Number(generated) : null;
   const skipCount = skipped !== undefined ? Number(skipped) : 0;
+  const loansAdded = Number(loans) || 0;
+  const loansClosed = Number(closed) || 0;
   const eligCount = eligible !== undefined ? Number(eligible) : 0;
 
   return (
@@ -65,14 +67,17 @@ export default async function EmployeesPage({
         )}
       </div>
       {isHr && genCount !== null && !isNaN(genCount) && (
-        <div className={`notice ${genCount > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
+        <div className={`notice ${genCount > 0 || loansAdded > 0 || loansClosed > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
           {eligCount === 0
             ? t("emps.noneEligible")
             : genCount > 0
               ? `${t("emps.generated", { n: genCount })}${skipCount ? ` ${t("emps.keptSome", { n: skipCount })}` : ""}`
               : t("emps.allThere", { n: eligCount })}
+          {loansAdded > 0 && ` ${t("emps.loansAdded", { n: loansAdded })}`}
+          {loansClosed > 0 && ` ${t("emps.loansClosed", { n: loansClosed })}`}
         </div>
       )}
+      {isHr && genCount !== null && check && <div className="notice warn">{t("emps.loansCheck", { codes: check })} <Link className="row-link" href="/loans">{t("nav.loans")}</Link></div>}
       <section className="panel">
         <div className="panel-h">
           <form className="toolbar" style={{ flex: 1 }}>

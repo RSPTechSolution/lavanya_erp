@@ -420,6 +420,8 @@ model HrLoan {
   balance    Float
   status     String            @default("OPEN") // OPEN | CLOSED
   remarks    String?
+  /// The admin's loan this one was copied from; empty for a loan HR added itself.
+  sourceLoanId Int?            @unique
   createdAt  DateTime          @default(now())
   repayments HrLoanRepayment[]
   skips      HrLoanSkip[]

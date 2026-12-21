@@ -24,8 +24,9 @@ export async function generateEmployeesAction() {
   if (user.role !== "HR") redirect("/employees");
   const r = await generateHrEmployees(user.id);
   revalidatePath("/employees");
+  revalidatePath("/loans");
   revalidatePath("/");
-  redirect(`/employees?generated=${r.created}&skipped=${r.skipped}&eligible=${r.totalEligible}`);
+  redirect(`/employees?generated=${r.created}&skipped=${r.skipped}&eligible=${r.totalEligible}&loans=${r.loansAdded}&closed=${r.loansClosed}&check=${encodeURIComponent(r.loansToCheck.join(", "))}`);
 }
 
 export async function saveEmployee(_: FormState, form: FormData): Promise<FormState> {
