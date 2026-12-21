@@ -210,7 +210,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     monthOver ? (run ? t("dash.draftReady") : t("dash.readyToRun")) : t("dash.after", { date: `${mEnd.getDate()} ${short(wm.month - 1)}` }),
     run && run.status !== "DRAFT" ? t("dash.done") : t("dash.slipsLoans"),
     t("dash.forWorkers"),
-    t("dash.admin"),
+    isHr ? "HR" : t("dash.admin"),
   ];
   const stageLine = stage >= 6 ? t("dash.lockedLine") : t("dash.stepLine", { n: stage + 1, what: t(STEPS[stage]) });
   const nudge = openMpAll
