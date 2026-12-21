@@ -1,6 +1,6 @@
-import ExcelJS from "exceljs";
 import { t, monthIn, type MsgKey } from "@/i18n";
 import type { Lang } from "@/i18n/langs";
+import { gridToXlsx, type Cell, type Grid, type Row } from "./grid";
 
 export type SheetRow = {
   empCode: string; name: string; department?: string | null; designation?: string | null;
@@ -19,24 +19,36 @@ const COLS: [keyof SheetRow, MsgKey][] = [
 ];
 const MONEY = new Set<keyof SheetRow>(["basic", "da", "hra", "conveyance", "otherAllowance", "otPay", "gross", "pfEmployee", "esiEmployee", "lwfEmployee", "loanDeduction", "advanceDeduction", "otherDeduction", "totalDeductions", "netPay"]);
 
-export async function buildSalarySheet(meta: { company: string; year: number; month: number; lang: Lang }, rows: SheetRow[]): Promise<Buffer> {
+/** Width of each column against a money column. */
+const WIDE: Partial<Record<keyof SheetRow, number>> = { empCode: 1.1, name: 3.4, department: 1.8, uan: 2, esiIp: 1.8, paidDays: 1.2, bankName: 3, accountNo: 2.6, ifsc: 2 };
+
+type Meta = { company: string; year: number; month: number; lang: Lang };
+export const buildSalarySheet = (meta: Meta, rows: SheetRow[]): Promise<Buffer> => gridToXlsx(salaryGrid(meta, rows));
+
+/** One boxed line per worker, in the look of Monthly Performance. A column nobody has a figure in is left out. */
+export function salaryGrid(meta: Meta, rows: SheetRow[]): Grid {
   const { lang } = meta;
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet(t(lang, "reports.salarySheet"), { views: [{ state: "frozen", ySplit: 3, xSplit: 2 }] });
-  ws.addRow([t(lang, "reports.salaryTitle", { company: meta.company, month: monthIn(lang, meta.year, meta.month) })]).font = { bold: true, size: 14 };
-  ws.addRow([]);
-  const h = ws.addRow(COLS.map(([, l]) => t(lang, l)));
-  h.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1C2620" } };
-  for (const r of rows) ws.addRow(COLS.map(([k]) => r[k] ?? ""));
-  const total = ws.addRow(COLS.map(([k], i) => (i === 1 ? t(lang, "reports.total") : MONEY.has(k) ? rows.reduce((sum, r) => sum + (r[k] as number), 0) : "")));
-  total.font = { bold: true };
-  total.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEEF0EE" } };
-  COLS.forEach(([k], i) => {
-    const c = ws.getColumn(i + 1);
-    c.width = k === "name" ? 24 : 12;
-    if (MONEY.has(k)) c.numFmt = "#,##,##0";
-    if (k === "uan" || k === "accountNo" || k === "esiIp") c.numFmt = "@";
+  const keep = new Set<keyof SheetRow>(["empCode", "name", "paidDays", "gross", "totalDeductions", "netPay"]);
+  const shown = COLS.filter(([k]) => keep.has(k) || rows.some((r) => r[k]));
+  const width = shown.map(([k]) => WIDE[k] ?? 1.35);
+  const unit = 812 / width.reduce((a, b) => a + b, 0);
+  const line = (cell: (k: keyof SheetRow, label: MsgKey) => string | number): Row => ({
+    box: true,
+    cells: shown.map(([k, label], col): Cell => {
+      const text = cell(k, label);
+      return { col, text, bold: true, align: MONEY.has(k) || k === "paidDays" ? "right" : "left", decimals: k === "paidDays" ? 1 : 0 };
+    }),
   });
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return {
+    name: t(lang, "reports.salarySheet"), landscape: true, cols: width.map((w) => w * unit), rowHeight: 10.4, fontSize: 6.93, font: "Calibri", scale: 0.63, margin: { top: 16, bottom: 14 },
+    header: [
+      { box: true, cells: [{ col: 0, span: shown.length, text: t(lang, "reports.salaryTitle", { company: meta.company.toUpperCase(), month: monthIn(lang, meta.year, meta.month) }), bold: true, align: "center" }] },
+      { box: true, cells: [] },
+      line((_, label) => t(lang, label)),
+    ],
+    blocks: [
+      ...rows.map((r) => [line((k) => { const v = r[k]; return k === "name" ? r.name.toUpperCase() : v === 0 && !keep.has(k) ? "" : v ?? ""; })]),
+      [line((k) => (k === "name" ? t(lang, "reports.total") : MONEY.has(k) ? rows.reduce((sum, r) => sum + (r[k] as number), 0) : ""))],
+    ],
+  };
 }

@@ -101,7 +101,7 @@ a { color: inherit; }
 .who button:hover { color: #fff; }
 .main { padding: 24px 30px 40px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .main > * { animation: rise .18s ease-out both; }
-@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+@keyframes rise { from { opacity: .6; transform: translateY(4px); } }
 
 /* ---------- header ---------- */
 .ph-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
