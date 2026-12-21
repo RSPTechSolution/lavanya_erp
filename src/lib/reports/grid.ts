@@ -7,8 +7,8 @@ import { registerFonts, systemFont, drawText, textWidth } from "./pdfText";
  * `label` is a word at the cell's left with `text` at its right. `clip` cuts long text at the next filled cell instead of shrinking it.
  */
 export type Cell = { col: number; text: string | number; span?: number; bold?: boolean; align?: "left" | "center" | "right"; decimals?: number; size?: number; label?: string; clip?: boolean };
-/** `box` draws every column's borders; `rule` draws one line under the row. */
-export type Row = { cells: Cell[]; h?: number; box?: boolean; rule?: boolean };
+/** `box` draws every column's borders; `rule` draws one line under the row. A row taller than `rowHeight` keeps its text in the middle, or as `valign` says. */
+export type Row = { cells: Cell[]; h?: number; box?: boolean; rule?: boolean; valign?: "top" | "bottom" };
 /**
  * A printed sheet as rows of cells, drawn alike by the Excel and the PDF writer.
  * Sizes are in points on paper. Excel holds them divided by `scale` and prints at that scale, as the originals do. `header` repeats on every page; a block is never split between pages.
@@ -39,6 +39,10 @@ export function roomFor(g: Grid, row: Row, c: Cell): number {
   return g.cols.slice(from, to).reduce((a, b) => a + b, 0) - 2 * PAD;
 }
 
+/** The heading rows of a page, with its number where the sheet has one. */
+const headerOf = (g: Grid, page: number): Row[] =>
+  g.header.map((r, i) => (g.page?.row === i ? { ...r, cells: [...r.cells, { col: g.page.col, span: g.page.span, text: `Page: ${page + 1}`, bold: true, align: "right" }] } : r));
+
 /** Whole blocks per page. */
 export function paginate(g: Grid): Row[][][] {
   const room = pageSize(g).h - g.margin.top - g.margin.bottom - heightOf(g, g.header);
@@ -56,19 +60,14 @@ export function paginate(g: Grid): Row[][][] {
 export async function gridToXlsx(g: Grid): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(g.name, {
-    views: [{ state: "frozen", ySplit: g.header.length, showGridLines: false }],
+    views: [g.page ? { showGridLines: false } : { state: "frozen", ySplit: g.header.length, showGridLines: false }],
     pageSetup: {
-      paperSize: 9, orientation: g.landscape ? "landscape" : "portrait", scale: Math.round(g.scale * 100), horizontalCentered: true,
-      margins: { left: 0.17, right: 0.17, top: g.margin.top / 72, bottom: g.margin.bottom / 72, header: 0.1, footer: 0.1 },
-      printTitlesRow: `1:${g.header.length}`,
+      paperSize: 9, orientation: g.landscape ? "landscape" : "portrait", // One page wide whatever the program; the margins leave room for exactly `scale` and for whole blocks.
+      fitToPage: true, fitToWidth: 1, fitToHeight: 0, scale: Math.round(g.scale * 100), horizontalCentered: true,
+      margins: { left: SIDE(g) / 72, right: SIDE(g) / 72, top: g.margin.top / 72, bottom: g.margin.bottom / 72, header: 0.1, footer: 0.1 },
+      ...(g.page ? {} : { printTitlesRow: `1:${g.header.length}` }),
     },
   });
-  if (g.page) {
-    // The page number prints on the header's own line, at the right end of the sheet.
-    const above = heightOf(g, g.header.slice(0, g.page.row));
-    ws.pageSetup.margins = { ...ws.pageSetup.margins!, header: (g.margin.top + above) / 72, left: SIDE(g) / 72, right: SIDE(g) / 72 };
-    ws.headerFooter.oddHeader = `&R&"${g.font},Bold"&${Math.round(g.fontSize / g.scale)}Page: &P`;
-  }
   // Points to Excel's character widths (7 px a character, 5 px padding, 96 px an inch).
   g.cols.forEach((w, i) => (ws.getColumn(i + 1).width = Math.max(1, (Math.floor((w / g.scale) * 4 / 3) - 5) / 7)));
   const thin = { style: "thin" as const };
@@ -86,14 +85,15 @@ export async function gridToXlsx(g: Grid): Promise<Buffer> {
       x.font = { name: g.font, size: Math.round((c.size ?? g.fontSize) / g.scale), bold: !!c.bold };
       // Text beside an empty cell runs over it; only a boxed-in text shrinks.
       const own = (c.span ?? 1) > 1 || c.align === "center" || roomFor(g, r, c) <= g.cols[c.col];
-      x.alignment = { horizontal: c.align ?? "left", vertical: "middle", shrinkToFit: own && !c.clip && !(number && c.label) };
+      x.alignment = { horizontal: c.align ?? "left", vertical: r.valign ?? "middle", shrinkToFit: own && !c.clip && !(number && c.label) };
       // "* " fills the space between the word and the number, so the cell stays a number.
       x.numFmt = number ? (c.label ? `"${c.label}"* ${fmt}` : fmt) : "@";
     }
   };
-  g.header.forEach(add);
   const pages = paginate(g);
   pages.forEach((blocks, i) => {
+    // With page numbers the headings are written out on each page; otherwise Excel repeats the first rows.
+    if (i === 0 || g.page) headerOf(g, i).forEach(add);
     for (const b of blocks) b.forEach(add);
     if (i < pages.length - 1) ws.lastRow!.addPageBreak();
   });
@@ -119,6 +119,7 @@ export function gridToPdf(g: Grid): Promise<Buffer> {
 
     const draw = (r: Row, y: number) => {
       const h = r.h ?? g.rowHeight;
+      const mid = r.valign === "top" ? y + g.rowHeight / 2 : r.valign === "bottom" ? y + h - g.rowHeight / 2 : y + h / 2;
       doc.lineWidth(0.5).strokeColor("#000000");
       if (r.box) {
         // Column lines, except where a joined cell covers them.
@@ -132,7 +133,7 @@ export function gridToPdf(g: Grid): Promise<Buffer> {
         const put = (s: string, align: Cell["align"], size: number) => {
           const tw = textWidth(doc, s, { size, bold: c.bold });
           const at = align === "right" ? right - tw : align === "center" ? (x + right - tw) / 2 : x;
-          drawText(doc, s, at, y + h / 2 + (CAP / 2) * size - ascent(doc, c.bold) * size, { size, bold: c.bold, color: "#000000" });
+          drawText(doc, s, at, mid + (CAP / 2) * size - ascent(doc, c.bold) * size, { size, bold: c.bold, color: "#000000" });
         };
         const all = c.label ? `${c.label} ${text}`.trim() : text;
         if (!all) continue;
@@ -151,11 +152,7 @@ export function gridToPdf(g: Grid): Promise<Buffer> {
     paginate(g).forEach((blocks, p) => {
       doc.addPage();
       let y = g.margin.top;
-      g.header.forEach((r, i) => {
-        const page = g.page?.row === i ? [{ col: g.page.col, span: g.page.span, text: `Page: ${p + 1}`, bold: true, align: "right" as const }] : [];
-        draw({ ...r, cells: [...r.cells, ...page] }, y);
-        y += r.h ?? g.rowHeight;
-      });
+      for (const r of headerOf(g, p)) { draw(r, y); y += r.h ?? g.rowHeight; }
       for (const r of blocks.flat()) { draw(r, y); y += r.h ?? g.rowHeight; }
     });
     doc.end();

@@ -112,6 +112,7 @@ describe("the company's layouts", () => {
     const line = (n: number) => Object.fromEntries(g.blocks[0].filter((r) => r.cells.length)[n].cells.map((c) => [c.col, c.text]));
     expect(line(0)).toMatchObject({ 0: 1, 1: "TEST WORKER", 2: "01/08/2024", 3: 18000, 6: 18000, 10: 18000, 11: 135, 14: 2300, 15: 15700 });
     expect(line(1)).toMatchObject({ 1: "S/O FATHER NAME", 2: "T001", 4: 23, 11: 2160, 12: 5, 16: "State Bank" });
+    expect(wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [{ ...wage, deviceUserId: null }] }).blocks[0][2].cells[0].text).toBe("FITTER");
     expect(line(2)).toMatchObject({ 1: "FITTER - 248", 2: "2613676401", 4: 7, 11: 1499, 16: "001234567890" });
     expect(line(3)).toMatchObject({ 1: "02/01/1980", 2: "10118", 4: 30, 11: 661 });
     expect(line(4)).toMatchObject({ 1: "9999999999  / /", 2: "101375231797" });
@@ -136,6 +137,22 @@ describe("the company's layouts", () => {
     expect(texts(musterGrid({ company: "X", year: 2039, month: 5, people: [me] })).flat()).toContain("TEST WORKER");
     const w = texts(wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [{ ...wage, name: "Test Worker", fatherName: "Father Name", designation: "Fitter" }] })).flat();
     expect(w).toEqual(expect.arrayContaining(["TEST WORKER", "S/O FATHER NAME", "FITTER - 248"]));
+  });
+  it("Excel prints one page wide in any program, with the headings and page number written on every page of FORM-1", async () => {
+    const open = async (g: Grid) => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load((await gridToXlsx(g)) as unknown as ArrayBuffer); return wb.worksheets[0]; };
+    const w = wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: Array(8).fill(wage) });
+    const p = performanceGrid({ company: "X", year: 2039, month: 5, people: [person] });
+    for (const g of [w, p]) {
+      const ws = await open(g);
+      expect(ws.pageSetup).toMatchObject({ orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
+      // A header placed below the top margin breaks the page set-up in LibreOffice.
+      expect(ws.pageSetup.margins!.header).toBeLessThan(ws.pageSetup.margins!.top);
+    }
+    const v = (await open(w)).getSheetValues().flat();
+    expect((await open(w)).getColumn(1).values.filter((x) => x === "FORM - 1")).toHaveLength(2);
+    expect(v).toEqual(expect.arrayContaining(["Page: 1", "Page: 2"]));
+    // No thin spacer rows, which look broken on screen.
+    expect(Math.min(...[...w.header, ...w.blocks.flat()].map((r) => r.h ?? w.rowHeight))).toBeGreaterThan(9);
   });
   it("text runs over the empty cells beside it and stops at a filled one", () => {
     const g = wagesGrid({ company: "X", address: "", year: 2039, month: 5, rows: [wage] });

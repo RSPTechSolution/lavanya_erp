@@ -152,9 +152,9 @@ const WAGE_HEADS: { lines: string[]; align: Cell["align"] }[] = [
 export function wagesGrid(o: { company: string; address: string; year: number; month: number; rows: WagesRow[] }): Grid {
   // Measured from the printed register.
   const cols = [55, 310, 120, 120, 75, 100, 115, 98, 109, 308, 213, 99, 205, 105, 98, 103, 167].map((x) => (x * 764) / 2400);
-  const gap = (h: number, rule = false): Row => ({ h, rule, cells: [] });
   const title = `Payment of Salary/Wages Register for the month of ${monthName(o.year, o.month).replace(" ", ", ")}`;
   const heads: Row[] = [0, 1, 2, 3, 4].map((n) => ({
+    ...(n === 0 ? { h: 13.15, valign: "bottom" as const } : n === 4 ? { h: 12.15, valign: "top" as const, rule: true } : {}),
     cells: WAGE_HEADS.flatMap((h, col): Cell[] => (h.lines[n] ? [{ col, text: h.lines[n], bold: true, align: h.align }] : [])),
   }));
   const block = (r: WagesRow, i: number): Row[] => {
@@ -162,22 +162,20 @@ export function wagesGrid(o: { company: string; address: string; year: number; m
     const days = (col: number, x: number): Cell => ({ col, text: x, align: "right", decimals: 1 });
     const s = (col: number, text: string | null, align: Cell["align"] = "left", bold = false): Cell[] => (text ? [{ col, text, align, bold }] : []);
     return [
-      gap(6),
-      { cells: [{ col: 0, text: i + 1, align: "center" }, ...s(1, r.name.toUpperCase(), "left", true), ...s(2, dmy(r.doj)), ...v(3, r.rate), ...v(6, r.gross - r.otPay), ...v(10, r.gross), ...v(11, r.esiEmployee), ...v(14, r.totalDeductions), ...v(15, r.netPay)] },
+      { h: 15.15, valign: "bottom", cells: [{ col: 0, text: i + 1, align: "center" }, ...s(1, r.name.toUpperCase(), "left", true), ...s(2, dmy(r.doj)), ...v(3, r.rate), ...v(6, r.gross - r.otPay), ...v(10, r.gross), ...v(11, r.esiEmployee), ...v(14, r.totalDeductions), ...v(15, r.netPay)] },
       { cells: [...s(1, r.fatherName && `S/O ${r.fatherName.toUpperCase()}`), ...s(2, r.empCode), ...v(3, r.basicRate, 2), days(4, r.work), ...v(11, r.pfEmployee), ...v(12, r.lwfEmployee), ...v(13, r.otherDeduction), ...s(16, r.bankName, "right")] },
-      { cells: [...s(1, `${(r.designation ?? "").toUpperCase()} - ${r.deviceUserId ?? ""}`.trim()), ...s(2, r.esiIp), ...v(3, r.otRate, 2), days(4, r.off), ...v(5, r.leave, 1), ...v(11, r.eps), ...s(16, r.accountNo, "right")] },
+      { cells: [...s(1, `${(r.designation ?? "").toUpperCase()}${r.deviceUserId ? ` - ${r.deviceUserId}` : ""}`.trim()), ...s(2, r.esiIp), ...v(3, r.otRate, 2), days(4, r.off), ...v(5, r.leave, 1), ...v(11, r.eps), ...s(16, r.accountNo, "right")] },
       { cells: [...s(1, dmy(r.dob)), ...s(2, pfMember(r.pfNo)), ...v(3, r.otMinutes), days(4, r.paidDays), ...v(6, r.otPay), ...v(11, r.pfEmployerEpf), ...v(13, r.recovery), ...v(14, r.loanBalance)] },
-      { cells: [...s(1, `${r.mobile ?? ""}  ${dmy(r.dol) || "/ /"}`.trim()), ...s(2, r.uan)] },
-      gap(2, true),
+      { h: 11.15, valign: "top", rule: true, cells: [...s(1, `${r.mobile ?? ""}  ${dmy(r.dol) || "/ /"}`.trim()), ...s(2, r.uan)] },
     ];
   };
   return {
-    name: "Wages Register", landscape: true, cols, rowHeight: 9.15, fontSize: 6.48, font: "Tahoma", scale: 0.81, margin: { top: 62, bottom: 40 }, page: { row: 2, col: 15, span: 2 },
+    name: "Wages Register", landscape: true, cols, rowHeight: 9.15, fontSize: 6.48, font: "Tahoma", scale: 0.81, margin: { top: 62, bottom: 66 }, page: { row: 2, col: 15, span: 2 },
     header: [
       { h: 13, cells: [{ col: 0, span: 17, text: o.company.toUpperCase(), size: 8.1, bold: true, align: "center" }] },
       { cells: [{ col: 0, span: 3, text: "FORM - 1", bold: true }, { col: 5, span: 7, text: o.address.toUpperCase(), bold: true, align: "center" }] },
       { rule: true, cells: [{ col: 0, span: 3, text: "(Under Payment of Wages Act)", bold: true }, { col: 5, span: 7, text: title, bold: true, align: "center" }, { col: 12, text: "WORKER", bold: true, align: "center" }] },
-      gap(4), ...heads, gap(3, true),
+      ...heads,
     ],
     blocks: o.rows.map(block),
   };
