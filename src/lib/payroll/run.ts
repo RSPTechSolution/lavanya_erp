@@ -149,9 +149,9 @@ export async function unlockRun(runId: number, user: U, reason: string) {
 }
 
 /** The newest unlock of this run, for the note on its page. */
-export async function latestUnlock(runId: number): Promise<{ at: Date; by: string; reason: string } | null> {
+export async function latestUnlock(runId: number, side: "ADMIN" | "HR" = "ADMIN"): Promise<{ at: Date; by: string; reason: string } | null> {
   const row = await prisma.auditLog.findFirst({
-    where: { entity: "PayrollRun", entityId: runId, changes: { contains: '"unlocked":true' } },
+    where: { entity: side === "HR" ? "HrPayrollRun" : "PayrollRun", entityId: runId, changes: { contains: '"unlocked":true' } },
     orderBy: { id: "desc" },
     include: { user: { select: { name: true } } },
   });
@@ -160,12 +160,11 @@ export async function latestUnlock(runId: number): Promise<{ at: Date; by: strin
   return { at: row.createdAt, by: row.user?.name ?? "Someone", reason: c.reason ?? "" };
 }
 
-/** Months after this one whose admin run is already Final or Locked, oldest first ("March 2032"). */
-export async function laterClosedMonths(year: number, month: number): Promise<string[]> {
-  const runs = await prisma.payrollRun.findMany({
-    where: { status: { in: ["FINAL", "LOCKED"] }, OR: [{ year: { gt: year } }, { year, month: { gt: month } }] },
-    orderBy: [{ year: "asc" }, { month: "asc" }],
-  });
+/** Months after this one whose run on this side is already Final or Locked, oldest first ("March 2032"). */
+export async function laterClosedMonths(year: number, month: number, side: "ADMIN" | "HR" = "ADMIN"): Promise<string[]> {
+  const where = { status: { in: ["FINAL" as const, "LOCKED" as const] }, OR: [{ year: { gt: year } }, { year, month: { gt: month } }] };
+  const orderBy = [{ year: "asc" as const }, { month: "asc" as const }];
+  const runs = side === "HR" ? await prisma.hrPayrollRun.findMany({ where, orderBy }) : await prisma.payrollRun.findMany({ where, orderBy });
   return runs.map((r) => monthName(r.year, r.month));
 }
 

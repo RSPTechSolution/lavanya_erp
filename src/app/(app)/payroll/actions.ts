@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser, ForbiddenError } from "@/lib/session";
 import { createOrRefreshRun, finalizeRun, reopenRun, lockRun, unlockRun, setOtherDeduction, RunStateError } from "@/lib/payroll/run";
 import { setEmiSkip } from "@/lib/payroll/skip";
-import { createOrRefreshHrRun, finalizeHrRun, reopenHrRun, setHrOtherDeduction } from "@/lib/hr/payroll";
+import { createOrRefreshHrRun, finalizeHrRun, reopenHrRun, lockHrRun, unlockHrRun, setHrOtherDeduction } from "@/lib/hr/payroll";
 import { MonthLockedError } from "@/lib/payroll/lock";
 
 function friendly(e: unknown): string {
@@ -56,7 +56,7 @@ export async function reopen(form: FormData) {
   await act(form, (id, u) => (u.role === "HR" ? reopenHrRun(id, u) : reopenRun(id, u)));
 }
 export async function lock(form: FormData) {
-  await act(form, lockRun);
+  await act(form, (id, u) => (u.role === "HR" ? lockHrRun(id, u) : lockRun(id, u)));
 }
 export async function otherDeduction(form: FormData) {
   await act(form, (id, u) => {
@@ -66,7 +66,7 @@ export async function otherDeduction(form: FormData) {
   });
 }
 export async function unlock(form: FormData) {
-  await act(form, (id, u) => unlockRun(id, u, String(form.get("reason") ?? "")));
+  await act(form, (id, u) => (u.role === "HR" ? unlockHrRun : unlockRun)(id, u, String(form.get("reason") ?? "")));
 }
 /** Skip ("1") or restore ("0") one loan's EMI for the run's month. The side (admin or HR loans) comes from the user. */
 export async function skipEmi(form: FormData) {

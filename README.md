@@ -4,7 +4,7 @@ Attendance, payroll, salary slips, PF/ESI filings and loans for Lavanya Internat
 
 Two roles:
 
-- **Admin** sees every employee and manages shifts, holidays, eSSL devices, users and settings. Only an admin can lock a payroll month.
+- **Admin** sees every employee and manages shifts, holidays, eSSL devices, users and settings. Admin and HR each lock and unlock their own payroll months.
 - **HR** sees only the employees marked *PF/ESI covered*. HR works on the same records as Admin, so the filings always match the payroll that was actually paid.
 
 ## Install (first time)
