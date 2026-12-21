@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { MESSAGES } from "@/i18n";
-import { buildEmployeeWorkbook, EMPLOYEE_COLUMNS, ATTENDANCE_COLUMNS } from "@/lib/excel/employees";
+import { buildEmployeeWorkbook, SHEET_COLUMNS, ATTENDANCE_COLUMNS } from "@/lib/excel/employees";
 import { importWorkbook } from "@/lib/excel/importFile";
 import { ADMIN, HR } from "./helpers";
 
@@ -24,14 +24,14 @@ describe("template notes and wording", () => {
     const wb = await template();
     const emp = wb.getWorksheet("Employees")!, att = wb.getWorksheet("Attendance")!;
     const notes = [
-      ...EMPLOYEE_COLUMNS.map((c, i) => [c, noteText(emp.getRow(1).getCell(i + 1).note)] as const),
+      ...SHEET_COLUMNS.map((c, i) => [c, noteText(emp.getRow(1).getCell(i + 1).note)] as const),
       ...ATTENDANCE_COLUMNS.map((c, i) => [`Attendance ${c}`, noteText(att.getRow(1).getCell(i + 1).note)] as const),
     ];
     for (const [col, text] of notes) {
       expect(DEVA.test(text), `${col}: ${text}`).toBe(true);
       expect(GURU.test(text), `${col}: ${text}`).toBe(true);
     }
-    expect(emp.getRow(1).values).toEqual([undefined, ...EMPLOYEE_COLUMNS]);
+    expect(emp.getRow(1).values).toEqual([undefined, ...SHEET_COLUMNS]);
   });
 
   for (const [who, user, language] of [["an HR user reading Hindi", HR, "hi"], ["an admin reading English", ADMIN, "en"]] as const) {
@@ -39,7 +39,7 @@ describe("template notes and wording", () => {
       const code = `TPL-${language}-${Date.now()}`;
       const wb = await template();
       const emp = wb.getWorksheet("Employees")!;
-      const row = EMPLOYEE_COLUMNS.map((c) => (c === "EmpCode" ? code : c === "Name" ? "Template Worker" : c === "Basic" ? 12000 : ""));
+      const row = SHEET_COLUMNS.map((c) => (c === "EmpCode" ? code : c === "Name" ? "Template Worker" : c === "Basic" ? 12000 : ""));
       emp.addRow(row);
       wb.getWorksheet("Attendance")!.addRow([code, "05-06-2037", "09:00", "17:30"]);
       session.user = { ...user, language };

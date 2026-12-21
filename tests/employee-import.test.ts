@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import ExcelJS from "exceljs";
-import { parseEmployeeWorkbook, buildEmployeeWorkbook, EMPLOYEE_COLUMNS, ATTENDANCE_COLUMNS } from "@/lib/excel/employees";
+import { parseEmployeeWorkbook, buildEmployeeWorkbook, EMPLOYEE_COLUMNS, SHEET_COLUMNS, ATTENDANCE_COLUMNS } from "@/lib/excel/employees";
 
 async function sheet(rows: (string | number)[][]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
@@ -156,7 +156,16 @@ describe("template", () => {
   it("eSSL ID is the third column and every header has a note", async () => {
     const ws = (await load(await buildEmployeeWorkbook([], { example: true }))).getWorksheet("Employees")!;
     expect(ws.getRow(1).getCell(3).value).toBe("eSSL ID");
-    EMPLOYEE_COLUMNS.forEach((_, i) => expect(ws.getRow(1).getCell(i + 1).note, EMPLOYEE_COLUMNS[i]).toBeTruthy());
+    SHEET_COLUMNS.forEach((c, i) => expect(ws.getRow(1).getCell(i + 1).note, c).toBeTruthy());
+  });
+
+  it("neither the sample nor an export carries Salary From or Slip Language", async () => {
+    for (const buf of [await buildEmployeeWorkbook([], { example: true }), await buildEmployeeWorkbook([{ empCode: "1007", name: "Gurpreet Singh", slipLanguage: "pa" }])]) {
+      const heads = ((await load(buf)).getWorksheet("Employees")!.getRow(1).values as string[]).slice(1);
+      expect(heads).not.toContain("Salary From");
+      expect(heads).not.toContain("Slip Language");
+      expect(heads[heads.length - 1]).toBe("OT Rate");
+    }
   });
 
   it("an export has no example rows", async () => {
