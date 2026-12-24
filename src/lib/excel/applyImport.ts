@@ -36,8 +36,10 @@ function updateFrom(r: ImportRow, shiftId: number | null) {
 function salaryChange(r: ImportRow, structures: Structure[]): { update?: { id: number; data: Figures }; create?: Figures & { effectiveFrom: Date } } {
   if (!r.salary && r.otRate == null) return {};
   const from = startOf(r);
-  const latest = [...structures].sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime())[0];
-  const sameDate = structures.find((s) => monthOf(s.effectiveFrom) === monthOf(from));
+  // Newest first; of two from the same date the one saved last (higher id) is the one in force.
+  const sorted = [...structures].sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime() || b.id - a.id);
+  const latest = sorted[0];
+  const sameDate = sorted.find((s) => monthOf(s.effectiveFrom) === monthOf(from));
   const base = sameDate ?? latest;
   const figures: Figures = {
     ...(r.salary ?? { basic: base?.basic ?? 0, da: base?.da ?? 0, hra: base?.hra ?? 0, conveyance: base?.conveyance ?? 0, otherAllowance: base?.otherAllowance ?? 0 }),
@@ -48,11 +50,39 @@ function salaryChange(r: ImportRow, structures: Structure[]): { update?: { id: n
   return same ? {} : { create: { ...figures, effectiveFrom: from } };
 }
 
+/**
+ * An eSSL ID is one person's on the machine, and the database allows it once. Refuse a file that gives
+ * one ID to two rows, or an ID another employee has now (rows are written one by one, so even a swap
+ * inside the file would collide).
+ */
+async function clashingDeviceIds(rows: Rows, hr: boolean): Promise<{ row: number; message: string }[]> {
+  const errors: { row: number; message: string }[] = [];
+  const firstRow = new Map<string, number>();
+  for (const r of rows) {
+    const pin = r.employee.deviceUserId;
+    if (!pin) continue;
+    const seen = firstRow.get(pin);
+    if (seen != null) errors.push({ row: r.row, message: `eSSL ID ${pin} is also on row ${seen}. Each person needs their own ID.` });
+    else firstRow.set(pin, r.row);
+  }
+  if (!firstRow.size) return errors;
+  const where = { deviceUserId: { in: [...firstRow.keys()] } }, select = { empCode: true, deviceUserId: true };
+  const owners = hr ? await prisma.hrEmployee.findMany({ where, select }) : await prisma.employee.findMany({ where, select });
+  for (const o of owners) {
+    const row = firstRow.get(o.deviceUserId!)!;
+    const r = rows.find((x) => x.row === row)!;
+    if (r.employee.empCode !== o.empCode) errors.push({ row, message: `eSSL ID ${o.deviceUserId} already belongs to ${o.empCode}. Give this person another ID, or change ${o.empCode} first.` });
+  }
+  return errors.sort((a, b) => a.row - b.row);
+}
+
 /** Write parsed import rows in one transaction. Nothing is written if any row is refused. */
 export async function applyEmployeeImport(rows: Rows, user: Pick<SessionUser, "id" | "role">): Promise<ImportResult> {
   const shifts = await prisma.shift.findMany();
   const unknownShift = rows.find((r) => r.shiftName && !shifts.some((s) => s.name.toLowerCase() === r.shiftName!.toLowerCase()));
   if (unknownShift) return { errors: [{ row: unknownShift.row, message: `Shift "${unknownShift.shiftName}" does not exist. Create it under Shifts first, or leave the cell empty.` }] };
+  const idErrors = await clashingDeviceIds(rows, user.role === "HR");
+  if (idErrors.length) return { errors: idErrors };
   const shiftIdOf = (r: ImportRow) => (r.shiftName ? shifts.find((s) => s.name.toLowerCase() === r.shiftName!.toLowerCase())!.id : null);
   const salaryMonths = [...new Set(rows.filter((r) => r.salary || r.otRate != null).map((r) => r.salaryFrom ?? thisMonth()))].sort();
 
