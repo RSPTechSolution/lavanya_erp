@@ -3,10 +3,11 @@ import { describe, it, expect } from "vitest";
 import { prisma } from "@/lib/db";
 import { createOrRefreshRun } from "@/lib/payroll/run";
 import { createOrRefreshHrRun } from "@/lib/hr/payroll";
-import { saveSalary } from "@/lib/payroll/salary";
+import { saveSalary, deleteSalary } from "@/lib/payroll/salary";
 import { makeEmployee, ADMIN, HR } from "./helpers";
 
 const from = new Date("2037-01-01");
+const slipFigures = { daysInMonth: 0, paidDays: 0, ncpDays: 0, basic: 0, da: 0, hra: 0, conveyance: 0, otherAllowance: 0, otPay: 0, gross: 0, pfWage: 0, esiWage: 0, pfEmployee: 0, eps: 0, pfEmployerEpf: 0, esiEmployee: 0, esiEmployer: 0, lwfEmployee: 0, lwfEmployer: 0, loanDeduction: 0, advanceDeduction: 0, otherDeduction: 0, totalDeductions: 0, netPay: 0 };
 const pay = (basic: number) => ({ effectiveFrom: from, basic, da: 0, hra: 0, conveyance: 0, otherAllowance: 0, otRatePerHour: 0 });
 
 describe("two salaries from the same date", () => {
@@ -71,5 +72,78 @@ describe("saving a salary", () => {
     const r = await saveSalary("ADMIN", e.id, pay(30000));
     expect(r.id).toBe(newest.id);
     expect((await prisma.salaryStructure.findUniqueOrThrow({ where: { id: newest.id } })).basic).toBe(30000);
+  });
+});
+
+describe("deleting a salary", () => {
+  const at = (d: string, basic = 10000) => ({ ...pay(basic), effectiveFrom: new Date(d) });
+  // A closed month with a payslip for this person; the month is unique, so each test takes its own.
+  async function closedMonth(side: "ADMIN" | "HR", ownerId: number, year: number, month: number, status: "FINAL" | "LOCKED" = "FINAL") {
+    if (side === "HR") {
+      const run = await prisma.hrPayrollRun.create({ data: { year, month, status } });
+      await prisma.hrPayslip.create({ data: { runId: run.id, hrEmployeeId: ownerId, ...slipFigures } });
+    } else {
+      const run = await prisma.payrollRun.create({ data: { year, month, status } });
+      await prisma.payslip.create({ data: { runId: run.id, employeeId: ownerId, ...slipFigures } });
+    }
+  }
+
+  it("removes a line that no closed month was paid from", async () => {
+    const e = await makeEmployee();
+    const s = await saveSalary("ADMIN", e.id, at("2038-01-01"));
+    expect(await deleteSalary("ADMIN", e.id, s.id)).toEqual({ ok: true });
+    expect(await prisma.salaryStructure.count({ where: { employeeId: e.id } })).toBe(0);
+  });
+
+  it("refuses while a final or locked month was paid from it, and names the months", async () => {
+    const e = await makeEmployee();
+    const s = await saveSalary("ADMIN", e.id, at("2038-02-01"));
+    await closedMonth("ADMIN", e.id, 2038, 2);
+    await closedMonth("ADMIN", e.id, 2038, 3, "LOCKED");
+    expect(await deleteSalary("ADMIN", e.id, s.id)).toEqual({ ok: false, months: ["2038-02", "2038-03"] });
+    expect(await prisma.salaryStructure.count({ where: { id: s.id } })).toBe(1);
+  });
+
+  it("removes a line whose closed months were paid from a later salary", async () => {
+    const e = await makeEmployee();
+    const old = await saveSalary("ADMIN", e.id, at("2038-04-01"));
+    await saveSalary("ADMIN", e.id, at("2038-05-01", 12000));
+    await closedMonth("ADMIN", e.id, 2038, 5);
+    expect(await deleteSalary("ADMIN", e.id, old.id)).toEqual({ ok: true });
+  });
+
+  it("always removes the older of two lines from the same date, which was never in force", async () => {
+    const e = await makeEmployee();
+    const older = await prisma.salaryStructure.create({ data: { employeeId: e.id, ...at("2038-06-01") } });
+    await prisma.salaryStructure.create({ data: { employeeId: e.id, ...at("2038-06-01", 12000) } });
+    await closedMonth("ADMIN", e.id, 2038, 6);
+    expect(await deleteSalary("ADMIN", e.id, older.id)).toEqual({ ok: true });
+  });
+
+  it("ignores closed months in which this person was not paid", async () => {
+    const e = await makeEmployee();
+    const other = await makeEmployee();
+    const s = await saveSalary("ADMIN", e.id, at("2038-07-01"));
+    await closedMonth("ADMIN", other.id, 2038, 7);
+    expect(await deleteSalary("ADMIN", e.id, s.id)).toEqual({ ok: true });
+  });
+
+  it("for HR looks at HR's months only", async () => {
+    const e = await makeEmployee();
+    const h = await prisma.hrEmployee.create({ data: { empCode: `DL${Date.now()}`, name: "HR delete" } });
+    const s = await saveSalary("HR", h.id, at("2038-08-01"));
+    await closedMonth("ADMIN", e.id, 2038, 8);
+    expect(await deleteSalary("HR", h.id, s.id)).toEqual({ ok: true });
+    const t = await saveSalary("HR", h.id, at("2038-09-01"));
+    await closedMonth("HR", h.id, 2038, 9);
+    expect(await deleteSalary("HR", h.id, t.id)).toEqual({ ok: false, months: ["2038-09"] });
+  });
+
+  it("does nothing to a salary of another person", async () => {
+    const e = await makeEmployee();
+    const other = await makeEmployee();
+    const s = await saveSalary("ADMIN", other.id, at("2038-10-01"));
+    expect(await deleteSalary("ADMIN", e.id, s.id)).toEqual({ ok: false, months: [] });
+    expect(await prisma.salaryStructure.count({ where: { id: s.id } })).toBe(1);
   });
 });

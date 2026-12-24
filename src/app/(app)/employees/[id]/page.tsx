@@ -6,6 +6,7 @@ import { getHrAttendanceDays } from "@/lib/hr/attendance";
 import { inr, fmtTime, fmtMinutes } from "@/lib/format";
 import { EmployeeForm } from "../EmployeeForm";
 import { SalaryForm } from "../SalaryForm";
+import { DeleteSalary } from "../DeleteSalary";
 import { getT } from "@/i18n/server";
 import { dateIn, type MsgKey } from "@/i18n";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
@@ -68,9 +69,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <SalaryForm employeeId={e.id} current={cur ? { basic: cur.basic, da: cur.da, hra: cur.hra, conveyance: cur.conveyance, otherAllowance: cur.otherAllowance, otRatePerHour: cur.otRatePerHour } : undefined} />
             <div className="panel-h"><h3>{t("emp.salaryHistory")}</h3><span className="m">{t("emp.salaryHistoryNote")}</span></div>
             {salaries.length === 0 ? <div className="empty"><b>{t("emp.noSalarySet")}</b>{t("emp.noSalaryNote")}</div> : (
-              <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("emp.from")}</th><th className="r">{t("slip.basic")}</th><th className="r">DA</th><th className="r">HRA</th><th className="r">{t("slip.conveyance")}</th><th className="r">{t("slip.other")}</th><th className="r">{t("slip.gross")}</th><th className="r">{t("emp.otHour")}</th></tr></thead><tbody>
+              <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("emp.from")}</th><th className="r">{t("slip.basic")}</th><th className="r">DA</th><th className="r">HRA</th><th className="r">{t("slip.conveyance")}</th><th className="r">{t("slip.other")}</th><th className="r">{t("slip.gross")}</th><th className="r">{t("emp.otHour")}</th><th /></tr></thead><tbody>
                 {salaries.map((s) => (
-                  <tr key={s.id}><td>{fmtDate(s.effectiveFrom)}</td><td className="t r">{inr(s.basic)}</td><td className="t r">{inr(s.da)}</td><td className="t r">{inr(s.hra)}</td><td className="t r">{inr(s.conveyance)}</td><td className="t r">{inr(s.otherAllowance)}</td><td className="t r"><b>{inr(s.basic + s.da + s.hra + s.conveyance + s.otherAllowance)}</b></td><td className="t r">{inr(s.otRatePerHour)}</td></tr>
+                  <tr key={s.id}><td>{fmtDate(s.effectiveFrom)}</td><td className="t r">{inr(s.basic)}</td><td className="t r">{inr(s.da)}</td><td className="t r">{inr(s.hra)}</td><td className="t r">{inr(s.conveyance)}</td><td className="t r">{inr(s.otherAllowance)}</td><td className="t r"><b>{inr(s.basic + s.da + s.hra + s.conveyance + s.otherAllowance)}</b></td><td className="t r">{inr(s.otRatePerHour)}</td><td className="r"><DeleteSalary employeeId={e.id} salaryId={s.id} from={fmtDate(s.effectiveFrom)} /></td></tr>
                 ))}
               </tbody></table></div>
             )}
