@@ -8,3 +8,5 @@ node_modules/
 .impeccable/review/
 backups/
 logs/
+app.log
+app.*.log

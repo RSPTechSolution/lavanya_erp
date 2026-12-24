@@ -9,6 +9,8 @@ import { audit } from "@/lib/audit";
 import { generateHrEmployees } from "@/lib/hr/generate";
 import { employeeSchema, salarySchema } from "@/lib/validation/employee";
 import { getT } from "@/i18n/server";
+import { saveSalary, deleteSalary } from "@/lib/payroll/salary";
+import { monthIn } from "@/i18n";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string } | undefined;
 
@@ -101,14 +103,29 @@ export async function saveSalaryStructure(_: FormState, form: FormData): Promise
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (user.role === "HR") {
     await getHrEmployeeForUser(user, employeeId);
-    const s = await prisma.hrSalaryStructure.create({ data: { hrEmployeeId: employeeId, ...parsed.data } });
-    await audit(user.id, "HrSalaryStructure", s.id, "CREATE", { hrEmployeeId: employeeId, ...parsed.data });
+    const s = await saveSalary("HR", employeeId, parsed.data);
+    await audit(user.id, "HrSalaryStructure", s.id, s.changed ? "UPDATE" : "CREATE", { hrEmployeeId: employeeId, ...parsed.data });
     revalidatePath(`/employees/${employeeId}`);
     return { ok: t("emp.salarySaved") };
   }
   await getEmployeeForUser(user, employeeId);
-  const s = await prisma.salaryStructure.create({ data: { employeeId, ...parsed.data } });
-  await audit(user.id, "SalaryStructure", s.id, "CREATE", { employeeId, ...parsed.data });
+  const s = await saveSalary("ADMIN", employeeId, parsed.data);
+  await audit(user.id, "SalaryStructure", s.id, s.changed ? "UPDATE" : "CREATE", { employeeId, ...parsed.data });
   revalidatePath(`/employees/${employeeId}`);
   return { ok: t("emp.salarySaved") };
+}
+
+export async function deleteSalaryStructure(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { t, lang } = await getT();
+  const employeeId = Number(form.get("employeeId"));
+  const id = Number(form.get("salaryId"));
+  const hr = user.role === "HR";
+  if (hr) await getHrEmployeeForUser(user, employeeId);
+  else await getEmployeeForUser(user, employeeId);
+  const r = await deleteSalary(hr ? "HR" : "ADMIN", employeeId, id);
+  if (!r.ok) return { error: r.months.length ? t("sal.deleteBlocked", { months: r.months.map((m) => monthIn(lang, Number(m.slice(0, 4)), Number(m.slice(5)))).join(", ") }) : t("sal.deleteGone") };
+  await audit(user.id, hr ? "HrSalaryStructure" : "SalaryStructure", id, "DELETE", { employeeId });
+  revalidatePath(`/employees/${employeeId}`);
+  return { ok: t("sal.deleted") };
 }

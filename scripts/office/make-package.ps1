@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 Write-Host "Copying the app..."
 robocopy $root $stage /E /NFL /NDL /NJH /NJS /NP `
   /XD node_modules .next .git .superpowers .impeccable logs backups test-results `
-  /XF *.db *.db-journal *.pdf tsconfig.tsbuildinfo | Out-Null
+  /XF *.db *.db-journal *.pdf *.log tsconfig.tsbuildinfo | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copying failed (robocopy exit $LASTEXITCODE)." }
 
 Write-Host "Copying the database safely..."

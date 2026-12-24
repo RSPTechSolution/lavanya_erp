@@ -1,5 +1,7 @@
 import { Submit } from "@/components/Submit";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { writeShift } from "@/lib/attendance/shifts";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { audit } from "@/lib/audit";
@@ -23,7 +25,9 @@ async function saveShift(form: FormData) {
     breakMinutes: Math.max(0, Math.round(Number(form.get("breakMinutes")) || 0)),
   };
   if (!data.name || !/^\d{2}:\d{2}$/.test(data.start) || !/^\d{2}:\d{2}$/.test(data.end)) return;
-  const s = id ? await prisma.shift.update({ where: { id }, data }) : await prisma.shift.create({ data });
+  const saved = await writeShift(id, data);
+  if (!saved.ok) redirect(`/shifts?taken=${encodeURIComponent(saved.taken)}`);
+  const s = saved.shift;
   await audit(me.id, "Shift", s.id, id ? "UPDATE" : "CREATE", data);
   if (id) {
     // New times, break or OT rules apply to last month and this one too, so hours and pay agree; locked months stay as paid.
@@ -55,8 +59,9 @@ async function removeHoliday(form: FormData) {
   revalidatePath("/shifts");
 }
 
-export default async function ShiftsPage() {
+export default async function ShiftsPage({ searchParams }: { searchParams: Promise<{ taken?: string }> }) {
   await requireAdmin();
+  const { taken } = await searchParams;
   const { lang, t } = await getT();
   const [shifts, holidays] = await Promise.all([prisma.shift.findMany({ orderBy: { id: "asc" } }), prisma.holiday.findMany({ orderBy: { date: "asc" } })]);
   const row = (s?: (typeof shifts)[number]) => (
@@ -77,7 +82,7 @@ export default async function ShiftsPage() {
   return (
     <>
       <div className="ph-head"><div><h1>{t("shift.title")}</h1><div className="sub">{t("shift.sub")}</div></div></div>
-      <section className="panel"><div className="panel-h"><h2>{t("shift.shifts")}</h2><span className="m">{t("shift.noShiftNote")}</span></div><div className="panel-b">{shifts.map((s) => row(s))}{row()}</div></section>
+      <section className="panel"><div className="panel-h"><h2>{t("shift.shifts")}</h2><span className="m">{t("shift.noShiftNote")}</span></div><div className="panel-b">{taken && <div className="notice err" role="alert">{t("shift.nameTaken", { name: taken })}</div>}{shifts.map((s) => row(s))}{row()}</div></section>
       <section className="panel">
         <div className="panel-h"><h2>{t("shift.holidays")}</h2><span className="m">{t("shift.holidaysNote")}</span></div>
         <div className="panel-b">

@@ -7,6 +7,7 @@ import { monthDates } from "@/lib/attendance/summary";
 import { DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
 import { ymd } from "@/lib/format";
 import { countDays, performanceDays, type DayRecord, type PersonMonth, type SheetShift, type WagesRow } from "./companySheets";
+import { oldestSalaryFirst } from "@/lib/payroll/salary";
 
 type U = Pick<SessionUser, "role">;
 
@@ -48,7 +49,7 @@ export async function loadWages(user: U, year: number, month: number, slips: Sli
   const monthEnd = new Date(year, month, 0);
   const hr = user.role === "HR";
   const ym = `${year}-${String(month).padStart(2, "0")}`;
-  const current = { effectiveFrom: { lte: monthEnd } }, newest = { effectiveFrom: "asc" as const };
+  const current = { effectiveFrom: { lte: monthEnd } }, newest = oldestSalaryFirst;
   const started = { startMonth: { lte: ym } }, reps = { repayments: { include: { run: { select: { year: true, month: true } } } } };
   const [people, salaries, loans] = await Promise.all([
     loadPeople(user, year, month, ids),

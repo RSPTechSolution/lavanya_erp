@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { syncHrLoans, type LoanSync } from "./loanSync";
+import { oldestSalaryFirst } from "@/lib/payroll/salary";
 
 /** Main-table employees eligible to be generated into HR's separate table (those with PF/ESI). */
 export const ELIGIBLE_FOR_HR_WHERE: Prisma.EmployeeWhereInput = {
@@ -27,7 +28,7 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
       where: ELIGIBLE_FOR_HR_WHERE,
       orderBy: { empCode: "asc" },
       include: {
-        salaries: { orderBy: { effectiveFrom: "asc" } },
+        salaries: { orderBy: oldestSalaryFirst },
       },
     }),
     prisma.hrEmployee.findMany({

@@ -19,7 +19,10 @@ export async function registerDevice(serial: string, info?: string) {
   return prisma.device.create({ data: { serial, lastSeen: new Date(), info: info ?? "" } });
 }
 
-/** The options a machine asks for when it starts: send punches the moment they happen, India time. */
+/**
+ * The options a machine asks for when it starts: send punches the moment they happen. No TimeZone: the
+ * machine's own clock is the only clock, and some firmware resets it to match a time zone sent here.
+ */
 export async function handshake(serial: string): Promise<string> {
   const d = await prisma.device.findUnique({ where: { serial } });
   return [
@@ -32,7 +35,6 @@ export async function handshake(serial: string): Promise<string> {
     "TransTimes=00:00;14:05",
     "TransInterval=1",
     "TransFlag=TransData AttLog OpLog EnrollUser ChgUser",
-    "TimeZone=5.5",
     "Realtime=1",
     "Encrypt=None",
     "",

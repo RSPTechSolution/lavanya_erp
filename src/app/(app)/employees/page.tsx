@@ -6,6 +6,7 @@ import { employeeScope } from "@/lib/access";
 import { Icon } from "@/components/Icon";
 import { generateEmployeesAction } from "./actions";
 import { getT } from "@/i18n/server";
+import { newestSalaryFirst } from "@/lib/payroll/salary";
 
 export default async function EmployeesPage({
   searchParams,
@@ -25,7 +26,7 @@ export default async function EmployeesPage({
         prisma.hrEmployee.findMany({
           where: { ...statusFilter, ...searchFilter },
           orderBy: { empCode: "asc" },
-          include: { salaries: { orderBy: { effectiveFrom: "desc" }, take: 1 } },
+          include: { salaries: { orderBy: newestSalaryFirst, take: 1 } },
         }),
         prisma.hrEmployee.groupBy({ by: ["active"], _count: true }),
       ])
@@ -33,7 +34,7 @@ export default async function EmployeesPage({
         prisma.employee.findMany({
           where: { ...employeeScope(user), ...statusFilter, ...searchFilter },
           orderBy: { empCode: "asc" },
-          include: { salaries: { orderBy: { effectiveFrom: "desc" }, take: 1 } },
+          include: { salaries: { orderBy: newestSalaryFirst, take: 1 } },
         }),
         prisma.employee.groupBy({ by: ["active"], where: employeeScope(user), _count: true }),
       ]);

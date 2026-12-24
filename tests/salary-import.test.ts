@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { parseEmployeeWorkbook } from "@/lib/excel/employees";
 import { applyEmployeeImport } from "@/lib/excel/applyImport";
 import { ADMIN, HR } from "./helpers";
+import { newestSalaryFirst } from "@/lib/payroll/salary";
 
 async function rowsOf(headers: string[], data: (string | number)[][]) {
   const wb = new ExcelJS.Workbook();
@@ -89,5 +90,78 @@ describe("review fixes: missing columns and salary dates", () => {
     await applyEmployeeImport(await rowsOf(H, [[code, "Utc Date", 10000, 0, 0, 0, 0, "", "2031-11"]]), ADMIN);
     const e = await prisma.employee.findUniqueOrThrow({ where: { empCode: code }, include: { salaries: true } });
     expect(e.salaries[0].effectiveFrom.getTime()).toBe(new Date("2031-11-01").getTime());
+  });
+});
+
+describe("import when a salary was saved twice for the same date", () => {
+  // Two lines from the same 1st: the later one (higher id) is the one in force.
+  async function savedTwice(code: string) {
+    await applyEmployeeImport(await rowsOf(H, [[code, "Saved Twice", 10000, 0, 1000, 800, 0, 70, "2032-04"]]), ADMIN);
+    const e = await prisma.employee.findUniqueOrThrow({ where: { empCode: code }, include: { salaries: true } });
+    const { id: _id, employeeId: _e, createdAt: _c, ...first } = e.salaries[0];
+    void _id; void _e; void _c;
+    await prisma.salaryStructure.create({ data: { ...first, employeeId: e.id, basic: 11000 } });
+    return e.id;
+  }
+  const inForce = (employeeId: number) => prisma.salaryStructure.findFirstOrThrow({ where: { employeeId }, orderBy: newestSalaryFirst });
+
+  it("changes the line in force, not the older copy", async () => {
+    const id = await savedTwice(`DUPA${Date.now()}`);
+    const code = (await prisma.employee.findUniqueOrThrow({ where: { id } })).empCode;
+    await applyEmployeeImport(await rowsOf(H, [[code, "Saved Twice", 15000, 0, 1000, 800, 0, 70, "2032-04"]]), ADMIN);
+    expect((await inForce(id)).basic).toBe(15000);
+  });
+
+  it("carries the figures of the line in force into a new month", async () => {
+    const id = await savedTwice(`DUPB${Date.now()}`);
+    const code = (await prisma.employee.findUniqueOrThrow({ where: { id } })).empCode;
+    await applyEmployeeImport(await rowsOf(["EmpCode", "Name", "OT Rate", "Salary From"], [[code, "Saved Twice", 95, "2032-05"]]), ADMIN);
+    const now = await inForce(id);
+    expect(now.effectiveFrom.toISOString().slice(0, 7)).toBe("2032-05");
+    expect(now.basic).toBe(11000);
+    expect(now.otRatePerHour).toBe(95);
+  });
+});
+
+describe("eSSL ID used twice on import", () => {
+  const C = ["EmpCode", "Name", "eSSL ID"];
+  it("names the rows when two rows of the file share an ID, and saves nothing", async () => {
+    const t = Date.now();
+    const r = await applyEmployeeImport(await rowsOf(C, [[`IDA${t}`, "First", `9${t}`], [`IDB${t}`, "Second", `9${t}`]]), ADMIN);
+    expect(r.errors?.[0]).toMatchObject({ row: 3 });
+    expect(r.errors?.[0].message).toContain(`9${t}`);
+    expect(await prisma.employee.count({ where: { empCode: { in: [`IDA${t}`, `IDB${t}`] } } })).toBe(0);
+  });
+
+  it("names the row when the ID already belongs to another employee", async () => {
+    const t = Date.now();
+    await applyEmployeeImport(await rowsOf(C, [[`IDC${t}`, "Owner", `8${t}`]]), ADMIN);
+    const r = await applyEmployeeImport(await rowsOf(C, [[`IDD${t}`, "Newcomer", `8${t}`]]), ADMIN);
+    expect(r.errors?.[0]).toMatchObject({ row: 2 });
+    expect(r.errors?.[0].message).toContain(`IDC${t}`);
+  });
+
+  it("lets an employee keep their own ID on a second import", async () => {
+    const t = Date.now();
+    await applyEmployeeImport(await rowsOf(C, [[`IDE${t}`, "Same", `7${t}`]]), ADMIN);
+    const r = await applyEmployeeImport(await rowsOf(C, [[`IDE${t}`, "Same Renamed", `7${t}`]]), ADMIN);
+    expect(r.errors).toBeUndefined();
+  });
+
+  it("checks HR's list on an HR import", async () => {
+    const t = Date.now();
+    await applyEmployeeImport(await rowsOf(C, [[`IDF${t}`, "HR Owner", `6${t}`]]), HR);
+    const r = await applyEmployeeImport(await rowsOf(C, [[`IDG${t}`, "HR Newcomer", `6${t}`]]), HR);
+    expect(r.errors?.[0]).toMatchObject({ row: 2 });
+  });
+});
+
+describe("eSSL IDs swapped inside one file", () => {
+  it("is refused with a message instead of an error page", async () => {
+    const t = Date.now(), C = ["EmpCode", "Name", "eSSL ID"];
+    await applyEmployeeImport(await rowsOf(C, [[`SWA${t}`, "A", `5${t}`], [`SWB${t}`, "B", `4${t}`]]), ADMIN);
+    const r = await applyEmployeeImport(await rowsOf(C, [[`SWA${t}`, "A", `4${t}`], [`SWB${t}`, "B", `5${t}`]]), ADMIN);
+    expect(r.errors?.length).toBe(2);
+    expect((await prisma.employee.findUniqueOrThrow({ where: { empCode: `SWA${t}` } })).deviceUserId).toBe(`5${t}`);
   });
 });
