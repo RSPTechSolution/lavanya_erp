@@ -16,6 +16,7 @@ export const admin = {
   "shift.breakHint": { en: "Unpaid break taken out of each day's hours once someone has been in more than 5 hours", hi: "बिना वेतन का ब्रेक, जो 5 घंटे से ज़्यादा रुकने पर दिन के घंटों से कटता है", pa: "ਬਿਨਾਂ ਤਨਖਾਹ ਦੀ ਬ੍ਰੇਕ, ਜੋ 5 ਘੰਟੇ ਤੋਂ ਵੱਧ ਰੁਕਣ 'ਤੇ ਦਿਨ ਦੇ ਘੰਟਿਆਂ ਵਿੱਚੋਂ ਕੱਟਦੀ ਹੈ" },
   "shift.otAfter": { en: "OT after (h)", hi: "OT इसके बाद (घं)", pa: "OT ਇਸ ਤੋਂ ਬਾਅਦ (ਘੰ)" },
   "shift.payOt": { en: "Pay OT", hi: "OT दें", pa: "OT ਦਿਓ" },
+  "shift.nameTaken": { en: "Not saved: a shift named \"{name}\" already exists. Use another name.", hi: "सहेजा नहीं गया: \"{name}\" नाम की शिफ़्ट पहले से है। कोई दूसरा नाम रखें।", pa: "ਸੰਭਾਲੀ ਨਹੀਂ ਗਈ: \"{name}\" ਨਾਂ ਦੀ ਸ਼ਿਫ਼ਟ ਪਹਿਲਾਂ ਤੋਂ ਹੈ। ਕੋਈ ਹੋਰ ਨਾਂ ਰੱਖੋ।" },
   "shift.add": { en: "Add shift", hi: "शिफ़्ट जोड़ें", pa: "ਸ਼ਿਫ਼ਟ ਜੋੜੋ" },
   "shift.holidays": { en: "Holidays", hi: "छुट्टियाँ", pa: "ਛੁੱਟੀਆਂ" },
   "shift.holidaysNote": { en: "Paid days off for everyone", hi: "सबके लिए वेतन सहित छुट्टी", pa: "ਸਭ ਲਈ ਤਨਖਾਹ ਸਮੇਤ ਛੁੱਟੀ" },
