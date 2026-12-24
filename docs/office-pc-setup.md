@@ -81,7 +81,7 @@ The eSSL machine and the other PCs find the app by the PC's IP address. If the I
 | Find backups | `C:\LavanyaPayroll\backups`. One every day at 2 pm, one every time the app starts, kept for 60 days. If the PC is off at 2 pm, the backup runs when it is next switched on. |
 | Keep a copy off the PC | Add `BACKUP_COPY_TO="E:\PayrollBackups"` (a USB drive or a Google Drive folder) as a new line in `C:\LavanyaPayroll\.env`. Every backup is then copied there too. |
 | Restore a backup | Stop the app (see below). Copy the backup file over `C:\LavanyaPayroll\prisma\dev.db`. Start the app again. |
-| The app does not open | Read `C:\LavanyaPayroll\logs\server.log`. The last lines say what went wrong. |
+| The app shows an error, or does not open | Open `C:\LavanyaPayroll\app.log` in Notepad and press **Ctrl+End**: the last lines say what went wrong, each with its date and time. Search for the **Digest** number an error page shows. When the file reaches 5 MB it becomes `app.1.log` and a new `app.log` starts; the 5 newest old files are kept. Start-up steps (backup, database update) are in `logs\server.log`. |
 | Stop or start the app | Open Task Scheduler and right-click **Lavanya Payroll - app** → End, or Run. |
 | Install an update | Copy the new code over the folder, **keeping** `prisma\dev.db`, `.env` and `backups`. Then run `install-office.ps1` again as administrator. |
 | Remove the app's tasks | `scripts\office\remove-office.ps1` as administrator. The data and backups stay. |
