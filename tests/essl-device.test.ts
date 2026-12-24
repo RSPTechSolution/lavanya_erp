@@ -60,7 +60,8 @@ describe("handshake and stamps", () => {
     expect(text).toContain("GET OPTION FROM: STAMP-1");
     expect(text).toContain("ATTLOGStamp=9999123");
     expect(text).toContain("Realtime=1");
-    expect(text).toContain("TimeZone=5.5");
+    // The machine keeps its own clock: a time zone in the reply makes some firmware reset it.
+    expect(text).not.toContain("TimeZone");
   });
 
   it("works out how far the machine clock is off from a real-time punch", async () => {
