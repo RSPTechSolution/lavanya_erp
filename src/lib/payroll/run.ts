@@ -8,6 +8,7 @@ import { monthDates, summarizeMonth } from "@/lib/attendance/summary";
 import { calcPayslip, capRecovery, ratesFromSettings } from "./calc";
 import { assertMonthOpen, MonthLockedError } from "./lock";
 import { monthName } from "@/lib/format";
+import { newestSalaryFirst } from "@/lib/payroll/salary";
 
 type U = Pick<SessionUser, "id" | "role">;
 export const ym = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
@@ -35,7 +36,7 @@ export async function createOrRefreshRun(year: number, month: number, user: U) {
       AND: [{ OR: [{ active: true }, { dol: { gte: monthStart } }] }],
     },
     include: {
-      salaries: { where: { effectiveFrom: { lte: monthEnd } }, orderBy: { effectiveFrom: "desc" }, take: 1 },
+      salaries: { where: { effectiveFrom: { lte: monthEnd } }, orderBy: newestSalaryFirst, take: 1 },
       loans: { where: { status: "OPEN" }, include: { skips: true } },
       days: { where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } },
     },

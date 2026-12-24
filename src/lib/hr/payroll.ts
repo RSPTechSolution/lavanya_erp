@@ -9,6 +9,7 @@ import { calcPayslip, capRecovery, ratesFromSettings } from "@/lib/payroll/calc"
 import { assertMonthOpen, MonthLockedError } from "@/lib/payroll/lock";
 import { RunStateError, ym } from "@/lib/payroll/run";
 import { getHrAttendanceDays } from "./attendance";
+import { newestSalaryFirst } from "@/lib/payroll/salary";
 
 type U = Pick<SessionUser, "id" | "role">;
 
@@ -38,7 +39,7 @@ export async function createOrRefreshHrRun(year: number, month: number, user: U)
       AND: [{ OR: [{ active: true }, { dol: { gte: monthStart } }] }],
     },
     include: {
-      salaries: { where: { effectiveFrom: { lte: monthEnd } }, orderBy: { effectiveFrom: "desc" }, take: 1 },
+      salaries: { where: { effectiveFrom: { lte: monthEnd } }, orderBy: newestSalaryFirst, take: 1 },
       loans: { where: { status: "OPEN" }, include: { skips: true } },
     },
     orderBy: { empCode: "asc" },

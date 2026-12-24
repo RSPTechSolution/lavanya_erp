@@ -8,6 +8,7 @@ import { EmployeeForm } from "../EmployeeForm";
 import { SalaryForm } from "../SalaryForm";
 import { getT } from "@/i18n/server";
 import { dateIn, type MsgKey } from "@/i18n";
+import { newestSalaryFirst } from "@/lib/payroll/salary";
 
 const TABS = [
   ["personal", "emp.tabPersonal"],
@@ -31,7 +32,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       const hrEmp = await getHrEmployeeForUser(user, Number(id));
       const [sh, sal, ln, d] = await Promise.all([
         prisma.shift.findMany({ select: { id: true, name: true } }),
-        prisma.hrSalaryStructure.findMany({ where: { hrEmployeeId: hrEmp.id }, orderBy: { effectiveFrom: "desc" } }),
+        prisma.hrSalaryStructure.findMany({ where: { hrEmployeeId: hrEmp.id }, orderBy: newestSalaryFirst }),
         prisma.hrLoan.findMany({ where: { hrEmployeeId: hrEmp.id }, orderBy: { createdAt: "desc" } }),
         getHrAttendanceDays([hrEmp]).then((all) => all.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 31)),
       ]);
@@ -40,7 +41,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
     const emp = await getEmployeeForUser(user, Number(id));
     const [sh, sal, ln, d] = await Promise.all([
       prisma.shift.findMany({ select: { id: true, name: true } }),
-      prisma.salaryStructure.findMany({ where: { employeeId: emp.id }, orderBy: { effectiveFrom: "desc" } }),
+      prisma.salaryStructure.findMany({ where: { employeeId: emp.id }, orderBy: newestSalaryFirst }),
       prisma.loan.findMany({ where: { employeeId: emp.id }, orderBy: { createdAt: "desc" } }),
       prisma.attendanceDay.findMany({ where: { employeeId: emp.id }, orderBy: { date: "desc" }, take: 31 }),
     ]);

@@ -9,6 +9,7 @@ import { audit } from "@/lib/audit";
 import { generateHrEmployees } from "@/lib/hr/generate";
 import { employeeSchema, salarySchema } from "@/lib/validation/employee";
 import { getT } from "@/i18n/server";
+import { saveSalary } from "@/lib/payroll/salary";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string } | undefined;
 
@@ -101,14 +102,14 @@ export async function saveSalaryStructure(_: FormState, form: FormData): Promise
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (user.role === "HR") {
     await getHrEmployeeForUser(user, employeeId);
-    const s = await prisma.hrSalaryStructure.create({ data: { hrEmployeeId: employeeId, ...parsed.data } });
-    await audit(user.id, "HrSalaryStructure", s.id, "CREATE", { hrEmployeeId: employeeId, ...parsed.data });
+    const s = await saveSalary("HR", employeeId, parsed.data);
+    await audit(user.id, "HrSalaryStructure", s.id, s.changed ? "UPDATE" : "CREATE", { hrEmployeeId: employeeId, ...parsed.data });
     revalidatePath(`/employees/${employeeId}`);
     return { ok: t("emp.salarySaved") };
   }
   await getEmployeeForUser(user, employeeId);
-  const s = await prisma.salaryStructure.create({ data: { employeeId, ...parsed.data } });
-  await audit(user.id, "SalaryStructure", s.id, "CREATE", { employeeId, ...parsed.data });
+  const s = await saveSalary("ADMIN", employeeId, parsed.data);
+  await audit(user.id, "SalaryStructure", s.id, s.changed ? "UPDATE" : "CREATE", { employeeId, ...parsed.data });
   revalidatePath(`/employees/${employeeId}`);
   return { ok: t("emp.salarySaved") };
 }
