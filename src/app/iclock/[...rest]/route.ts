@@ -1,4 +1,5 @@
 import { logHit } from "@/lib/essl/traffic";
+import { deviceReply } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
@@ -6,6 +7,6 @@ export const dynamic = "force-dynamic";
 async function other(req: Request) {
   if (req.method === "POST") await req.text().catch(() => "");
   logHit(req, "OK (not used)");
-  return new Response("OK", { headers: { "Content-Type": "text/plain" } });
+  return deviceReply("OK");
 }
 export { other as GET, other as POST };
