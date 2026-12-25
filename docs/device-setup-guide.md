@@ -124,7 +124,7 @@ Look at **"What the machines sent"** on the eSSL devices page, under **Machine s
 |---|---|
 | **Nothing at all** in "What the machines sent" | The machine can't reach the PC. Check: same network (the `ping` test); server address and port typed exactly; HTTPS and domain name **Off**; firewall script was run as administrator; the PowerShell window running the app is still open. |
 | Machine appears but punches don't go into attendance | Status says **Waiting: machine off**: tick *Receive punches* and Save. Status says **Waiting: link ID**: link the user ID to the employee (Part 4). |
-| Shows **"Machine clock N min fast/slow"** | Fix the time on the machine: **Menu → System → Date Time**. The app never changes the machine's clock and saves each punch at the time the machine gives it, so the machine is the only place to set the time. |
+| Shows **"Machine clock N min fast/slow"** | Fix the time on the machine: **Menu → System → Date Time**. While the machine is connected, it sets its clock from this PC's clock (India time), so keep the PC's date and time right. Each punch is saved at the time the machine gives it. |
 | Machine shows **Offline** after a while | The PC went to sleep, or the app window was closed. See Part 1, step 5. |
 | Commands stay **Sent** and never reach **Done** | The machine doesn't support that command. Punches still work. Enrol people on the machine by hand instead. |
 | Wrong person's attendance | The machine user ID and the Device user ID don't match. Fix the ID on the employee page; future punches will be correct. |
