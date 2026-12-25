@@ -60,9 +60,8 @@ describe("handshake and stamps", () => {
     expect(text).toContain("GET OPTION FROM: STAMP-1");
     expect(text).toContain("ATTLOGStamp=9999123");
     expect(text).toContain("Realtime=1");
-    // The machine sets its clock from the server's time (always UTC) plus this zone: without it the
-    // company's machine went to UTC, 5:30 behind, and eTimeTrackLite marked people absent.
-    expect(text).toContain("TimeZone=5.5");
+    // Whole hours only: India time itself comes in the reply's Date (essl-clock.test.ts).
+    expect(text).toContain("TimeZone=0");
   });
 
   it("works out how far the machine clock is off from a real-time punch", async () => {

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { deviceReply } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
@@ -6,5 +7,5 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const sn = new URL(req.url).searchParams.get("SN");
   if (sn) await prisma.device.updateMany({ where: { serial: sn }, data: { lastSeen: new Date() } });
-  return new Response("OK", { headers: { "Content-Type": "text/plain" } });
+  return deviceReply("OK");
 }

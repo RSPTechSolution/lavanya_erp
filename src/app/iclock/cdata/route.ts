@@ -1,12 +1,13 @@
 import { handshake, receiveAttlog, receiveOperlog, registerDevice } from "@/lib/essl/device";
 import { logHit } from "@/lib/essl/traffic";
+import { deviceReply } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
 const MAX_ATTLOG = 20_000_000; // a machine's whole stored history on first connect can be a few MB
 const MAX_OTHER = 5_000_000; // user lists; bigger pushes (photos, face templates) are acknowledged unread
 
-const text = (body: string, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/plain" } });
+const text = (body: string, status = 200) => deviceReply(body, { status });
 
 /** Read the body as text, or drain and drop it when it is over `max` (returns null). */
 async function readBody(req: Request, max: number): Promise<string | null> {

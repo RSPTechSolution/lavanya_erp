@@ -1,5 +1,6 @@
 import { registerDevice } from "@/lib/essl/device";
 import { logHit } from "@/lib/essl/traffic";
+import { deviceReply } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
@@ -7,8 +8,8 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const sn = new URL(req.url).searchParams.get("SN");
   await req.text();
-  if (!sn || !(await registerDevice(sn))) return new Response("ERROR", { status: 403 });
+  if (!sn || !(await registerDevice(sn))) return deviceReply("ERROR", { status: 403 });
   const reply = `RegistryCode=${sn}`;
   logHit(req, reply);
-  return new Response(reply, { headers: { "Content-Type": "text/plain" } });
+  return deviceReply(reply);
 }
