@@ -30,7 +30,7 @@ const WORDS: Record<string, { hi: string; pa: string }> = {
   KULDEEP: { hi: "कुलदीप", pa: "ਕੁਲਦੀਪ" }, GURPREET: { hi: "गुरप्रीत", pa: "ਗੁਰਪ੍ਰੀਤ" }, HARPREET: { hi: "हरप्रीत", pa: "ਹਰਪ੍ਰੀਤ" },
   JEET: { hi: "जीत", pa: "ਜੀਤ" }, PREET: { hi: "प्रीत", pa: "ਪ੍ਰੀਤ" }, LAXMAN: { hi: "लक्ष्मण", pa: "ਲਕਸ਼ਮਣ" },
   SHIV: { hi: "शिव", pa: "ਸ਼ਿਵ" }, SHANKAR: { hi: "शंकर", pa: "ਸ਼ੰਕਰ" }, OM: { hi: "ओम", pa: "ਓਮ" },
-  SOHAN: { hi: "सोहन", pa: "ਸੋਹਨ" }, KISHAN: { hi: "किशन", pa: "ਕਿਸ਼ਨ" }, GOPAL: { hi: "गोपाल", pa: "ਗੋਪਾਲ" },
+  SOHAN: { hi: "सोहन", pa: "ਸੋਹਨ" }, SHYAM: { hi: "श्याम", pa: "ਸ਼ਿਆਮ" }, KISHAN: { hi: "किशन", pa: "ਕਿਸ਼ਨ" }, GOPAL: { hi: "गोपाल", pa: "ਗੋਪਾਲ" },
   CHAUHAN: { hi: "चौहान", pa: "ਚੌਹਾਨ" }, THAKUR: { hi: "ठाकुर", pa: "ਠਾਕੁਰ" }, TIWARI: { hi: "तिवारी", pa: "ਤਿਵਾਰੀ" },
   PATEL: { hi: "पटेल", pa: "ਪਟੇਲ" }, MAHTO: { hi: "महतो", pa: "ਮਹਤੋ" }, PASWAN: { hi: "पासवान", pa: "ਪਾਸਵਾਨ" },
   RAVIDAS: { hi: "रविदास", pa: "ਰਵਿਦਾਸ" }, KUNWAR: { hi: "कुंवर", pa: "ਕੁੰਵਰ" }, MOHAMMAD: { hi: "मोहम्मद", pa: "ਮੁਹੰਮਦ" },

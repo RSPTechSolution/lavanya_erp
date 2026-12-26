@@ -11,7 +11,7 @@ import { employeeSchema, salarySchema } from "@/lib/validation/employee";
 import { getT } from "@/i18n/server";
 import { saveSalary, deleteSalary } from "@/lib/payroll/salary";
 import { monthIn } from "@/i18n";
-import { nameFieldsFor, type NameFields } from "@/lib/names/fill";
+import { nameFieldsFor, fillMissingNames, type NameFields } from "@/lib/names/fill";
 
 const NAME_KEYS = ["nameHi", "namePa", "fatherNameHi", "fatherNamePa"] as const;
 /** The Hindi and Punjabi names to save: the form's where it has them, else what is stored; the app fills the gaps. */
@@ -28,6 +28,15 @@ function formToObject(form: FormData) {
   for (const [k, v] of form.entries()) if (typeof v === "string") o[k] = v;
   for (const b of ["pfEsiCovered", "pfApplicable", "esiApplicable", "active"]) o[b] = form.get(b) ? "true" : "false";
   return o;
+}
+
+/** Spells every empty Hindi and Punjabi name of the signed-in side's employees; typed names stay. */
+export async function fillMissingNamesAction() {
+  const user = await requireUser();
+  const n = await fillMissingNames(user.role === "HR" ? "HR" : "ADMIN");
+  await audit(user.id, user.role === "HR" ? "HrEmployee" : "Employee", 0, "UPDATE", { namesFilled: n });
+  revalidatePath("/employees");
+  redirect(`/employees?named=${n}`);
 }
 
 export async function generateEmployeesAction() {
