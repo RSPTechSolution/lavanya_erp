@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { processDeviceLogs } from "@/lib/essl/device";
 import type { SessionUser } from "@/lib/session";
 import type { ImportRow, parseEmployeeWorkbook } from "./employees";
+import { nameFieldsFor, type NameFields } from "@/lib/names/fill";
 
 type Rows = Awaited<ReturnType<typeof parseEmployeeWorkbook>>["rows"];
 /** salaryMonths: the "2026-12" months the imported salaries start in (distinct, sorted). */
@@ -19,6 +20,18 @@ function startOf(r: ImportRow): Date {
 }
 /** The "2026-12" a structure starts in, whether it was saved at UTC midnight or at local (India) midnight the evening before. */
 const monthOf = (d: Date) => new Date(d.getTime() + 12 * 3600_000).toISOString().slice(0, 7);
+
+type Stored = { name: string; fatherName: string | null } & NameFields;
+/**
+ * The Hindi and Punjabi names after this row: a filled cell wins, an empty or missing one keeps what is
+ * stored, and the app spells whatever is still empty (or still its own guess for an English that changed).
+ */
+function namesAfter(r: ImportRow, existing: Stored | null): NameFields {
+  const given: Partial<NameFields> = {};
+  for (const k of ["nameHi", "namePa", "fatherNameHi", "fatherNamePa"] as const) given[k] = r.employee[k] || existing?.[k] || null;
+  const fatherName = existing && !r.fields.includes("fatherName") ? existing.fatherName : r.employee.fatherName;
+  return nameFieldsFor(existing, { name: r.employee.name, fatherName }, given);
+}
 
 /** The update for an existing person: only the columns the file has; the shift only with a Shift column. */
 function updateFrom(r: ImportRow, shiftId: number | null) {
@@ -96,7 +109,10 @@ export async function applyEmployeeImport(rows: Rows, user: Pick<SessionUser, "i
           const data = { ...r.employee, pfEsiCovered: true, shiftId: shiftIdOf(r) };
           const existing = await tx.hrEmployee.findUnique({ where: { empCode: data.empCode }, include: { salaries: true } });
           // A new HR person is covered; an existing one keeps their flags unless the file has those columns.
-          const e = existing ? await tx.hrEmployee.update({ where: { id: existing.id }, data: updateFrom(r, data.shiftId) }) : await tx.hrEmployee.create({ data });
+          const names = namesAfter(r, existing);
+          const e = existing
+            ? await tx.hrEmployee.update({ where: { id: existing.id }, data: { ...updateFrom(r, data.shiftId), ...names } })
+            : await tx.hrEmployee.create({ data: { ...data, ...names } });
           if (existing) updated++;
           else created++;
           const ch = salaryChange(r, existing?.salaries ?? []);
@@ -114,7 +130,10 @@ export async function applyEmployeeImport(rows: Rows, user: Pick<SessionUser, "i
       const data = { ...r.employee, shiftId: shiftIdOf(r) };
       const existing = await tx.employee.findUnique({ where: { empCode: data.empCode }, include: { salaries: true } });
       // An update writes only the columns the file has; Active and DOL are never in the sheet, so they are kept.
-      const e = existing ? await tx.employee.update({ where: { id: existing.id }, data: updateFrom(r, data.shiftId) }) : await tx.employee.create({ data });
+      const names = namesAfter(r, existing);
+      const e = existing
+        ? await tx.employee.update({ where: { id: existing.id }, data: { ...updateFrom(r, data.shiftId), ...names } })
+        : await tx.employee.create({ data: { ...data, ...names } });
       if (existing) updated++;
       else created++;
       const ch = salaryChange(r, existing?.salaries ?? []);
