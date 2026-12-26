@@ -8,11 +8,16 @@ import { DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
 import { ymd } from "@/lib/format";
 import { countDays, performanceDays, type DayRecord, type PersonMonth, type SheetShift, type WagesRow } from "./companySheets";
 import { oldestSalaryFirst } from "@/lib/payroll/salary";
+import { loadTerms, personIn } from "@/lib/names/display";
+import type { Lang } from "@/i18n/langs";
 
 type U = Pick<SessionUser, "role">;
 
-/** Each person's month, by employee id: everyone active, or who left during or after it, or named in `ids`. */
-export async function loadPeople(user: U, year: number, month: number, ids?: number[]): Promise<Map<number, PersonMonth>> {
+/**
+ * Each person's month, by employee id: everyone active, or who left during or after it, or named in `ids`.
+ * Name and designation are in `lang` where a translation exists, English otherwise.
+ */
+export async function loadPeople(user: U, year: number, month: number, ids?: number[], lang: Lang = "en"): Promise<Map<number, PersonMonth>> {
   const dates = monthDates(year, month);
   const between = { gte: dates[0], lte: dates[dates.length - 1] };
   const monthStart = new Date(year, month - 1, 1), monthEnd = new Date(year, month, 0);
@@ -34,8 +39,9 @@ export async function loadPeople(user: U, year: number, month: number, ids?: num
   for (const d of days) byPerson.set(d.employeeId, [...(byPerson.get(d.employeeId) ?? []), d]);
   const holidays = new Set(hol.map((h) => h.date));
   const fallback: SheetShift = general ?? { name: "General", start: DEFAULT_SHIFT.start, end: DEFAULT_SHIFT.end };
+  const terms = lang === "en" ? new Map() : await loadTerms();
   return new Map(employees.map((e) => [e.id, {
-    empCode: e.empCode, name: e.name, designation: e.designation,
+    empCode: e.empCode, name: personIn(lang, e, terms).name, designation: personIn(lang, e, terms).designation ?? null,
     days: performanceDays({ year, month, days: byPerson.get(e.id) ?? [], holidays, weeklyOff: Number(settings["attendance.weeklyOff"] ?? 0), shift: e.shift ?? fallback, doj: e.doj, dol: e.dol, today: ymd(new Date()) }),
   }]));
 }
