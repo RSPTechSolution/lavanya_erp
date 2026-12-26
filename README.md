@@ -51,6 +51,15 @@ Sign in as **admin** with password **admin123**. You must choose a new password 
 4. **PF / ESI**: pay both by the 15th; the dashboard shows the amounts. The upload files have no button (the company did not want them); the page is still at `/filings`.
 5. **Lock** the month (Admin and HR each lock their own payroll). A locked month's attendance and payroll can no longer change.
 
+## Names in Hindi and Punjabi
+
+When the screen, a slip or a sheet is in Hindi or Punjabi, employees' names, fathers' names, departments and designations are shown in that language. Where there is no translation, the English is shown.
+
+- **Names** are spelled from the English automatically when an employee is saved or imported. The guess can be wrong: correct it on the employee page (Personal tab, "Name in Hindi" / "Name in Punjabi"). A name you type is never replaced. **Fill Hindi & Punjabi names** on the Employees page spells every name that is still empty.
+- **Excel**: the employee sheet has the columns `Name (Hindi)`, `Name (Punjabi)`, `FatherName (Hindi)`, `FatherName (Punjabi)`. An empty cell, or a file without these columns, keeps what is saved.
+- **Departments and designations**: Settings → *Departments and designations in Hindi and Punjabi* lists every one in use, with common words already filled (Production → उत्पादन → ਉਤਪਾਦਨ). Empty a box to show the English.
+- Always English: employee codes, bank and ID numbers, addresses, the ECR and ESI files, and names on the eSSL machine. Search uses the English name.
+
 ## eSSL face/finger machines
 
 The machines push punches to this app by themselves (ADMS / cloud server mode). No software is needed on the machine side. **Step-by-step setup and test checklist: [docs/device-setup-guide.md](docs/device-setup-guide.md).** If the machine already sends to another PC (such as eTimeTrackLite), follow [docs/essl-with-company-pc.md](docs/essl-with-company-pc.md) instead, so that PC is not disturbed.
