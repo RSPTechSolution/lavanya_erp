@@ -79,6 +79,11 @@ model Employee {
   empCode       String            @unique
   name          String
   fatherName    String?
+  /// Hindi and Punjabi spellings; empty means show the English one
+  nameHi        String?
+  namePa        String?
+  fatherNameHi  String?
+  fatherNamePa  String?
   dob           DateTime?
   gender        String?
   doj           DateTime?
@@ -329,6 +334,10 @@ model HrEmployee {
   empCode          String              @unique
   name             String
   fatherName       String?
+  nameHi           String?
+  namePa           String?
+  fatherNameHi     String?
+  fatherNamePa     String?
   dob              DateTime?
   gender           String?
   doj              DateTime?
@@ -515,4 +524,16 @@ model HrLoanSkip {
   createdAt DateTime @default(now())
 
   @@unique([loanId, month])
+}
+
+/// Hindi and Punjabi words for a department or designation. `en` is the English word trimmed and in lower case;
+/// the English shown comes from each employee's own value. Empty hi or pa means show the English.
+model Term {
+  id   Int     @id @default(autoincrement())
+  kind String // "department" or "designation"
+  en   String
+  hi   String?
+  pa   String?
+
+  @@unique([kind, en])
 }

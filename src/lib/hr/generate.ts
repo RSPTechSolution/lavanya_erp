@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { nameFieldsFor } from "@/lib/names/fill";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { syncHrLoans, type LoanSync } from "./loanSync";
@@ -66,6 +67,8 @@ export async function generateHrEmployees(userId?: number): Promise<GenerateResu
             empCode: e.empCode,
             name: e.name,
             fatherName: e.fatherName,
+            // the admin's Hindi and Punjabi names; the app spells any that are empty
+            ...nameFieldsFor(null, e, e),
             dob: e.dob,
             gender: e.gender,
             doj: e.doj,

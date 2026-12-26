@@ -9,6 +9,7 @@ import { DayRow, type DayRowData } from "./DayRow";
 import { DateNav } from "./DateNav";
 import { getT } from "@/i18n/server";
 import { longDateIn } from "@/i18n";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string }> }) {
   const user = await requireUser();
@@ -38,10 +39,12 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     ]);
     return [emps, new Map(days.map((d) => [d.employeeId, d])), lck, hol] as const;
   })();
+  const terms = await loadTermsFor(lang);
   let rows: DayRowData[] = employees.map((e) => {
     const d = byEmp.get(e.id);
+    const shown = personIn(lang, e, terms);
     return {
-      employeeId: e.id, empCode: e.empCode, name: e.name, department: e.department,
+      employeeId: e.id, empCode: e.empCode, name: shown.name, department: shown.department,
       shift: e.shift ? { name: e.shift.name, start: e.shift.start, end: e.shift.end, night: e.shift.end < e.shift.start } : null,
       inTime: d?.inTime ? fmtTime(d.inTime) : "", outTime: d?.outTime ? fmtTime(d.outTime) : "",
       worked: d ? fmtMinutes(d.workedMinutes) : "—", status: d?.status ?? null, override: d?.manualOverride ?? false,

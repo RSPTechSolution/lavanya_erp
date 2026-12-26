@@ -11,6 +11,8 @@ const opt = (re: RegExp, msg: string, transform?: (s: string) => string) =>
     .refine((v) => v === null || re.test(v), msg);
 
 const optText = z.string().trim().optional().nullable().transform((v) => (v ? v : null));
+/** A Hindi or Punjabi name: absent stays absent (keep what is stored), empty means "let the app spell it". */
+const optName = z.string().trim().optional().nullable().transform((v) => (v === undefined ? undefined : v || null));
 const optDate = z
   .union([z.string(), z.date()])
   .optional()
@@ -23,6 +25,10 @@ export const employeeSchema = z.object({
   empCode: z.string().trim().min(1, "Employee code is required"),
   name: z.string().trim().min(1, "Name is required"),
   fatherName: optText,
+  nameHi: optName,
+  namePa: optName,
+  fatherNameHi: optName,
+  fatherNamePa: optName,
   dob: optDate,
   gender: optText,
   doj: optDate,

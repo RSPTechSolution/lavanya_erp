@@ -7,6 +7,9 @@ import { audit } from "@/lib/audit";
 import { LANGS, LANG_NAMES, toLang } from "@/i18n/langs";
 import { getT } from "@/i18n/server";
 import { weekdayNames, type MsgKey } from "@/i18n";
+import { redirect } from "next/navigation";
+import { Fragment } from "react";
+import { termRows, saveTerms, type TermRow } from "@/lib/names/terms";
 
 // Hints that are only numbers stay as they are; the rest are phrase keys.
 const FIELDS: { key: string; label: MsgKey; hint?: MsgKey | `${number} = ${string}`; type?: string }[] = [
@@ -46,10 +49,28 @@ async function save(form: FormData) {
   revalidatePath("/settings");
 }
 
-export default async function SettingsPage() {
+/** The Hindi and Punjabi boxes of the departments and designations list. */
+async function saveWords(form: FormData) {
+  "use server";
+  const me = await requireAdmin();
+  const rows: TermRow[] = [];
+  for (let i = 0; form.has(`t${i}.en`); i++) {
+    const kind = String(form.get(`t${i}.kind`));
+    if (kind !== "department" && kind !== "designation") continue;
+    rows.push({ kind, en: String(form.get(`t${i}.en`) ?? ""), hi: String(form.get(`t${i}.hi`) ?? ""), pa: String(form.get(`t${i}.pa`) ?? "") });
+  }
+  await saveTerms(rows);
+  await audit(me.id, "Term", 0, "UPDATE", { rows: rows.length });
+  revalidatePath("/settings");
+  redirect("/settings?words=saved#words");
+}
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ words?: string }> }) {
   await requireAdmin();
   const { lang, t } = await getT();
   const s = await getSettingsMap();
+  const { words } = await searchParams;
+  const terms = await termRows();
   const hint = (h: string) => (/^[\d.]+ = /.test(h) ? h : t(h as MsgKey));
   return (
     <>
@@ -74,6 +95,35 @@ export default async function SettingsPage() {
             <label className="check"><input type="checkbox" name="esi.includeOT" defaultChecked={s["esi.includeOT"] === "true"} /> {t("set.includeOt")}</label>
           </div>
           <div style={{ marginTop: 18 }}><Submit className="btn p">{t("set.save")}</Submit></div>
+        </form>
+      </section>
+      <section className="panel" id="words" style={{ marginTop: 18 }}>
+        <div className="panel-h"><h2>{t("set.terms")}</h2></div>
+        <form action={saveWords} className="panel-b">
+          <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>{t("set.termsHint")}</p>
+          {words === "saved" && <div className="notice" style={{ marginBottom: 14 }}>{t("set.termsSaved")}</div>}
+          {terms.length === 0 ? (
+            <p className="muted">{t("set.termsNone")}</p>
+          ) : (
+            <div className="tbl-wrap"><table className="tbl">
+              <thead><tr><th>{t("set.english")}</th><th>{t("set.hindi")}</th><th>{t("set.punjabi")}</th></tr></thead>
+              <tbody>
+                {terms.map((r, i) => (
+                  <Fragment key={`${r.kind}-${r.en}`}>
+                    {(i === 0 || terms[i - 1].kind !== r.kind) && (
+                      <tr><th colSpan={3} style={{ textAlign: "left" }}>{t(r.kind === "department" ? "set.department" : "set.designation")}</th></tr>
+                    )}
+                    <tr>
+                      <td>{r.en}<input type="hidden" name={`t${i}.kind`} value={r.kind} /><input type="hidden" name={`t${i}.en`} value={r.en} /></td>
+                      <td><input className="input" name={`t${i}.hi`} defaultValue={r.hi} lang="hi" aria-label={`${r.en} · ${t("set.hindi")}`} /></td>
+                      <td><input className="input" name={`t${i}.pa`} defaultValue={r.pa} lang="pa" aria-label={`${r.en} · ${t("set.punjabi")}`} /></td>
+                    </tr>
+                  </Fragment>
+                ))}
+              </tbody>
+            </table></div>
+          )}
+          {terms.length > 0 && <div style={{ marginTop: 14 }}><Submit className="btn p">{t("set.termsSave")}</Submit></div>}
         </form>
       </section>
     </>

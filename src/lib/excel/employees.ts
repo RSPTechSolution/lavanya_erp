@@ -2,10 +2,11 @@ import ExcelJS from "exceljs";
 import { employeeSchema, type EmployeeInput } from "@/lib/validation/employee";
 import { t, type MsgKey } from "@/i18n";
 import { LANGS } from "@/i18n/langs";
+import { transliterate } from "@/lib/names/transliterate";
 
 /** Every column an import understands. Files are read by header name, so any order works. */
 export const EMPLOYEE_COLUMNS = [
-  "EmpCode", "Name", "eSSL ID", "FatherName", "DOB", "Gender", "DOJ", "Department", "Designation", "Mobile", "Address",
+  "EmpCode", "Name", "eSSL ID", "FatherName", "Name (Hindi)", "Name (Punjabi)", "FatherName (Hindi)", "FatherName (Punjabi)", "DOB", "Gender", "DOJ", "Department", "Designation", "Mobile", "Address",
   "BankName", "AccountNo", "IFSC", "PAN", "Aadhaar", "UAN", "PFNo", "ESIIP",
   "PFESICovered", "PFApplicable", "ESIApplicable", "Shift",
   "Basic", "DA", "HRA", "Conveyance", "OtherAllowance", "OT Rate", "Salary From", "Slip Language",
@@ -42,7 +43,8 @@ const ALIASES: Record<string, Col> = { deviceuserid: "eSSL ID", otrate: "OT Rate
 const norm = (h: string) => h.trim().toLowerCase().replace(/\s+/g, " ");
 
 const FIELD: Partial<Record<Col, string>> = {
-  EmpCode: "empCode", Name: "name", FatherName: "fatherName", DOB: "dob", Gender: "gender", DOJ: "doj",
+  EmpCode: "empCode", Name: "name", FatherName: "fatherName",
+  "Name (Hindi)": "nameHi", "Name (Punjabi)": "namePa", "FatherName (Hindi)": "fatherNameHi", "FatherName (Punjabi)": "fatherNamePa", DOB: "dob", Gender: "gender", DOJ: "doj",
   Department: "department", Designation: "designation", Mobile: "mobile", Address: "address", BankName: "bankName",
   AccountNo: "accountNo", IFSC: "ifsc", PAN: "pan", Aadhaar: "aadhaar", UAN: "uan", PFNo: "pfNo", ESIIP: "esiIp",
   PFESICovered: "pfEsiCovered", PFApplicable: "pfApplicable", ESIApplicable: "esiApplicable", "eSSL ID": "deviceUserId",
@@ -177,7 +179,9 @@ const note = (key: MsgKey) => LANGS.map((l) => t(l, key)).join("\n\n");
 const NOTES = Object.fromEntries(SHEET_COLUMNS.map((c) => [c, note(`employees.note.${c}` as MsgKey)])) as Record<SheetCol, string>;
 const ATT_NOTES = Object.fromEntries(ATTENDANCE_COLUMNS.map((c) => [c, note(`employees.attNote.${c}` as MsgKey)])) as Record<(typeof ATTENDANCE_COLUMNS)[number], string>;
 const EXAMPLE: Record<SheetCol, string | number> = {
-  EmpCode: "EXAMPLE-001", Name: "Ram Kumar", "eSSL ID": "101", FatherName: "Shyam Lal", DOB: "1990-05-21", Gender: "Male", DOJ: "2024-04-01",
+  EmpCode: "EXAMPLE-001", Name: "Ram Kumar", "eSSL ID": "101", FatherName: "Shyam Lal",
+  "Name (Hindi)": transliterate("Ram Kumar", "hi"), "Name (Punjabi)": transliterate("Ram Kumar", "pa"),
+  "FatherName (Hindi)": transliterate("Shyam Lal", "hi"), "FatherName (Punjabi)": transliterate("Shyam Lal", "pa"), DOB: "1990-05-21", Gender: "Male", DOJ: "2024-04-01",
   Department: "Production", Designation: "Worker", Mobile: "9876543210", Address: "Basti Sheikh, Jalandhar", BankName: "Punjab National Bank",
   AccountNo: "0123456789012345", IFSC: "PUNB0123400", PAN: "ABCPK1234L", Aadhaar: "234567890123", UAN: "100123456789", PFNo: "PBJAL00452170000001",
   ESIIP: "1312345678", PFESICovered: "Y", PFApplicable: "Y", ESIApplicable: "Y", Shift: "General",

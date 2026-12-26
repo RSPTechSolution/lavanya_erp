@@ -9,6 +9,7 @@ import { monthDates, summarizeMonth, dayStatus } from "@/lib/attendance/summary"
 import { fmtMinutes, ymd } from "@/lib/format";
 import { getT } from "@/i18n/server";
 import { monthIn, type MsgKey } from "@/i18n";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 
 const CELL: Record<string, { t: string; bg: string; c: string }> = {
   P: { t: "P", bg: "var(--sage-l)", c: "var(--sage-d)" },
@@ -49,6 +50,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
     ]);
   })();
   const holidays = new Set(hol.map((h) => h.date));
+  const terms = await loadTermsFor(lang);
   const weeklyOff = Number(settings["attendance.weeklyOff"]);
   const byPerson = new Map<number, (typeof days)[number][]>();
   for (const d of days) byPerson.set(d.employeeId, [...(byPerson.get(d.employeeId) ?? []), d]);
@@ -79,9 +81,10 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
               const mine = byPerson.get(e.id) ?? [];
               const rec = new Map(mine.map((d) => [d.date, d.status]));
               const s = summarizeMonth({ year, month, days: mine, holidays, weeklyOff, doj: e.doj, dol: e.dol });
+              const name = personIn(lang, e, terms).name;
               return (
-                <tr key={e.id} title={e.name}>
-                  <td><span className="code">{e.empCode}</span> {e.name}</td>
+                <tr key={e.id} title={name}>
+                  <td><span className="code">{e.empCode}</span> {name}</td>
                   {dates.map((d) => {
                     const future = d > today;
                     const st = future && !rec.get(d) ? null : dayStatus(d, rec.get(d), holidays, weeklyOff);

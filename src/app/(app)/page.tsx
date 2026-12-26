@@ -10,6 +10,7 @@ import { Icon } from "@/components/Icon";
 import { CountUp, DueRing, Embers, Gauge, GateFeed, MonthChart, PayFlow } from "@/components/Dash";
 import { dailySeries, filingCountdown, payFlow, weekRate } from "@/lib/dashboard";
 import { gateFeed } from "@/lib/gate";
+import { loadTermsFor, personIn, termIn } from "@/lib/names/display";
 import { inr, fmtTime, fmtMinutes, ymd } from "@/lib/format";
 import { getT, type T } from "@/i18n/server";
 import { longDateIn, monthNames, type MsgKey } from "@/i18n";
@@ -93,7 +94,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           prisma.shift.findFirst({ orderBy: { id: "asc" } }),
           prisma.holiday.findMany({ where: { date: { gte: twoWeeks[0] < mFrom ? twoWeeks[0] : mFrom, lte: today > mTo ? today : mTo } } }),
           prisma.hrPayslip.groupBy({ by: ["runId"], where: { run: { status: { in: ["FINAL", "LOCKED"] } } }, _sum: { loanDeduction: true, advanceDeduction: true } }),
-          gateFeed(user, now),
+          gateFeed(user, now, 5, lang),
         ]);
         const [td, md, rd, mpList, rm] = await Promise.all([
           getHrAttendanceDays(emps, { date: today }),
@@ -148,7 +149,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         prisma.attendanceDay.findMany({ where: { date: { gte: twoWeeks[0], lte: today }, employee: { ...scope, active: true } }, select: { date: true, status: true, lateMinutes: true, otMinutes: true } }),
         prisma.holiday.findMany({ where: { date: { gte: twoWeeks[0] < mFrom ? twoWeeks[0] : mFrom, lte: today > mTo ? today : mTo } } }),
         prisma.payslip.groupBy({ by: ["runId"], where: { employee: scope, run: { status: { in: ["FINAL", "LOCKED"] } } }, _sum: { loanDeduction: true, advanceDeduction: true } }),
-        gateFeed(user, now),
+        gateFeed(user, now, 5, lang),
         prisma.attendanceDay.groupBy({ by: ["date"], where: { status: "MP", date: { gte: twoWeeks[7] }, employee: scope }, _count: true }),
       ]);
       const rm = await prisma.payrollRun.findMany({ where: { id: { in: rec.map((r) => r.runId) } }, select: { id: true, year: true, month: true } });
@@ -233,10 +234,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ecr = wmSlips.reduce((t, p) => t + p.pfEmployee + p.eps + p.pfEmployerEpf, 0);
   const esi = wmSlips.reduce((t, p) => t + p.esiEmployee + p.esiEmployer, 0);
 
-  // Departments on the floor today
+  // Departments on the floor today, named in the screen's language
+  const terms = await loadTermsFor(lang);
   const deptMap = new Map<string, { n: number; s: number }>();
   for (const e of employees) {
-    const k = e.department?.trim() || t("dash.other");
+    const k = termIn(lang, "department", e.department?.trim() || null, terms) || t("dash.other");
     const x = deptMap.get(k) ?? { n: 0, s: 0 };
     x.s++;
     const d = rec.get(e.id);
@@ -384,8 +386,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <tbody>{rows.slice(0, 12).map(({ e, d }) => (
               <tr key={e.id}>
                 <td><span className="code">{e.empCode}</span></td>
-                <td><Link className="row-link" href={`/employees/${e.id}`}>{e.name}</Link></td>
-                <td>{e.department ?? "—"}</td>
+                <td><Link className="row-link" href={`/employees/${e.id}`}>{personIn(lang, e, terms).name}</Link></td>
+                <td>{personIn(lang, e, terms).department ?? "—"}</td>
                 <td className="t">{fmtTime(d?.inTime)}</td>
                 <td className="t">{fmtTime(d?.outTime)}</td>
                 <td className="t">{fmtMinutes(d?.workedMinutes ?? 0)}</td>

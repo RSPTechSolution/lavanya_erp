@@ -13,6 +13,7 @@ import { buildEsiRows } from "@/lib/reports/esi";
 import { loadWages } from "@/lib/reports/companyData";
 import { wagesGrid } from "@/lib/reports/companySheets";
 import { gridToPdf, gridToXlsx } from "@/lib/reports/grid";
+import { loadTerms, personIn } from "@/lib/names/display";
 
 const file = (body: Uint8Array | string, type: string, name: string) =>
   new Response(typeof body === "string" ? body : new Uint8Array(body), { headers: { "Content-Type": type, "Content-Disposition": `attachment; filename="${name}"` } });
@@ -38,13 +39,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
   const settings = await getSettingsMap();
   const tag = `${run.year}-${String(run.month).padStart(2, "0")}`;
   const rows: SheetRow[] = slips.map((p) => ({ ...p, ...p.employee, empCode: p.employee.empCode, name: p.employee.name }));
+  // Names, departments and designations print in the sheet's language; ECR and ESI below keep the English.
+  const terms = kind === "ecr.txt" || kind === "esi.xlsx" ? new Map() : await loadTerms();
 
   if (kind === "sheet.xlsx") {
-    return file(await buildSalarySheet({ company: settings["company.name"], year: run.year, month: run.month, lang: await getLang() }, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `salary-sheet-${tag}.xlsx`);
+    const lang = await getLang();
+    return file(await buildSalarySheet({ company: settings["company.name"], year: run.year, month: run.month, lang }, rows.map((r) => personIn(lang, r, terms))), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `salary-sheet-${tag}.xlsx`);
   }
   // FORM-1, the company's wages register.
   if (kind === "wages.xlsx" || kind === "wages.pdf") {
-    const grid = wagesGrid({ company: settings["company.name"], address: settings["company.address"] ?? "", year: run.year, month: run.month, rows: await loadWages(user, run.year, run.month, slips) });
+    const lang = await getLang();
+    const named = slips.map((p) => ({ ...p, employee: personIn(lang, p.employee, terms) }));
+    const grid = wagesGrid({ company: settings["company.name"], address: settings["company.address"] ?? "", year: run.year, month: run.month, rows: await loadWages(user, run.year, run.month, named) });
     return kind === "wages.pdf"
       ? file(await gridToPdf(grid), "application/pdf", `wages-register-${tag}.pdf`)
       : file(await gridToXlsx(grid), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `wages-register-${tag}.xlsx`);
@@ -54,7 +60,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
     if (only.length === 0) return new Response("No such payslip", { status: 404 });
     // Each slip in its worker's language; a single slip may ask for another with ?lang=en|hi|pa.
     const ask = kind === "slips.pdf" ? null : new URL(req.url).searchParams.get("lang");
-    const withLang = only.map((r) => ({ ...r, lang: slipLangFor(ask, { slipLanguage: (r as { slipLanguage?: string | null }).slipLanguage ?? null }, settings) }));
+    const withLang = only.map((r) => {
+      const lang = slipLangFor(ask, { slipLanguage: (r as { slipLanguage?: string | null }).slipLanguage ?? null }, settings);
+      return { ...personIn(lang, r, terms), lang };
+    });
     const pdf = await buildSlipPdf({ name: settings["company.name"], address: settings["company.address"] }, { year: run.year, month: run.month }, withLang);
     return file(pdf, "application/pdf", kind === "slips.pdf" ? `salary-slips-${tag}.pdf` : `slip-${only[0].empCode}-${tag}.pdf`);
   }

@@ -10,6 +10,7 @@ import { DeleteSalary } from "../DeleteSalary";
 import { getT } from "@/i18n/server";
 import { dateIn, type MsgKey } from "@/i18n";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 
 const TABS = [
   ["personal", "emp.tabPersonal"],
@@ -50,12 +51,14 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   })();
   const cur = salaries[0];
   const formTab = tab === "personal" || tab === "statutory" || tab === "bank";
+  // The heading in the screen's language; the form below keeps every stored value as it is.
+  const head = personIn(lang, e, await loadTermsFor(lang));
   return (
     <>
       <div className="ph-head">
         <div>
-          <h1>{e.name}</h1>
-          <div className="sub"><Link href="/employees">{t("nav.employees")}</Link> · <span className="code">{e.empCode}</span> · {e.department ?? t("emp.noDepartment")} {e.active ? "" : `· ${t("emps.left")}`}</div>
+          <h1>{head.name}</h1>
+          <div className="sub"><Link href="/employees">{t("nav.employees")}</Link> · <span className="code">{e.empCode}</span> · {head.department ?? t("emp.noDepartment")} {e.active ? "" : `· ${t("emps.left")}`}</div>
         </div>
         <span className="sp" />
         {e.pfEsiCovered ? <span className="chip">{t("emp.pfEsiCovered")}</span> : <span className="chip g">{t("emps.notCovered")}</span>}

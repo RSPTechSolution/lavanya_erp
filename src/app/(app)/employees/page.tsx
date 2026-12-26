@@ -4,24 +4,25 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { Icon } from "@/components/Icon";
-import { generateEmployeesAction } from "./actions";
+import { generateEmployeesAction, fillMissingNamesAction } from "./actions";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 import { getT } from "@/i18n/server";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
 
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; show?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
+  searchParams: Promise<{ q?: string; show?: string; named?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
 }) {
   const user = await requireUser();
-  const { t } = await getT();
-  const { q = "", show = "active", generated, skipped, eligible, loans, closed, check } = await searchParams;
+  const { lang, t } = await getT();
+  const { q = "", show = "active", named, generated, skipped, eligible, loans, closed, check } = await searchParams;
   const isHr = user.role === "HR";
 
   const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
   const searchFilter = q ? { OR: [{ name: { contains: q } }, { empCode: { contains: q } }, { department: { contains: q } }] } : {};
 
-  const [employees, counts] = isHr
+  const [loaded, counts] = isHr
     ? await Promise.all([
         prisma.hrEmployee.findMany({
           where: { ...statusFilter, ...searchFilter },
@@ -39,6 +40,9 @@ export default async function EmployeesPage({
         prisma.employee.groupBy({ by: ["active"], where: employeeScope(user), _count: true }),
       ]);
 
+  // Names and departments in the screen's language; search and order stay on the English.
+  const terms = await loadTermsFor(lang);
+  const employees = loaded.map((e) => personIn(lang, e, terms));
   const active = counts.find((c) => c.active)?._count ?? 0;
   const left = counts.find((c) => !c.active)?._count ?? 0;
   const missing = employees.filter((e) => e.pfApplicable && !e.uan).length;
@@ -59,6 +63,7 @@ export default async function EmployeesPage({
         <a className="btn" href="/api/employees/template">{t("emps.template")}</a>
         <Link className="btn" href="/employees/import">{t("emps.import")}</Link>
         <a className="btn" href="/api/employees/export">{t("emps.export")}</a>
+        <form action={fillMissingNamesAction}><Submit className="btn">{t("emps.fillNames")}</Submit></form>
         {isHr ? (
           <>
             <Link className="btn" href="/employees/new">{t("emp.add")}</Link>
@@ -68,6 +73,7 @@ export default async function EmployeesPage({
           <Link className="btn p" href="/employees/new">{t("emp.add")}</Link>
         )}
       </div>
+      {named !== undefined && !isNaN(Number(named)) && <div className="notice" style={{ marginBottom: 14 }}>{t("emps.namesFilled", { n: Number(named) })}</div>}
       {isHr && genCount !== null && !isNaN(genCount) && (
         <div className={`notice ${genCount > 0 || loansAdded > 0 || loansClosed > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
           {eligCount === 0

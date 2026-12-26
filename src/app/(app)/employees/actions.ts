@@ -11,6 +11,15 @@ import { employeeSchema, salarySchema } from "@/lib/validation/employee";
 import { getT } from "@/i18n/server";
 import { saveSalary, deleteSalary } from "@/lib/payroll/salary";
 import { monthIn } from "@/i18n";
+import { nameFieldsFor, fillMissingNames, type NameFields } from "@/lib/names/fill";
+
+const NAME_KEYS = ["nameHi", "namePa", "fatherNameHi", "fatherNamePa"] as const;
+/** The Hindi and Punjabi names to save: the form's where it has them, else what is stored; the app fills the gaps. */
+function namesToSave(before: ({ name: string; fatherName: string | null } & NameFields) | null, data: { name: string; fatherName: string | null } & Partial<Record<keyof NameFields, string | null | undefined>>): NameFields {
+  const given: Partial<NameFields> = {};
+  for (const k of NAME_KEYS) given[k] = data[k] !== undefined ? data[k] : before?.[k] ?? null;
+  return nameFieldsFor(before, data, given);
+}
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string } | undefined;
 
@@ -19,6 +28,15 @@ function formToObject(form: FormData) {
   for (const [k, v] of form.entries()) if (typeof v === "string") o[k] = v;
   for (const b of ["pfEsiCovered", "pfApplicable", "esiApplicable", "active"]) o[b] = form.get(b) ? "true" : "false";
   return o;
+}
+
+/** Spells every empty Hindi and Punjabi name of the signed-in side's employees; typed names stay. */
+export async function fillMissingNamesAction() {
+  const user = await requireUser();
+  const n = await fillMissingNames(user.role === "HR" ? "HR" : "ADMIN");
+  await audit(user.id, user.role === "HR" ? "HrEmployee" : "Employee", 0, "UPDATE", { namesFilled: n });
+  revalidatePath("/employees");
+  redirect(`/employees?named=${n}`);
 }
 
 export async function generateEmployeesAction() {
@@ -52,6 +70,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
     }
     if (id) {
       const before = await getHrEmployeeForUser(user, id);
+      Object.assign(data, namesToSave(before, data));
       await prisma.hrEmployee.update({ where: { id }, data });
       const changes: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(data)) {
@@ -63,6 +82,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
       revalidatePath("/employees");
       return { ok: t("common.saved") };
     }
+    Object.assign(data, namesToSave(null, data));
     const e = await prisma.hrEmployee.create({ data });
     await audit(user.id, "HrEmployee", e.id, "CREATE", data);
     revalidatePath("/employees");
@@ -77,6 +97,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
   }
   if (id) {
     const before = await getEmployeeForUser(user, id);
+    Object.assign(data, namesToSave(before, data));
     await prisma.employee.update({ where: { id }, data });
     const changes: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(data)) {
@@ -89,6 +110,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
     revalidatePath(`/employees/${id}`);
     return { ok: t("common.saved") };
   }
+  Object.assign(data, namesToSave(null, data));
   const e = await prisma.employee.create({ data });
   await audit(user.id, "Employee", e.id, "CREATE", data);
   if (data.deviceUserId) await processDeviceLogs({ pins: [data.deviceUserId] });

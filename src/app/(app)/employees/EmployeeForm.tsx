@@ -8,13 +8,13 @@ import { useT } from "@/i18n/client";
 type E = Record<string, unknown> & { id?: number };
 const d = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : "");
 
-function F({ name, label, e, s, type = "text", cls = "" }: { name: string; label: string; e: E; s: FormState; type?: string; cls?: string }) {
+function F({ name, label, e, s, type = "text", cls = "", lang }: { name: string; label: string; e: E; s: FormState; type?: string; cls?: string; lang?: string }) {
   const err = s?.fieldErrors?.[name];
   const v = type === "date" ? d(e[name]) : ((e[name] as string) ?? "");
   return (
     <div className={`field ${cls}`}>
       <label htmlFor={`f-${name}`}>{label}</label>
-      <input className="input" id={`f-${name}`} name={name} type={type} defaultValue={v} aria-invalid={!!err} />
+      <input className="input" id={`f-${name}`} name={name} type={type} defaultValue={v} aria-invalid={!!err} lang={lang} />
       {err && <span className="err">{err}</span>}
     </div>
   );
@@ -35,6 +35,11 @@ export function EmployeeForm({ employee, shifts, role, section }: { employee: E;
         <F name="empCode" label={t("emp.code")} e={e} s={s} />
         <F name="name" label={t("profile.fullName")} e={e} s={s} cls="wide" />
         <F name="fatherName" label={t("emp.fatherName")} e={e} s={s} />
+        <F name="nameHi" label={t("emp.nameHi")} e={e} s={s} lang="hi" />
+        <F name="namePa" label={t("emp.namePa")} e={e} s={s} lang="pa" />
+        <F name="fatherNameHi" label={t("emp.fatherNameHi")} e={e} s={s} lang="hi" />
+        <F name="fatherNamePa" label={t("emp.fatherNamePa")} e={e} s={s} lang="pa" />
+        <p className="muted full" style={{ margin: 0, fontSize: 12.5 }}>{t("emp.namesHint")}</p>
         <F name="dob" label={t("emp.dob")} e={e} s={s} type="date" />
         <div className="field"><label htmlFor="f-gender">{t("emp.gender")}</label><select className="select" id="f-gender" name="gender" defaultValue={(e.gender as string) ?? ""}><option value="">—</option><option value="Male">{t("emp.male")}</option><option value="Female">{t("emp.female")}</option><option value="Other">{t("emp.other")}</option></select></div>
         <F name="doj" label={t("emp.doj")} e={e} s={s} type="date" />
