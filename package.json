@@ -17,6 +17,7 @@
     "exceljs": "^4.4.0",
     "iron-session": "^8.0.4",
     "next": "15.5.27",
+    "pdf-parse": "^1.1.1",
     "pdfkit": "^0.21.0",
     "prisma": "^6.19.3",
     "react": "19.1.0",

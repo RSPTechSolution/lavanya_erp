@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // pdfkit reads its font metrics from disk; exceljs is large. Keep both out of the server bundle.
-  serverExternalPackages: ["pdfkit", "exceljs"],
+  serverExternalPackages: ["pdfkit", "exceljs", "pdf-parse"],
   // In dev, every punch writes the SQLite files in prisma/; without this each write triggers a rebuild,
   // and a machine request arriving mid-rebuild fails.
   webpack(config, { dev }) {
