@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterAll } from "vitest";
 // A salary saved twice for the same date: the later save is the one in force, everywhere.
 import { prisma } from "@/lib/db";
 import { createOrRefreshRun } from "@/lib/payroll/run";
@@ -76,6 +76,11 @@ describe("saving a salary", () => {
 });
 
 describe("deleting a salary", () => {
+  // The closed months made here would otherwise count as "later closed months" in other test files.
+  afterAll(async () => {
+    await prisma.payrollRun.deleteMany({ where: { year: 2038 } });
+    await prisma.hrPayrollRun.deleteMany({ where: { year: 2038 } });
+  });
   const at = (d: string, basic = 10000) => ({ ...pay(basic), effectiveFrom: new Date(d) });
   // A closed month with a payslip for this person; the month is unique, so each test takes its own.
   async function closedMonth(side: "ADMIN" | "HR", ownerId: number, year: number, month: number, status: "FINAL" | "LOCKED" = "FINAL") {
