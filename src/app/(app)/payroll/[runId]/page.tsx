@@ -12,6 +12,7 @@ import { inr } from "@/lib/format";
 import { recalc, finalize, reopen, lock, unlock, otherDeduction, skipEmi } from "../actions";
 import { getT } from "@/i18n/server";
 import { monthIn, dateIn } from "@/i18n";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 
 const STATUS_CHIP: Record<string, string> = { DRAFT: "chip y", FINAL: "chip", LOCKED: "chip dk" };
 
@@ -25,13 +26,17 @@ export default async function RunPage({ params, searchParams }: { params: Promis
     ? await prisma.hrPayrollRun.findUnique({ where: { id: Number(runId) } })
     : await prisma.payrollRun.findUnique({ where: { id: Number(runId) } });
   if (!run) notFound();
-  const slips = isHr
+  const terms = await loadTermsFor(lang);
+  const slips = (isHr
     ? (await payslipsForHrRun(run.id)).map((p) => ({ ...p, employeeId: p.hrEmployeeId, employee: p.hrEmployee }))
-    : await payslipsForUser(user, run.id);
+    : await payslipsForUser(user, run.id)
+  ).map((p) => ({ ...p, employee: personIn(lang, p.employee, terms) }));
   const monthEnd = new Date(run.year, run.month, 0, 23, 59, 59);
-  const noSalary = isHr
-    ? await prisma.hrEmployee.findMany({ where: { active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: { id: true, name: true, empCode: true } })
-    : await prisma.employee.findMany({ where: { ...employeeScope(user), active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: { id: true, name: true, empCode: true } });
+  const named = { id: true, name: true, empCode: true, nameHi: true, namePa: true } as const;
+  const noSalary = (isHr
+    ? await prisma.hrEmployee.findMany({ where: { active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: named })
+    : await prisma.employee.findMany({ where: { ...employeeScope(user), active: true, salaries: { none: { effectiveFrom: { lte: monthEnd } } } }, select: named })
+  ).map((e) => personIn(lang, e, terms));
   const missed = slips.filter((p) => p.warnings.includes("MISSED_PUNCH"));
   const negative = slips.filter((p) => p.warnings.includes("NEGATIVE_NET"));
   const capped = slips.filter((p) => p.warnings.includes("LOAN_CAPPED"));

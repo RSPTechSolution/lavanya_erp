@@ -54,6 +54,11 @@ export async function loadTerms(): Promise<Terms> {
   return terms;
 }
 
+/** The words for showing things in `lang`; nothing to load for English. */
+export async function loadTermsFor(lang: Lang): Promise<Terms> {
+  return lang === "en" ? new Map() : loadTerms();
+}
+
 const filled = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
 
 /** A department or designation in the language, or the English as written when there is no word for it. */

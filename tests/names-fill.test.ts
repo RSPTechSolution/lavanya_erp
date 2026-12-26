@@ -46,7 +46,7 @@ describe("nameFieldsFor", () => {
 
 describe("fillMissingNames", () => {
   it("fills empty Admin names only, leaving a typed one", async () => {
-    await prisma.employee.updateMany({ data: { nameHi: "x", namePa: "x" } }); // everyone else counts as filled
+    await prisma.employee.updateMany({ data: { nameHi: "x", namePa: "x", fatherNameHi: "x", fatherNamePa: "x" } }); // everyone else counts as filled
     const t = tag();
     const empty = await prisma.employee.create({ data: { empCode: `${t}a`, name: "DEEPAK", nameHi: "x", namePa: "x" } });
     await prisma.employee.update({ where: { id: empty.id }, data: { nameHi: null, namePa: null } });
@@ -60,7 +60,7 @@ describe("fillMissingNames", () => {
   });
 
   it("on the HR side touches only HR's copies", async () => {
-    await prisma.hrEmployee.updateMany({ data: { nameHi: "x", namePa: "x" } });
+    await prisma.hrEmployee.updateMany({ data: { nameHi: "x", namePa: "x", fatherNameHi: "x", fatherNamePa: "x" } });
     const t = tag();
     const hr = await prisma.hrEmployee.create({ data: { empCode: `${t}h`, name: "MOHAN", fatherName: "RAM" } });
     const admin = await prisma.employee.create({ data: { empCode: `${t}a`, name: "MOHAN" } });

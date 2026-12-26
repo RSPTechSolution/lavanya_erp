@@ -100,7 +100,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const pins = [...new Set(perDevice.flatMap((x) => x.recent.map((r) => r.pin)))];
   const names = new Map((await prisma.employee.findMany({ where: { deviceUserId: { in: pins } }, select: { deviceUserId: true, name: true, id: true } })).map((e) => [e.deviceUserId!, e]));
   const hits = recentHits();
-  const [board, unlinked] = await Promise.all([todayBoard(), unlinkedPeople(devices.map((d) => d.serial))]);
+  const [board, unlinked] = await Promise.all([todayBoard(undefined, lang), unlinkedPeople(devices.map((d) => d.serial))]);
   const receiving = devices.some((d) => d.enabled);
   const lines = board.rows.filter((r) => (show === "missing" ? isMissing(r) : show === "late" ? r.late > 0 : true));
   const views = [["all", t("att.all"), board.rows.length], ["missing", t("dev.notCome"), board.notCome], ["late", t("dev.late"), board.late]] as const;

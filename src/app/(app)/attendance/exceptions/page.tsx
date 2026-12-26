@@ -6,14 +6,15 @@ import { getHrLateArrivals, getHrMissedPunches } from "@/lib/hr/attendance";
 import { fmtTime } from "@/lib/format";
 import { getT } from "@/i18n/server";
 import { dateIn } from "@/i18n";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 
 export default async function ExceptionsPage() {
   const user = await requireUser();
   const { lang, t } = await getT();
   const fmtDate = (d: string) => dateIn(lang, d);
-  const [missed, late] = await (async () => {
+  const [missedRaw, lateRaw] = await (async () => {
     if (user.role === "HR") {
-      const hrEmps = await prisma.hrEmployee.findMany({ select: { id: true, sourceEmployeeId: true, empCode: true, name: true, department: true } });
+      const hrEmps = await prisma.hrEmployee.findMany({ select: { id: true, sourceEmployeeId: true, empCode: true, name: true, department: true, nameHi: true, namePa: true } });
       const byId = new Map(hrEmps.map((e) => [e.id, e]));
       const [mp, lt] = await Promise.all([getHrMissedPunches(hrEmps), getHrLateArrivals(hrEmps, 50)]);
       return [
@@ -26,6 +27,9 @@ export default async function ExceptionsPage() {
       prisma.attendanceDay.findMany({ where: { lateMinutes: { gt: 0 }, employee: employeeScope(user) }, include: { employee: true }, orderBy: { date: "desc" }, take: 50 }),
     ]);
   })();
+  const terms = await loadTermsFor(lang);
+  const missed = missedRaw.map((d) => ({ ...d, employee: personIn(lang, d.employee, terms) }));
+  const late = lateRaw.map((d) => ({ ...d, employee: personIn(lang, d.employee, terms) }));
   return (
     <>
       <div className="ph-head"><div><h1>{t("att.exceptions")}</h1><div className="sub"><Link href="/attendance">{t("nav.attendance")}</Link> · {t("att.exceptionsSub")}</div></div></div>

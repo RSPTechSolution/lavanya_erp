@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { Icon } from "@/components/Icon";
 import { generateEmployeesAction, fillMissingNamesAction } from "./actions";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 import { getT } from "@/i18n/server";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
 
@@ -14,14 +15,14 @@ export default async function EmployeesPage({
   searchParams: Promise<{ q?: string; show?: string; named?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
 }) {
   const user = await requireUser();
-  const { t } = await getT();
+  const { lang, t } = await getT();
   const { q = "", show = "active", named, generated, skipped, eligible, loans, closed, check } = await searchParams;
   const isHr = user.role === "HR";
 
   const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
   const searchFilter = q ? { OR: [{ name: { contains: q } }, { empCode: { contains: q } }, { department: { contains: q } }] } : {};
 
-  const [employees, counts] = isHr
+  const [loaded, counts] = isHr
     ? await Promise.all([
         prisma.hrEmployee.findMany({
           where: { ...statusFilter, ...searchFilter },
@@ -39,6 +40,9 @@ export default async function EmployeesPage({
         prisma.employee.groupBy({ by: ["active"], where: employeeScope(user), _count: true }),
       ]);
 
+  // Names and departments in the screen's language; search and order stay on the English.
+  const terms = await loadTermsFor(lang);
+  const employees = loaded.map((e) => personIn(lang, e, terms));
   const active = counts.find((c) => c.active)?._count ?? 0;
   const left = counts.find((c) => !c.active)?._count ?? 0;
   const missing = employees.filter((e) => e.pfApplicable && !e.uan).length;

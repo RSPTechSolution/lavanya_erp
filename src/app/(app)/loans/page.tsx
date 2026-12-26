@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { inr, ymd } from "@/lib/format";
 import { getT } from "@/i18n/server";
 import { monthIn } from "@/i18n";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 
 async function addLoan(form: FormData) {
   "use server";
@@ -59,19 +60,22 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
   const { lang, t } = await getT();
   const sp = await searchParams;
   const show = sp.show ?? "open";
-  const [employees, loans] = await (async () => {
+  const [employeesRaw, loansRaw] = await (async () => {
     if (user.role === "HR") {
       const [emps, ls] = await Promise.all([
-        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true } }),
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true } }),
         prisma.hrLoan.findMany({ where: show === "open" ? { status: "OPEN" } : {}, include: { hrEmployee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
       ]);
       return [emps, ls.map((l) => ({ ...l, employeeId: l.hrEmployeeId, employee: l.hrEmployee }))] as const;
     }
     return Promise.all([
-      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true } }),
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true } }),
       prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
     ]);
   })();
+  const terms = await loadTermsFor(lang);
+  const employees = employeesRaw.map((e) => personIn(lang, e, terms));
+  const loans = loansRaw.map((l) => ({ ...l, employee: personIn(lang, l.employee, terms) }));
   const outstanding = loans.filter((l) => l.status === "OPEN").reduce((a, l) => a + l.balance, 0);
   const thisMonth = ymd(new Date()).slice(0, 7);
   return (

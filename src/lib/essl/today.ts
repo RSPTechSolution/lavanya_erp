@@ -1,4 +1,6 @@
 import type { DayStatus } from "@prisma/client";
+import type { Lang } from "@/i18n/langs";
+import { loadTermsFor, personIn } from "@/lib/names/display";
 import { prisma } from "@/lib/db";
 import { getSettingsMap } from "@/lib/settings";
 import { addDays, DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
@@ -31,11 +33,11 @@ export function rowState(x: { day: DayTimes | null; shift: Hours; linked: boolea
 }
 
 /** Today, one line per active worker with the newest punch first, and the counts above the list. */
-export async function todayBoard(now = new Date()): Promise<TodayBoard> {
+export async function todayBoard(now = new Date(), lang: Lang = "en"): Promise<TodayBoard> {
   const date = deviceTime(now).slice(0, 10);
   const yesterday = addDays(date, -1);
   const [employees, days, open, holiday, settings, general] = await Promise.all([
-    prisma.employee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, deviceUserId: true, shift: true } }),
+    prisma.employee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, deviceUserId: true, shift: true } }),
     prisma.attendanceDay.findMany({ where: { date, employee: { active: true } } }),
     prisma.attendanceDay.findMany({ where: { date: yesterday, status: "MP", employee: { active: true } }, select: { employeeId: true } }),
     prisma.holiday.findUnique({ where: { date } }),
@@ -46,11 +48,12 @@ export async function todayBoard(now = new Date()): Promise<TodayBoard> {
   const off = holiday ? "H" : weeklyOff ? "WO" : null;
   const dayOf = new Map(days.map((d) => [d.employeeId, d]));
   const shiftOf = new Map(employees.map((e) => [e.id, e.shift ?? general ?? DEFAULT_SHIFT]));
+  const terms = await loadTermsFor(lang);
 
   const rows = employees.map((e): TodayRow => {
     const d = dayOf.get(e.id) ?? null;
     return {
-      id: e.id, empCode: e.empCode, name: e.name, inTime: d?.inTime ?? null, outTime: d?.outTime ?? null, late: d?.lateMinutes ?? 0,
+      id: e.id, empCode: e.empCode, name: personIn(lang, e, terms).name, inTime: d?.inTime ?? null, outTime: d?.outTime ?? null, late: d?.lateMinutes ?? 0,
       state: rowState({ day: d, shift: shiftOf.get(e.id)!, linked: !!e.deviceUserId, off, date, now }),
     };
   });
