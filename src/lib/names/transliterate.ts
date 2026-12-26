@@ -105,14 +105,17 @@ function spellWord(word: string): string {
   return s;
 }
 
-/** One space-separated word: from the list, as initials, or spelled; dots, hyphens and digits stay. */
-function wordToDeva(word: string): string {
+/**
+ * One space-separated word, part by part ("S.SINGH" is "S", ".", "SINGH"): each part from the list, as an
+ * initial, or spelled; dots, hyphens and digits stay.
+ */
+function wordIn(word: string, lang: Lang2): string {
   return word.split(/([^A-Za-z]+)/).map((part) => {
-    if (!/^[A-Za-z]+$/.test(part)) return part;
+    if (!/^[A-Za-z]+$/.test(part)) return lang === "pa" ? devaToGuru(part) : part;
     const up = part.toUpperCase();
-    if (WORDS[up]) return WORDS[up].hi;
-    if (up.length === 1) return LETTERS[up];
-    return spellWord(part);
+    if (WORDS[up]) return WORDS[up][lang];
+    const deva = up.length === 1 ? LETTERS[up] : spellWord(part);
+    return lang === "hi" ? deva : devaToGuru(deva);
   }).join("");
 }
 
@@ -124,7 +127,7 @@ const GURMUKHI: Record<string, string> = {
   श: "ਸ਼", ष: "ਸ਼", स: "ਸ", ह: "ਹ",
 };
 const NUKTA: Record<string, string> = { ਫ: "ਫ਼", ਜ: "ਜ਼", ਖ: "ਖ਼", ਗ: "ਗ਼", ਸ: "ਸ਼", ਲ: "ਲ਼" };
-const SHORT_OR_NONE = /[\u0A15-\u0A39\u0A59-\u0A5E\u0A3F\u0A41\u0A42]$/; // a consonant, ਿ, ੁ or ੂ
+const SHORT_OR_NONE = /[\u0A05\u0A07\u0A09\u0A15-\u0A39\u0A59-\u0A5E\u0A3F\u0A41\u0A42]$/; // ਅ ਇ ਉ, a consonant, ਿ, ੁ or ੂ
 
 /** Hindi spelling → Gurmukhi: letter by letter, with Punjabi's own way of writing joined letters. */
 function devaToGuru(deva: string): string {
@@ -147,10 +150,5 @@ function devaToGuru(deva: string): string {
 
 export function transliterate(en: string, lang: Lang2): string {
   const words = en.trim().split(/\s+/).filter(Boolean);
-  return words.map((w) => {
-    const up = w.toUpperCase();
-    if (lang === "pa" && WORDS[up]) return WORDS[up].pa;
-    const deva = wordToDeva(w);
-    return lang === "hi" ? deva : devaToGuru(deva);
-  }).join(" ");
+  return words.map((w) => wordIn(w, lang)).join(" ");
 }

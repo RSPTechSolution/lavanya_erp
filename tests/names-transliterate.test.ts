@@ -27,6 +27,18 @@ describe("transliterate", () => {
     expect(transliterate("SHASTRI", "hi")).toContain("स्त्री");
   });
 
+  it("uses the word list also for a word with a dot or hyphen attached", () => {
+    expect(transliterate("S.SINGH", "pa")).toBe("ਏਸ.ਸਿੰਘ");
+    expect(transliterate("SINGH.", "pa")).toBe("ਸਿੰਘ.");
+    expect(transliterate("RAM-SINGH", "pa")).toBe("ਰਾਮ-ਸਿੰਘ");
+    expect(transliterate("S.SINGH", "hi")).toBe("एस.सिंह");
+  });
+
+  it("writes the Punjabi nasal after a vowel at the start of a word with a tippi", () => {
+    expect(transliterate("ANKIT", "pa")).toBe("ਅੰਕਿਤ");
+    expect(transliterate("INDERJIT", "pa").startsWith("ਇੰ")).toBe(true);
+  });
+
   it("gives nothing for an empty name", () => {
     expect(transliterate("", "hi")).toBe("");
     expect(transliterate("   ", "pa")).toBe("");
