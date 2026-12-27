@@ -70,6 +70,8 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
         <div className="r">
           <a className="btn sm" href={`/api/reports/company/performance.xlsx?month=${ym}`}>{t("att.performance")} · Excel</a>
           <a className="btn sm" href={`/api/reports/company/performance.pdf?month=${ym}`}>{t("att.performance")} · PDF</a>
+          <a className="btn sm" href={`/api/reports/company/muster.xlsx?month=${ym}`}>{t("att.muster")} · Excel</a>
+          <a className="btn sm" href={`/api/reports/company/muster.pdf?month=${ym}`}>{t("att.muster")} · PDF</a>
         </div></div></section>
       <section className="panel">
         <div className="panel-h"><h2>{t("att.register")}</h2><span className="m">{t("att.clickDay")}</span></div>
