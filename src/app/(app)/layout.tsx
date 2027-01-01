@@ -25,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/", label: t("nav.dashboard"), icon: "dashboard" },
     { href: "/employees", label: t("nav.employees"), icon: "employees" },
     { href: "/attendance", label: t("nav.attendance"), icon: "attendance", badge: missed },
+    { href: "/leave", label: t("nav.leave"), icon: "leave" },
   ];
   const monthEnd = [
     { href: "/payroll", label: t("nav.payroll"), icon: "payroll" },

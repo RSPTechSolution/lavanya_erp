@@ -6,6 +6,7 @@ export const nav = {
   "nav.attendance": { en: "Attendance", hi: "हाज़िरी", pa: "ਹਾਜ਼ਰੀ" },
   "nav.payroll": { en: "Payroll", hi: "वेतन", pa: "ਤਨਖਾਹ" },
   "nav.loans": { en: "Loans & advances", hi: "कर्ज़ और पेशगी", pa: "ਕਰਜ਼ਾ ਅਤੇ ਪੇਸ਼ਗੀ" },
+  "nav.leave": { en: "Leave", hi: "छुट्टी", pa: "ਛੁੱਟੀ" },
   "nav.filings": { en: "PF / ESI filings", hi: "PF / ESI फ़ाइलें", pa: "PF / ESI ਫ਼ਾਈਲਾਂ" },
   "nav.shifts": { en: "Shifts & holidays", hi: "शिफ़्ट और छुट्टियाँ", pa: "ਸ਼ਿਫ਼ਟ ਅਤੇ ਛੁੱਟੀਆਂ" },
   "nav.devices": { en: "eSSL devices", hi: "eSSL मशीनें", pa: "eSSL ਮਸ਼ੀਨਾਂ" },
