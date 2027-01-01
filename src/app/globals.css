@@ -470,3 +470,8 @@ a.kpi:hover { border-color: #ffffff26; transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
 }
+/* leave register download */
+.lr-dl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 4px 18px 18px; }
+.lr-dl .field > span { font-size: 12.5px; font-weight: 600; color: var(--s5); }
+.lr-dl select { min-width: 140px; }
+.lr-btns { display: flex; gap: 8px; }

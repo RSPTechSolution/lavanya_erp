@@ -3,6 +3,7 @@ import { getT } from "@/i18n/server";
 import { prisma } from "@/lib/db";
 import { listLeaveTypes } from "@/lib/leave/types";
 import { LeaveTypeRow, type LeaveTypeView } from "./LeaveTypeRow";
+import { RegisterDownload } from "./RegisterDownload";
 
 export default async function LeavePage({ searchParams }: { searchParams: Promise<{ deleted?: string; days?: string }> }) {
   const user = await requireUser();
@@ -16,6 +17,8 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   ]);
   const used = new Map<number, number>();
   for (const g of [...a, ...h]) used.set(g.leaveTypeId!, (used.get(g.leaveTypeId!) ?? 0) + g._count);
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: 6 }, (_, i) => thisYear + 1 - i);
   const rows: LeaveTypeView[] = types.map((x) => ({ ...x, used: used.get(x.id) ?? 0 }));
   return (
     <>
@@ -45,6 +48,10 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
           </tbody>
         </table></div>
         {!isAdmin && <p className="muted" style={{ padding: "0 18px 14px", fontSize: 12.5 }}>{t("leave.adminOnly")}</p>}
+      </section>
+      <section className="panel" style={{ marginTop: 18 }}>
+        <div className="panel-h"><h2>{t("leave.register")}</h2><span className="m">{t("leave.registerHint")}</span></div>
+        <RegisterDownload years={years} current={thisYear} />
       </section>
     </>
   );
