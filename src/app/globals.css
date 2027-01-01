@@ -570,7 +570,7 @@ a.kpi:hover { border-color: #ffffff26; transform: translateY(-2px); }
 .bulk-bar .sp { flex: 1; }
 .bb-count { display: inline-block; animation: tickPop .3s var(--ease); }
 .bulk-bar .btn.ghost:hover { color: var(--char); background: #ffffff0d; }
-.bb-field { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--s5); font-weight: 600; }
+.bb-field { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12.5px; color: var(--s5); font-weight: 600; }
 .bb-field .select { height: 32px; font-size: 13px; padding: 0 8px; min-width: 150px; }
 .bb-pop { position: relative; }
 .bb-pop-box { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; background: #18211cf5; border: 1px solid #ffffff22; box-shadow: 0 22px 44px -18px #000e; animation: popIn .22s var(--ease); }
