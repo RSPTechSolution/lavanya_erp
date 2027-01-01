@@ -4,7 +4,7 @@ import { removeEmployee, removeEmployees } from "@/lib/employees/remove";
 import { makeEmployee } from "./helpers";
 
 const SLIP = { daysInMonth: 30, paidDays: 30, ncpDays: 0, basic: 0, da: 0, hra: 0, conveyance: 0, otherAllowance: 0, otPay: 0, gross: 0, pfWage: 0, esiWage: 0, pfEmployee: 0, eps: 0, pfEmployerEpf: 0, esiEmployee: 0, esiEmployer: 0, lwfEmployee: 0, lwfEmployer: 0, loanDeduction: 0, advanceDeduction: 0, otherDeduction: 0, totalDeductions: 0, netPay: 0 };
-let pin = 7000;
+let pin = 97000; // well clear of the device IDs other test files use (essl-parse uses 7001)
 
 /** An employee with something in every related table, and an HR copy with its own data. */
 async function withEverything() {
