@@ -140,4 +140,10 @@ export const dash = {
   "via.Face": { en: "Face", hi: "चेहरा", pa: "ਚਿਹਰਾ" },
   "via.Palm": { en: "Palm", hi: "हथेली", pa: "ਹਥੇਲੀ" },
   "dash.otChip": { en: "OT {time}", hi: "OT {time}", pa: "OT {time}" },
+  "dash.onLeave": { en: "On leave today", hi: "आज छुट्टी पर", pa: "ਅੱਜ ਛੁੱਟੀ 'ਤੇ" },
+  "dash.onLeaveN": { en: "{n} people", hi: "{n} लोग", pa: "{n} ਲੋਕ" },
+  "dash.onLeaveOne": { en: "1 person", hi: "1 व्यक्ति", pa: "1 ਵਿਅਕਤੀ" },
+  "dash.onLeaveNone": { en: "No one is on leave today.", hi: "आज कोई छुट्टी पर नहीं है।", pa: "ਅੱਜ ਕੋਈ ਛੁੱਟੀ 'ਤੇ ਨਹੀਂ ਹੈ।" },
+  "dash.onLeaveMore": { en: "+{n} more", hi: "+{n} और", pa: "+{n} ਹੋਰ" },
+  "dash.onLeaveOpen": { en: "Open in Attendance", hi: "हाज़िरी में खोलें", pa: "ਹਾਜ਼ਰੀ ਵਿੱਚ ਖੋਲ੍ਹੋ" },
 } satisfies Record<string, Phrase>;
