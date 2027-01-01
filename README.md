@@ -77,9 +77,9 @@ The office PC needs a fixed IP (set it in the router or in Windows), or the mach
 
 On the office PC this is automatic: `scripts/office/install-office.ps1` sets up a backup every day at 2 pm into `backups/`. To take one by hand, even while the app runs, use `node scripts/office/backup.mjs`.
 
-All data is in one file: `prisma/dev.db`. Copy it somewhere safe, such as a USB drive or a cloud folder, at least once a day and always after finalizing a month. The safest time to copy is while the app is stopped.
+All data is in `prisma/dev.db`. The database runs in WAL mode, so while the app runs its newest changes also sit in `dev.db-wal` beside it. To copy it somewhere safe, such as a USB drive or a cloud folder, use `node scripts/office/backup.mjs`: it makes one complete file even while the app runs. Do that at least once a day and always after finalizing a month.
 
-To restore, stop the app, put the copy back as `prisma/dev.db`, and start the app again.
+To restore, stop the app, delete `prisma/dev.db-wal` and `prisma/dev.db-shm` if they are there, put the copy back as `prisma/dev.db`, and start the app again.
 
 ## Switching to MySQL (optional)
 

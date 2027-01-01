@@ -32,6 +32,9 @@ while ($true) {
   Write-Log "Applying database updates"
   $code = Invoke-Logged "node_modules\prisma\build\index.js migrate deploy"
   if ($code -ne 0) { Write-Log "Database update failed (exit $code). Trying again in 60 seconds."; Start-Sleep 60; continue }
+  # WAL mode: reads and writes stop blocking each other, so the eSSL machine's polls do not time out.
+  # A failure is logged and the app starts anyway, in the old mode.
+  Invoke-Logged "scripts\office\db-wal.mjs" | Out-Null
   Write-Log "Starting the app on port $Port"
   $code = Invoke-Logged "node_modules\next\dist\bin\next start -p $Port"
   Write-Log "The app stopped (exit $code). Starting it again in 15 seconds."
