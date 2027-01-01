@@ -11,6 +11,7 @@ import { getT } from "@/i18n/server";
 import { monthIn, type MsgKey } from "@/i18n";
 import { loadTermsFor, personIn } from "@/lib/names/display";
 import { cellTimes } from "@/lib/attendance/cellTimes";
+import { listLeaveTypes } from "@/lib/leave/types";
 
 const CELL: Record<string, { t: string; bg: string; c: string }> = {
   P: { t: "P", bg: "var(--sage-l)", c: "var(--sage-d)" },
@@ -53,6 +54,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
     ]);
   })();
   const holidays = new Set(hol.map((h) => h.date));
+  const leaveCode = new Map((await listLeaveTypes()).map((x) => [x.id, x.code]));
   const terms = await loadTermsFor(lang);
   const weeklyOff = Number(settings["attendance.weeklyOff"]);
   const byPerson = new Map<number, (typeof days)[number][]>();
@@ -100,6 +102,9 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
                     const future = d > today;
                     const st = future && !rec.get(d) ? null : dayStatus(d, rec.get(d), holidays, weeklyOff);
                     const c = st ? CELL[st] : null;
+                    // Leave shows its type's code (CL, SL …); leave without a type keeps L.
+                    const typeId = st === "L" ? byDate.get(d)?.leaveTypeId : null;
+                    const label = (typeId != null ? leaveCode.get(typeId) : undefined) ?? c?.t;
                     const tm = cellTimes(byDate.get(d));
                     const cls = [st ? `d-${st}` : "", timeView && tm ? "tm" : ""].filter(Boolean).join(" ") || undefined;
                     return (
@@ -107,7 +112,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
                         <a href={`/attendance?date=${d}`} className={cls} title={tm ? `${d.slice(8)} · ${tm.title}` : undefined}>
                           {timeView && tm
                             ? <><i className={tm.late ? "late" : undefined}>{tm.inT || "—"}</i><i className={tm.missing ? "o miss" : "o"}>{tm.outT || "\u00a0"}</i></>
-                            : c?.t ?? "·"}
+                            : label ?? "·"}
                         </a>
                       </td>
                     );

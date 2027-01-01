@@ -225,3 +225,30 @@ describe("downloads", () => {
     expect((await payroll("wages.pdf")).headers.get("content-type")).toBe("application/pdf");
   });
 });
+
+describe("leave types on the company sheets", () => {
+  const codes = new Map([[1, "CL"], [2, "SL"]]);
+  const days = performanceDays({ ...base, leaveCodes: codes, days: [
+    rec("2039-05-02", "L", { leaveTypeId: 1 }),
+    rec("2039-05-03", "L", { leaveTypeId: 1 }),
+    rec("2039-05-05", "L", { leaveTypeId: 2 }),
+    rec("2039-05-06", "L"),
+    rec("2039-05-09", "HD", { leaveTypeId: 2 }),
+  ] });
+  it("prints the type's code on the day, and EL for leave without a type", () => {
+    expect([days[1].status, days[2].status, days[4].status, days[5].status, days[8].status]).toEqual(["CL", "CL", "SL", "EL", "HD"]);
+  });
+  it("Muster Roll: CL in the CL column, every other leave in EL, a half day with leave counted half and half", () => {
+    const me: PersonMonth = { empCode: "T009", name: "LEAVE WORKER", designation: null, days };
+    const row = texts(musterGrid({ company: "X", year: 2039, month: 5, people: [me] })).find((r) => r[1] === "T009")!;
+    // DW 0.5 (the half day), HLD 5 Sundays + 1 holiday, CL 2, EL 1 SL + 1 untyped + 0.5 SL, TOTAL 0.5 + 6 + 4.5.
+    expect(row).toEqual([1, "T009", "LEAVE WORKER", 0.5, 6, 2, 2.5, 11]);
+  });
+  it("Monthly Performance keeps one Leave column with every leave day", () => {
+    const me: PersonMonth = { empCode: "T009", name: "LEAVE WORKER", designation: null, days };
+    const g = performanceGrid({ company: "X", year: 2039, month: 5, people: [me] });
+    const totals = g.blocks[0].find((r) => r.cells.some((c) => c.label === "Present"))!.cells;
+    expect(totals.find((c) => c.label === "Leave")?.text).toBe(4.5);
+    expect(totals.find((c) => c.label === "Present")?.text).toBe(0.5);
+  });
+});

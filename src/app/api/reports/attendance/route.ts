@@ -7,6 +7,7 @@ import { monthDates, summarizeMonth, dayStatus } from "@/lib/attendance/summary"
 import { buildAttendanceRegister } from "@/lib/reports/attendanceRegister";
 import { getLang } from "@/i18n/server";
 import { loadTerms, personIn } from "@/lib/names/display";
+import { listLeaveTypes, leaveName } from "@/lib/leave/types";
 
 export async function GET(req: Request) {
   const user = await getSessionUser();
@@ -37,13 +38,25 @@ export async function GET(req: Request) {
   const lang = await getLang();
   const terms = lang === "en" ? new Map() : await loadTerms();
   const weeklyOff = Number(settings["attendance.weeklyOff"]);
+  const types = await listLeaveTypes();
+  const codeOf = new Map(types.map((x) => [x.id, x.code]));
   const rows = employees.map((e) => {
     const mine = days.filter((d) => d.employeeId === e.id);
     const rec = new Map(mine.map((d) => [d.date, d.status]));
+    const typeOf = new Map(mine.map((d) => [d.date, d.leaveTypeId]));
     const s = summarizeMonth({ year, month, days: mine, holidays, weeklyOff, doj: e.doj, dol: e.dol });
-    return { empCode: e.empCode, name: personIn(lang, e, terms).name, cells: dates.map((d) => dayStatus(d, rec.get(d), holidays, weeklyOff)), present: s.present, halfDays: s.halfDays, paidLeave: s.paidLeave, absent: s.absent, missedPunch: s.missedPunch, otHours: Math.round((s.otMinutes / 60) * 10) / 10 };
+    const leaveByCode: Record<string, number> = {};
+    const cells = dates.map((d) => {
+      const st = dayStatus(d, rec.get(d), holidays, weeklyOff);
+      const id = typeOf.get(d);
+      const code = id != null ? codeOf.get(id) : undefined;
+      if (st === "L") leaveByCode[code ?? "L"] = (leaveByCode[code ?? "L"] ?? 0) + 1;
+      if (st === "HD" && code) leaveByCode[code] = (leaveByCode[code] ?? 0) + 0.5;
+      return st === "L" && code ? code : st;
+    });
+    return { empCode: e.empCode, name: personIn(lang, e, terms).name, cells, present: s.present, halfDays: s.halfDays, paidLeave: s.paidLeave, absent: s.absent, missedPunch: s.missedPunch, otHours: Math.round((s.otMinutes / 60) * 10) / 10, leaveByCode };
   });
-  const buf = await buildAttendanceRegister({ company: settings["company.name"], year, month, dates, rows }, lang);
+  const buf = await buildAttendanceRegister({ company: settings["company.name"], year, month, dates, rows, leaveTypes: types.map((x) => ({ code: x.code, name: leaveName(x, lang) })) }, lang);
   return new Response(new Uint8Array(buf), {
     headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="attendance-${m}.xlsx"` },
   });

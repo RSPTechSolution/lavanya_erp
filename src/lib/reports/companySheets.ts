@@ -6,10 +6,12 @@ import type { Cell, Grid, Row } from "./grid";
 // The company's own printed sheets. Their wording and layout copy the originals, so they stay in English.
 
 export type SheetShift = { name: string; start: string; end: string };
-export type DayRecord = { date: string; status: DayStatus; inTime: Date | null; outTime: Date | null; workedMinutes: number; lateMinutes: number; otMinutes: number };
+export type DayRecord = { date: string; status: DayStatus; inTime: Date | null; outTime: Date | null; workedMinutes: number; lateMinutes: number; otMinutes: number; leaveTypeId?: number | null };
 export type PerformanceDay = {
   status: string; shift: string; in: string; out: string; worked: string; late: string; early: string; ot: string;
   minutes: { worked: number; late: number; early: number; ot: number };
+  /** Leave on this day (1, or ½ beside a half day worked) and its type's code; "" for none or no type. */
+  leave: number; leaveCode: string;
 };
 export type PersonMonth = { empCode: string; name: string; designation: string | null; days: PerformanceDay[] };
 
@@ -25,10 +27,10 @@ function earlyMinutes(date: string, out: Date, s: SheetShift): number {
   return Math.max(0, Math.floor((end.getTime() - out.getTime()) / 60_000));
 }
 
-const BLANK: PerformanceDay = { status: "", shift: "", in: "", out: "", worked: "", late: "", early: "", ot: "", minutes: { worked: 0, late: 0, early: 0, ot: 0 } };
+const BLANK: PerformanceDay = { status: "", shift: "", in: "", out: "", worked: "", late: "", early: "", ot: "", minutes: { worked: 0, late: 0, early: 0, ot: 0 }, leave: 0, leaveCode: "" };
 
 /** Every date of the month. Days before joining, after leaving or after `today` are blank. */
-export function performanceDays(o: { year: number; month: number; days: DayRecord[]; holidays: Set<string>; weeklyOff: number; shift: SheetShift; doj: Date | null; dol: Date | null; today: string }): PerformanceDay[] {
+export function performanceDays(o: { year: number; month: number; days: DayRecord[]; holidays: Set<string>; weeklyOff: number; shift: SheetShift; doj: Date | null; dol: Date | null; today: string; leaveCodes?: Map<number, string> }): PerformanceDay[] {
   const rec = new Map(o.days.map((d) => [d.date, d]));
   const from = o.doj ? ymd(o.doj) : "", to = o.dol ? ymd(o.dol) : "9999";
   return monthDates(o.year, o.month).map((date) => {
@@ -37,18 +39,24 @@ export function performanceDays(o: { year: number; month: number; days: DayRecor
     const st = dayStatus(date, r?.status, o.holidays, o.weeklyOff);
     const early = r?.outTime && (st === "P" || st === "HD") ? earlyMinutes(date, r.outTime, o.shift) : 0;
     const minutes = { worked: r?.workedMinutes ?? 0, late: r?.lateMinutes ?? 0, early, ot: r?.otMinutes ?? 0 };
+    const leaveCode = r?.leaveTypeId != null && (st === "L" || st === "HD") ? (o.leaveCodes?.get(r.leaveTypeId) ?? "") : "";
+    // A whole day of leave prints its type's code; leave without a type keeps the sheet's EL. A half day stays HD.
+    const leave = st === "L" ? 1 : st === "HD" && r?.leaveTypeId != null ? 0.5 : 0;
     return {
-      status: WORD[st], shift: st === "WO" ? "OFF" : o.shift.name.slice(0, 3).toUpperCase(),
+      leave, leaveCode,
+      status: st === "L" ? leaveCode || WORD.L : WORD[st], shift: st === "WO" ? "OFF" : o.shift.name.slice(0, 3).toUpperCase(),
       in: r?.inTime ? fmtTime(r.inTime) : "", out: r?.outTime ? fmtTime(r.outTime) : "",
       worked: hmm(minutes.worked), late: hmm(minutes.late), early: hmm(early), ot: hmm(minutes.ot), minutes,
     };
   });
 }
 
-/** Days worked (a half day is 0.5), absent, weekly offs, holidays and leave, as the sheets count them. */
+/** Days worked (a half day is 0.5), absent, weekly offs, holidays and leave, as the sheets count them. `cl` is the leave whose code is CL. */
 export function countDays(days: PerformanceDay[]) {
   const n = (s: string) => days.filter((d) => d.status === s).length;
-  return { present: n("P") + n("HD") / 2, absent: n("A") + n("HD") / 2, weeklyOff: n("WO"), holiday: n("HLD"), leave: n("EL") };
+  const halfAbsent = days.filter((d) => d.status === "HD" && !d.leave).length / 2;
+  const sum = (f: (d: PerformanceDay) => boolean) => days.filter(f).reduce((t, d) => t + d.leave, 0);
+  return { present: n("P") + n("HD") / 2, absent: n("A") + halfAbsent, weeklyOff: n("WO"), holiday: n("HLD"), leave: sum(() => true), cl: sum((d) => d.leaveCode === "CL") };
 }
 
 const range = (year: number, month: number) => ({ from: dmy(new Date(year, month - 1, 1)), to: dmy(new Date(year, month, 0)) });
@@ -110,7 +118,7 @@ export function musterGrid(o: { company: string; year: number; month: number; pe
     header: [title(`Company Name:${o.company.toUpperCase()}`), title(`Muster Roll from  : ${from} TO ${to}`), { box: true, cells: heads.map(([text, align], col) => ({ col, text, align, bold: true })) }],
     blocks: o.people.map((p, i) => {
       const c = countDays(p.days), off = c.weeklyOff + c.holiday;
-      return [{ box: true, cells: [num(0, i + 1), { col: 1, text: p.empCode, bold: true, align: "center" }, { col: 2, text: p.name.toUpperCase(), bold: true }, num(3, c.present), num(4, off), num(5, 0), num(6, c.leave), num(7, c.present + off + c.leave, "center")] }];
+      return [{ box: true, cells: [num(0, i + 1), { col: 1, text: p.empCode, bold: true, align: "center" }, { col: 2, text: p.name.toUpperCase(), bold: true }, num(3, c.present), num(4, off), num(5, c.cl), num(6, c.leave - c.cl), num(7, c.present + off + c.leave, "center")] }];
     }),
   };
 }

@@ -83,3 +83,22 @@ describe("government files never change with the language", () => {
     expect(rowValues(ws, 3)).toContain(t("hi", "reports.netPay"));
   });
 });
+
+describe("the attendance register with leave types", () => {
+  it("prints the type code on the day, a column per type that occurs, and the types in the legend", async () => {
+    const dates = ["2037-05-04", "2037-05-05", "2037-05-06"];
+    const buf = await buildAttendanceRegister({ company: "X", year: 2037, month: 5, dates,
+      leaveTypes: [{ code: "CL", name: "आकस्मिक अवकाश" }, { code: "SL", name: "बीमारी अवकाश" }, { code: "EL", name: "अर्जित अवकाश" }],
+      rows: [{ empCode: "1007", name: "Ravi Kumar", cells: ["CL", "SL", "L"], present: 0, halfDays: 0, paidLeave: 3, absent: 0, missedPunch: 0, otHours: 0, leaveByCode: { CL: 1, SL: 1, L: 1 } }] }, "hi");
+    const ws = await load(buf);
+    const head = rowValues(ws, 2);
+    expect(head).toEqual(expect.arrayContaining(["CL", "SL", "L"]));
+    expect(head).not.toContain("EL");
+    expect(head).not.toContain(t("hi", "reports.leave"));
+    expect(rowValues(ws, 3).slice(2, 5)).toEqual(["CL", "SL", "L"]);
+    const row = rowValues(ws, 3);
+    expect(row[head.indexOf("CL")]).toBe("1");
+    const all = Array.from({ length: ws.rowCount }, (_, i) => rowValues(ws, i + 1));
+    expect(all.find((r) => r[0] === "CL")?.[1]).toBe("आकस्मिक अवकाश");
+  });
+});
