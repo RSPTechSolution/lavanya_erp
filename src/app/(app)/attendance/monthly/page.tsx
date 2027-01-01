@@ -10,6 +10,7 @@ import { fmtMinutes, ymd } from "@/lib/format";
 import { getT } from "@/i18n/server";
 import { monthIn, type MsgKey } from "@/i18n";
 import { loadTermsFor, personIn } from "@/lib/names/display";
+import { cellTimes } from "@/lib/attendance/cellTimes";
 
 const CELL: Record<string, { t: string; bg: string; c: string }> = {
   P: { t: "P", bg: "var(--sage-l)", c: "var(--sage-d)" },
@@ -21,11 +22,13 @@ const CELL: Record<string, { t: string; bg: string; c: string }> = {
   MP: { t: "!", bg: "var(--orange-l)", c: "var(--orange2)" },
 };
 
-export default async function MonthlyPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+export default async function MonthlyPage({ searchParams }: { searchParams: Promise<{ month?: string; view?: string }> }) {
   const user = await requireUser();
   const { lang, t } = await getT();
   const monthName = (y: number, mo: number) => monthIn(lang, y, mo);
-  const { month: m } = await searchParams;
+  const { month: m, view } = await searchParams;
+  const timeView = view === "time";
+  const v = timeView ? "&view=time" : "";
   const ym = m && /^\d{4}-\d{2}$/.test(m) ? m : ymd(new Date()).slice(0, 7);
   const year = Number(ym.slice(0, 4));
   const month = Number(ym.slice(5, 7));
@@ -62,36 +65,50 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
       <div className="ph-head">
         <div><h1>{monthName(year, month)}</h1><div className="sub"><Link href="/attendance">{t("nav.attendance")}</Link> · {t("att.monthlySub")}</div></div>
         <span className="sp" />
-        <Link className="btn" href={`?month=${k(prev)}`}>← {monthName(prev.getFullYear(), prev.getMonth() + 1)}</Link>
-        <Link className="btn" href={`?month=${k(next)}`}>{monthName(next.getFullYear(), next.getMonth() + 1)} →</Link>
+        <Link className="btn" href={`?month=${k(prev)}${v}`}>← {monthName(prev.getFullYear(), prev.getMonth() + 1)}</Link>
+        <Link className="btn" href={`?month=${k(next)}${v}`}>{monthName(next.getFullYear(), next.getMonth() + 1)} →</Link>
         {!isHr && <Link className="btn p" href={`/attendance/import?month=${ym}`}>{t("att.import")}</Link>}
       </div>
       <section className="panel"><div className="panel-h"><h2>{t("att.companySheets")}</h2>
         <div className="r">
           <a className="btn sm" href={`/api/reports/company/performance.xlsx?month=${ym}`}>{t("att.performance")} · Excel</a>
           <a className="btn sm" href={`/api/reports/company/performance.pdf?month=${ym}`}>{t("att.performance")} · PDF</a>
+          <a className="btn sm" href={`/api/reports/company/muster.xlsx?month=${ym}`}>{t("att.muster")} · Excel</a>
+          <a className="btn sm" href={`/api/reports/company/muster.pdf?month=${ym}`}>{t("att.muster")} · PDF</a>
         </div></div></section>
       <section className="panel">
-        <div className="panel-h"><h2>{t("att.register")}</h2><span className="m">{t("att.clickDay")}</span></div>
-        <div className="day-legend" aria-label={t("att.legend")}>{Object.entries(CELL).map(([code, c]) => <span key={code}><b style={{ background: c.bg, color: c.c }}>{c.t}</b> = {t(`common.status.${code}` as MsgKey)}</span>)}</div>
-        <div className="tbl-wrap"><table className="tbl" style={{ fontSize: 12 }}>
-          <thead><tr><th>{t("att.employee")}</th>{dates.map((d) => <th key={d} style={{ padding: "8px 0", textAlign: "center", width: 26 }}>{Number(d.slice(8))}</th>)}<th className="r">P</th><th className="r">½</th><th className="r">L</th><th className="r">A</th><th className="r">!</th><th className="r">OT</th></tr></thead>
+        <div className="panel-h"><h2>{t("att.register")}</h2><span className="m">{t("att.clickDay")}</span>
+          <div className="r"><div className="seg" role="group" aria-label={t("att.view")}>
+            <Link href={`?month=${ym}`} className={timeView ? undefined : "on"} aria-current={timeView ? undefined : "true"}>{t("att.viewStatus")}</Link>
+            <Link href={`?month=${ym}&view=time`} className={timeView ? "on" : undefined} aria-current={timeView ? "true" : undefined}>{t("att.viewTime")}</Link>
+          </div></div></div>
+        <div className="day-legend" aria-label={t("att.legend")}>{Object.entries(CELL).map(([code, c]) => <span key={code}><b style={{ background: c.bg, color: c.c }}>{c.t}</b> = {t(`common.status.${code}` as MsgKey)}</span>)}
+          {timeView && <span className="time-key"><b className="tk"><i>09:00</i><i className="o">17:00</i></b> {t("att.timeKeyInOut")} · <i className="late">09:25</i> {t("att.timeKeyLate")} · <i className="miss">!</i> {t("att.timeKeyMissing")}</span>}</div>
+        <div className="tbl-wrap"><table className={`tbl reg${timeView ? " reg-time" : ""}`} style={{ fontSize: 12 }}>
+          <thead><tr><th className="stick">{t("att.employee")}</th>{dates.map((d) => <th key={d} className="dc-h" style={{ padding: "8px 0", textAlign: "center", width: timeView ? 48 : 26 }}>{Number(d.slice(8))}</th>)}<th className="r">P</th><th className="r">½</th><th className="r">L</th><th className="r">A</th><th className="r">!</th><th className="r">OT</th></tr></thead>
           <SoftLinks>
             {employees.map((e) => {
               const mine = byPerson.get(e.id) ?? [];
               const rec = new Map(mine.map((d) => [d.date, d.status]));
+              const byDate = new Map(mine.map((d) => [d.date, d]));
               const s = summarizeMonth({ year, month, days: mine, holidays, weeklyOff, doj: e.doj, dol: e.dol });
               const name = personIn(lang, e, terms).name;
               return (
                 <tr key={e.id} title={name}>
-                  <td><span className="code">{e.empCode}</span> {name}</td>
+                  <td className="stick"><span className="code">{e.empCode}</span> {name}</td>
                   {dates.map((d) => {
                     const future = d > today;
                     const st = future && !rec.get(d) ? null : dayStatus(d, rec.get(d), holidays, weeklyOff);
                     const c = st ? CELL[st] : null;
+                    const tm = cellTimes(byDate.get(d));
+                    const cls = [st ? `d-${st}` : "", timeView && tm ? "tm" : ""].filter(Boolean).join(" ") || undefined;
                     return (
                       <td key={d} className="dc">
-                        <a href={`/attendance?date=${d}`} className={st ? `d-${st}` : undefined}>{c?.t ?? "·"}</a>
+                        <a href={`/attendance?date=${d}`} className={cls} title={tm ? `${d.slice(8)} · ${tm.title}` : undefined}>
+                          {timeView && tm
+                            ? <><i className={tm.late ? "late" : undefined}>{tm.inT || "—"}</i><i className={tm.missing ? "o miss" : "o"}>{tm.outT || "\u00a0"}</i></>
+                            : c?.t ?? "·"}
+                        </a>
                       </td>
                     );
                   })}

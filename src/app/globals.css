@@ -257,6 +257,19 @@ a.row-link { color: var(--orange2); text-decoration: none; font-weight: 600; }
 .dc .d-A { background: transparent; color: var(--s4); }
 .dc .d-WO { background: var(--s1); color: var(--s4); }
 .dc .d-H { background: var(--s1); color: var(--s5); }
+/* Monthly register: employee column stays put while the days scroll; In / Out view stacks the two times. */
+.tbl.reg .stick { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--line); }
+.tbl.reg th.stick { z-index: 2; background: var(--card2); }
+.reg-time .dc a.tm { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 0; font-size: 10.5px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.reg-time .dc a.tm i, .time-key i { font-style: normal; }
+.reg-time .dc a.tm .o, .time-key .o { font-weight: 500; color: color-mix(in srgb, currentColor 78%, transparent); }
+.reg-time .dc a.tm .late, .time-key .late { color: var(--amber-d); font-weight: 700; }
+.reg-time .dc a.tm .miss, .time-key .miss { color: var(--orange2); font-weight: 800; }
+.reg-time .dc a:not(.tm) { padding: 10px 0; }
+.reg-time td.dc, .reg-time th.dc-h { min-width: 48px; padding: 2px 1.5px !important; }
+.reg-time .dc a { min-width: 45px; }
+.time-key { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.time-key .tk { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: 10.5px; padding: 2px 5px; background: var(--sage-l); color: var(--sage-d); }
 .dc .d-MP { background: var(--orange-l); color: var(--orange2); }
 .fold { cursor: pointer; padding: 14px 20px; font-size: 13.5px; font-weight: 600; color: var(--s4); }
 .fold:hover { color: var(--char); }
