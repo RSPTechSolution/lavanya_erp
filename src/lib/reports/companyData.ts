@@ -25,7 +25,8 @@ export async function loadPeople(user: U, year: number, month: number, ids?: num
     ? { id: { in: ids } }
     : { OR: [{ doj: null }, { doj: { lte: monthEnd } }], AND: [{ OR: [{ active: true }, { dol: { gte: monthStart } }] }] };
   const args = { where: who, orderBy: { empCode: "asc" as const }, include: { shift: true } };
-  const [settings, hol, general] = await Promise.all([getSettingsMap(), prisma.holiday.findMany({ where: { date: between } }), prisma.shift.findUnique({ where: { name: "General" } })]);
+  const [settings, hol, general, types] = await Promise.all([getSettingsMap(), prisma.holiday.findMany({ where: { date: between } }), prisma.shift.findUnique({ where: { name: "General" } }), prisma.leaveType.findMany({ select: { id: true, code: true } })]);
+  const leaveCodes = new Map(types.map((x) => [x.id, x.code]));
   const [employees, days] = await (async () => {
     if (user.role === "HR") {
       const emps = await prisma.hrEmployee.findMany(args);
@@ -42,7 +43,7 @@ export async function loadPeople(user: U, year: number, month: number, ids?: num
   const terms = lang === "en" ? new Map() : await loadTerms();
   return new Map(employees.map((e) => [e.id, {
     empCode: e.empCode, name: personIn(lang, e, terms).name, designation: personIn(lang, e, terms).designation ?? null,
-    days: performanceDays({ year, month, days: byPerson.get(e.id) ?? [], holidays, weeklyOff: Number(settings["attendance.weeklyOff"] ?? 0), shift: e.shift ?? fallback, doj: e.doj, dol: e.dol, today: ymd(new Date()) }),
+    days: performanceDays({ year, month, days: byPerson.get(e.id) ?? [], holidays, weeklyOff: Number(settings["attendance.weeklyOff"] ?? 0), shift: e.shift ?? fallback, doj: e.doj, dol: e.dol, today: ymd(new Date()), leaveCodes }),
   }]));
 }
 

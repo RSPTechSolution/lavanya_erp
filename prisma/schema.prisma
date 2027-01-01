@@ -115,6 +115,7 @@ model Employee {
   loans         Loan[]
   payslips      Payslip[]
   hrEmployee    HrEmployee?
+  leaveAdjustments LeaveAdjustment[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 }
@@ -161,6 +162,9 @@ model AttendanceDay {
   lateMinutes    Int       @default(0)
   otMinutes      Int       @default(0)
   status         DayStatus
+  /// The kind of leave, when status is L (a full day) or HD (the other half is leave). Empty = Leave without a type.
+  leaveTypeId    Int?
+  leaveType      LeaveType? @relation(fields: [leaveTypeId], references: [id], onDelete: SetNull)
   remarks        String?
   manualOverride Boolean   @default(false)
   editedBy       Int?
@@ -169,6 +173,7 @@ model AttendanceDay {
   @@unique([employeeId, date])
   @@index([date])
   @@index([status])
+  @@index([leaveTypeId])
 }
 
 model Holiday {
@@ -366,6 +371,7 @@ model HrEmployee {
   salaries         HrSalaryStructure[]
   punches          HrPunch[]
   days             HrAttendanceDay[]
+  leaveAdjustments LeaveAdjustment[]
   loans            HrLoan[]
   payslips         HrPayslip[]
   createdAt        DateTime            @default(now())
@@ -414,6 +420,9 @@ model HrAttendanceDay {
   lateMinutes    Int        @default(0)
   otMinutes      Int        @default(0)
   status         DayStatus
+  /// The kind of leave, when status is L (a full day) or HD (the other half is leave). Empty = Leave without a type.
+  leaveTypeId    Int?
+  leaveType      LeaveType? @relation(fields: [leaveTypeId], references: [id], onDelete: SetNull)
   remarks        String?
   manualOverride Boolean    @default(false)
   editedBy       Int?
@@ -422,6 +431,7 @@ model HrAttendanceDay {
   @@unique([hrEmployeeId, date])
   @@index([date])
   @@index([status])
+  @@index([leaveTypeId])
 }
 
 model HrLoan {
@@ -536,4 +546,41 @@ model Term {
   pa   String?
 
   @@unique([kind, en])
+}
+
+/// A kind of leave with a yearly quota. One list for Admin and HR.
+model LeaveType {
+  id          Int               @id @default(autoincrement())
+  code        String            @unique
+  nameEn      String
+  nameHi      String?
+  namePa      String?
+  /// Days a year; a joiner gets it pro-rated by month.
+  quota       Int               @default(0)
+  /// The most unused days that carry into the next year.
+  carryMax    Int               @default(0)
+  sort        Int               @default(0)
+  days        AttendanceDay[]
+  hrDays      HrAttendanceDay[]
+  adjustments LeaveAdjustment[]
+}
+
+/// A change to one person's balance of one leave type for one year, with a reason. side ADMIN uses employeeId, HR uses hrEmployeeId.
+model LeaveAdjustment {
+  id           Int         @id @default(autoincrement())
+  side         String
+  employeeId   Int?
+  employee     Employee?   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  hrEmployeeId Int?
+  hrEmployee   HrEmployee? @relation(fields: [hrEmployeeId], references: [id], onDelete: Cascade)
+  leaveTypeId  Int
+  leaveType    LeaveType   @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  year         Int
+  days         Float
+  reason       String
+  userId       Int
+  createdAt    DateTime    @default(now())
+
+  @@index([employeeId, year])
+  @@index([hrEmployeeId, year])
 }

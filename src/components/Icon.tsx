@@ -4,6 +4,7 @@ const paths: Record<string, string> = {
   attendance: "M12 20.5a8.5 8.5 0 100-17 8.5 8.5 0 000 17zM12 7.5V12l3 2",
   payroll: "M3 5h18v14H3zM3 10h18M7 15h4",
   loans: "M4 7h16v10H4zM12 10v4M4 11h2M18 13h2",
+  leave: "M5 6h14v13H5zM5 10h14M9 4v4M15 4v4M9.5 14.5l2 2 3.5-3.5",
   filings: "M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5",
   reports: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   settings: "M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",

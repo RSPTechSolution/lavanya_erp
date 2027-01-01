@@ -19,6 +19,7 @@ export type MergedHrDay = {
   lateMinutes: number;
   otMinutes: number;
   status: DayStatus;
+  leaveTypeId: number | null;
   remarks: string | null;
   manualOverride: boolean;
   editedBy: number | null;
@@ -74,6 +75,7 @@ export async function getHrAttendanceDays(
       lateMinutes: d.lateMinutes,
       otMinutes: d.otMinutes,
       status: d.status,
+      leaveTypeId: d.leaveTypeId,
       remarks: d.remarks,
       manualOverride: d.manualOverride,
       editedBy: d.editedBy,
@@ -89,6 +91,7 @@ export async function getHrAttendanceDays(
       lateMinutes: d.lateMinutes,
       otMinutes: d.otMinutes,
       status: d.status,
+      leaveTypeId: d.leaveTypeId,
       remarks: d.remarks,
       manualOverride: d.manualOverride,
       editedBy: d.editedBy,
@@ -142,6 +145,7 @@ export async function getHrMissedPunches(
       lateMinutes: d.lateMinutes,
       otMinutes: d.otMinutes,
       status: d.status,
+      leaveTypeId: d.leaveTypeId,
       remarks: d.remarks,
       manualOverride: d.manualOverride,
       editedBy: d.editedBy,
@@ -157,6 +161,7 @@ export async function getHrMissedPunches(
       lateMinutes: d.lateMinutes,
       otMinutes: d.otMinutes,
       status: d.status,
+      leaveTypeId: d.leaveTypeId,
       remarks: d.remarks,
       manualOverride: d.manualOverride,
       editedBy: d.editedBy,
@@ -200,6 +205,7 @@ export async function getHrLateArrivals(hrEmployees: HrEmployeeRef[], take = 50)
       lateMinutes: d.lateMinutes,
       otMinutes: d.otMinutes,
       status: d.status,
+      leaveTypeId: d.leaveTypeId,
       remarks: d.remarks,
       manualOverride: d.manualOverride,
       editedBy: d.editedBy,
@@ -216,6 +222,7 @@ export async function getHrLateArrivals(hrEmployees: HrEmployeeRef[], take = 50)
       lateMinutes: d.lateMinutes,
       otMinutes: d.otMinutes,
       status: d.status,
+      leaveTypeId: d.leaveTypeId,
       remarks: d.remarks,
       manualOverride: d.manualOverride,
       editedBy: d.editedBy,

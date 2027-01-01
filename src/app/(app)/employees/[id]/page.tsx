@@ -12,6 +12,7 @@ import { getT } from "@/i18n/server";
 import { dateIn, type MsgKey } from "@/i18n";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
 import { loadTermsFor, personIn } from "@/lib/names/display";
+import { LeaveTab } from "./LeaveTab";
 
 const TABS = [
   ["personal", "emp.tabPersonal"],
@@ -19,15 +20,17 @@ const TABS = [
   ["bank", "emp.tabBank"],
   ["salary", "emp.tabSalary"],
   ["loans", "emp.tabLoans"],
+  ["leave", "emp.tabLeave"],
   ["attendance", "nav.attendance"],
 ] as const satisfies readonly (readonly [string, MsgKey | null])[];
 
-export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; year?: string }> }) {
   const user = await requireUser();
   const { lang, t } = await getT();
   const fmtDate = (d: Date | string | null | undefined) => dateIn(lang, d);
   const { id } = await params;
-  const { tab = "personal" } = await searchParams;
+  const { tab = "personal", year: yearParam } = await searchParams;
+  const year = /^\d{4}$/.test(yearParam ?? "") ? Number(yearParam) : new Date().getFullYear();
   const isHr = user.role === "HR";
 
   const [e, shifts, salaries, loans, days] = await (async () => {
@@ -89,6 +92,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </tbody></table></div>
           )
         )}
+        {tab === "leave" && <LeaveTab side={isHr ? "HR" : "ADMIN"} personId={e.id} year={year} />}
         {tab === "attendance" && (
           days.length === 0 ? <div className="empty"><b>{t("emp.noAttendance")}</b>{t("emp.noAttendanceNote")}</div> : (
             <div className="tbl-wrap"><table className="tbl"><thead><tr><th>{t("common.date")}</th><th>{t("emp.in")}</th><th>{t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("emp.overtime")}</th><th>{t("users.status")}</th></tr></thead><tbody>

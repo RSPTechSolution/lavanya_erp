@@ -10,6 +10,9 @@ import { DateNav } from "./DateNav";
 import { getT } from "@/i18n/server";
 import { longDateIn } from "@/i18n";
 import { loadTermsFor, personIn } from "@/lib/names/display";
+import { listLeaveTypes, leaveName } from "@/lib/leave/types";
+import { loadBalances } from "@/lib/leave/balance";
+import type { LeaveOption } from "./LeaveRange";
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string }> }) {
   const user = await requireUser();
@@ -40,6 +43,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     return [emps, new Map(days.map((d) => [d.employeeId, d])), lck, hol] as const;
   })();
   const terms = await loadTermsFor(lang);
+  const [types, balances] = await Promise.all([listLeaveTypes(), loadBalances(isHr ? "HR" : "ADMIN", employees.map((e) => e.id), Number(date.slice(0, 4)))]);
+  const codeOf = new Map(types.map((x) => [x.id, x.code]));
+  const leaveFor = (id: number): LeaveOption[] => types.map((x) => ({ id: x.id, code: x.code, name: leaveName(x, lang), left: balances.get(id)?.get(x.id)?.balance ?? 0 }));
   let rows: DayRowData[] = employees.map((e) => {
     const d = byEmp.get(e.id);
     const shown = personIn(lang, e, terms);
@@ -49,6 +55,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       inTime: d?.inTime ? fmtTime(d.inTime) : "", outTime: d?.outTime ? fmtTime(d.outTime) : "",
       worked: d ? fmtMinutes(d.workedMinutes) : "—", status: d?.status ?? null, override: d?.manualOverride ?? false,
       late: d?.lateMinutes ?? 0, ot: d?.otMinutes ? fmtMinutes(d.otMinutes) : "", remarks: d?.remarks ?? "",
+      leaveTypeId: d?.leaveTypeId ?? null, leaveCode: d?.leaveTypeId != null ? (codeOf.get(d.leaveTypeId) ?? null) : null,
     };
   });
   const count = (f: (r: DayRowData) => boolean) => rows.filter(f).length;
@@ -81,7 +88,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         ) : (
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>{t("emps.code")}</th><th>{t("att.employee")}</th><th>{t("emp.in")}</th><th>{t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("att.result")}</th><th>{t("att.setStatus")}</th><th></th></tr></thead>
-            <tbody>{rows.map((r) => <DayRow key={`${r.employeeId}-${date}`} r={r} date={date} locked={locked} />)}</tbody>
+            <tbody>{rows.map((r) => <DayRow key={`${r.employeeId}-${date}`} r={r} date={date} locked={locked} leave={leaveFor(r.employeeId)} />)}</tbody>
           </table></div>
         )}
       </section>

@@ -30,7 +30,7 @@ export function dayStatus(date: string, recorded: DayStatus | undefined, holiday
 export function summarizeMonth(input: {
   year: number;
   month: number;
-  days: { date: string; status: DayStatus; otMinutes: number }[];
+  days: { date: string; status: DayStatus; otMinutes: number; leaveTypeId?: number | null }[];
   holidays: Set<string>;
   weeklyOff: number;
   doj: Date | null;
@@ -50,7 +50,8 @@ export function summarizeMonth(input: {
     s.otMinutes += r?.otMinutes ?? 0;
     switch (dayStatus(date, r?.status, input.holidays, input.weeklyOff)) {
       case "P": s.present++; break;
-      case "HD": s.halfDays++; break;
+      // A half day whose other half is leave is paid in full: half present, half leave.
+      case "HD": if (r?.leaveTypeId != null) { s.present += 0.5; s.paidLeave += 0.5; } else s.halfDays++; break;
       case "L": s.paidLeave++; break;
       case "WO": s.weeklyOffs++; break;
       case "H": s.holidays++; break;
