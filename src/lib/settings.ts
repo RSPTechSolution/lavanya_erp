@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "company.esiCode": "",
   "ui.language": "en",
   "slip.language": "en",
+  "ui.theme": "forge",
 };
 
 export async function getSettingsMap(): Promise<Record<string, string>> {
