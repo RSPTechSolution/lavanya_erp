@@ -11,11 +11,10 @@ export type LeaveFormState = { error?: string; ok?: string } | undefined;
 
 const num = (v: FormDataEntryValue | null) => (String(v ?? "").trim() === "" ? NaN : Number(v));
 
-/** Add or edit a leave type. Admin only: HR reads the list. */
+/** Add or edit a leave type. Admin and HR both can. */
 export async function saveLeaveTypeAction(_: LeaveFormState, form: FormData): Promise<LeaveFormState> {
   const user = await requireUser();
   const { t } = await getT();
-  if (user.role !== "ADMIN") return { error: t("leave.adminOnly") };
   const id = Number(form.get("id")) || undefined;
   const input = {
     id, code: String(form.get("code") ?? ""), nameEn: String(form.get("nameEn") ?? ""),
@@ -31,10 +30,9 @@ export async function saveLeaveTypeAction(_: LeaveFormState, form: FormData): Pr
   return { ok: t("leave.saved") };
 }
 
-/** Delete a leave type. Its days stay paid Leave without a type. Admin only. */
+/** Delete a leave type. Its days stay paid Leave without a type. Admin and HR both can. */
 export async function deleteLeaveTypeAction(form: FormData): Promise<void> {
   const user = await requireUser();
-  if (user.role !== "ADMIN") throw new Error((await getT()).t("leave.adminOnly"));
   const id = Number(form.get("id"));
   const type = Number.isInteger(id) ? await prisma.leaveType.findUnique({ where: { id } }) : null;
   if (!type) redirect("/leave");

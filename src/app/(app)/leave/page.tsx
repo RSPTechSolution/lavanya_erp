@@ -6,10 +6,9 @@ import { LeaveTypeRow, type LeaveTypeView } from "./LeaveTypeRow";
 import { RegisterDownload } from "./RegisterDownload";
 
 export default async function LeavePage({ searchParams }: { searchParams: Promise<{ deleted?: string; days?: string }> }) {
-  const user = await requireUser();
+  await requireUser();
   const { t } = await getT();
   const { deleted, days } = await searchParams;
-  const isAdmin = user.role === "ADMIN";
   const types = await listLeaveTypes();
   const [a, h] = await Promise.all([
     prisma.attendanceDay.groupBy({ by: ["leaveTypeId"], where: { leaveTypeId: { not: null } }, _count: true }),
@@ -31,23 +30,13 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         <div className="tbl-wrap"><table className="tbl">
           <thead><tr>
             <th>{t("leave.code")}</th><th>{t("leave.nameEn")}</th><th>{t("leave.nameHi")}</th><th>{t("leave.namePa")}</th>
-            <th className="r">{t("leave.quota")}</th><th className="r">{t("leave.carry")}</th><th className="r">{t("leave.used")}</th>{isAdmin && <th />}
+            <th className="r">{t("leave.quota")}</th><th className="r">{t("leave.carry")}</th><th className="r">{t("leave.used")}</th><th />
           </tr></thead>
           <tbody>
-            {isAdmin
-              ? <>{rows.map((r) => <LeaveTypeRow key={`${r.id}-${r.code}-${r.quota}-${r.carryMax}`} type={r} />)}<LeaveTypeRow key={`new-${rows.length}`} type={null} /></>
-              : rows.length === 0
-                ? <tr><td colSpan={7} className="muted">{t("leave.none")}</td></tr>
-                : rows.map((r) => (
-                  <tr key={r.id}>
-                    <td><span className="chip leave-code">{r.code}</span></td><td><b style={{ fontWeight: 600 }}>{r.nameEn}</b></td>
-                    <td>{r.nameHi ?? "—"}</td><td>{r.namePa ?? "—"}</td>
-                    <td className="t r">{r.quota}</td><td className="t r">{r.carryMax}</td><td className="t r">{r.used}</td>
-                  </tr>
-                ))}
+            {rows.map((r) => <LeaveTypeRow key={`${r.id}-${r.code}-${r.quota}-${r.carryMax}`} type={r} />)}
+            <LeaveTypeRow key={`new-${rows.length}`} type={null} />
           </tbody>
         </table></div>
-        {!isAdmin && <p className="muted" style={{ padding: "0 18px 14px", fontSize: 12.5 }}>{t("leave.adminOnly")}</p>}
       </section>
       <section className="panel" style={{ marginTop: 18 }}>
         <div className="panel-h"><h2>{t("leave.register")}</h2><span className="m">{t("leave.registerHint")}</span></div>
