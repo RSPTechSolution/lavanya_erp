@@ -1,3 +1,4 @@
+import { EmployeePicker } from "@/components/EmployeePicker";
 import { DateField } from "@/components/DateField";
 import { Submit } from "@/components/Submit";
 import os from "node:os";
@@ -50,10 +51,9 @@ function LinkTable({ people, employees, t }: { people: Unlinked[]; employees: Em
           <td>
             <form action={linkUser} style={{ display: "flex", gap: 8 }}>
               <input type="hidden" name="pin" value={u.pin} />
-              <select className="select" name="employeeId" style={{ height: 30, width: 240 }} aria-label={t("dev.employeeFor", { pin: u.pin })} defaultValue={employees.find((e) => (u.name && e.name.toLowerCase() === u.name.toLowerCase()) || e.empCode === u.pin)?.id ?? ""}>
-                <option value="">{t("dev.chooseEmployee")}</option>
-                {employees.map((e) => <option key={e.id} value={e.id}>{e.empCode} · {e.name}{e.deviceUserId ? ` (${t("dev.nowId", { id: e.deviceUserId })})` : ""}</option>)}
-              </select>
+              <EmployeePicker name="employeeId" className="input sm" style={{ width: 260 }} aria-label={t("dev.employeeFor", { pin: u.pin })} placeholder={t("dev.chooseEmployee")}
+                people={employees.map((e) => ({ id: e.id, code: e.empCode, name: e.name, note: e.deviceUserId ? t("dev.nowId", { id: e.deviceUserId }) : undefined }))}
+                defaultValue={employees.find((e) => (u.name && e.name.toLowerCase() === u.name.toLowerCase()) || e.empCode === u.pin)?.id ?? ""} />
               <Submit className="btn sm">{t("dev.link")}</Submit>
             </form>
           </td>

@@ -1,3 +1,4 @@
+import { EmployeePicker } from "@/components/EmployeePicker";
 import { DateField } from "@/components/DateField";
 import { Submit } from "@/components/Submit";
 import { revalidatePath } from "next/cache";
@@ -64,18 +65,20 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
   const [employeesRaw, loansRaw] = await (async () => {
     if (user.role === "HR") {
       const [emps, ls] = await Promise.all([
-        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true } }),
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, department: true } }),
         prisma.hrLoan.findMany({ where: show === "open" ? { status: "OPEN" } : {}, include: { hrEmployee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
       ]);
       return [emps, ls.map((l) => ({ ...l, employeeId: l.hrEmployeeId, employee: l.hrEmployee }))] as const;
     }
     return Promise.all([
-      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true } }),
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, department: true } }),
       prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
     ]);
   })();
   const terms = await loadTermsFor(lang);
   const employees = employeesRaw.map((e) => personIn(lang, e, terms));
+  // English name kept as a second search word when the name is shown in Hindi or Punjabi.
+  const people = employees.map((e, i) => ({ id: e.id, code: e.empCode, name: e.name, alt: employeesRaw[i].name, sub: e.department ?? undefined }));
   const loans = loansRaw.map((l) => ({ ...l, employee: personIn(lang, l.employee, terms) }));
   const outstanding = loans.filter((l) => l.status === "OPEN").reduce((a, l) => a + l.balance, 0);
   const thisMonth = ymd(new Date()).slice(0, 7);
@@ -104,7 +107,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
         <section className="panel">
           <div className="panel-h"><h2>{t("emp.giveLoan")}</h2></div>
           <form action={addLoan} className="panel-b" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="field"><label htmlFor="l-emp">{t("att.employee")}</label><select className="select" id="l-emp" name="employeeId" defaultValue={sp.employee ?? ""} required><option value="" disabled>{t("loan.choose")}</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.empCode} · {e.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="l-emp">{t("att.employee")}</label><EmployeePicker id="l-emp" name="employeeId" people={people} defaultValue={sp.employee} required placeholder={t("pick.placeholder")} /></div>
             <div className="field"><label htmlFor="l-type">{t("emp.type")}</label><select className="select" id="l-type" name="type"><option value="LOAN">{t("loan.typeLoan")}</option><option value="ADVANCE">{t("loan.typeAdvance")}</option></select></div>
             <div className="field"><label htmlFor="l-amt">{t("loan.amount")}</label><input className="input" id="l-amt" name="amount" type="number" min={1} required /></div>
             <div className="field"><label htmlFor="l-emi">{t("loan.emi")}</label><input className="input" id="l-emi" name="emi" type="number" min={0} placeholder={t("loan.emiHint")} /></div>

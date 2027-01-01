@@ -1,3 +1,4 @@
+import { RowFinder } from "./RowFinder";
 import { Submit } from "@/components/Submit";
 import { SlipsBar } from "./SlipsBar";
 import { SelectAll } from "@/components/bulk/SelectAll";
@@ -113,11 +114,12 @@ export default async function RunPage({ params, searchParams }: { params: Promis
         <div className="panel-h"><h2>{t("run.salarySheet")}</h2><span className="m">{draft ? t("run.editableNote") : t("run.readOnly")}</span></div>
         {slips.length === 0 ? <div className="empty"><b>{t("run.noPayslips")}</b>{t("run.addSalaries")}</div> : (
           <>
+          <div className="run-find"><RowFinder people={slips.map((p) => ({ id: p.employeeId, code: p.employee.empCode, name: p.employee.name }))} /></div>
           {!draft && <SlipsBar runId={run.id} />}
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr>{!draft && <th className="pick-cell"><SelectAll form="bulk-slips" /></th>}<th>{t("emps.code")}</th><th>{t("att.employee")}</th><th className="r">{t("slip.paidDaysLabel")}</th><th className="r">{t("slip.gross")}</th><th className="r">OT</th><th className="r">PF</th><th className="r">ESI</th><th className="r">LWF</th><th className="r">{t("run.loan")}</th><th className="r">{t("slip.advance")}</th><th className="r">{t("slip.other")}</th><th className="r">{t("slip.netPay")}</th><th></th></tr></thead>
             <tbody>{slips.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.id} id={`slip-${p.employeeId}`}>
                 {!draft && <td className="pick-cell"><input type="checkbox" className="pick" name="ids" value={p.employeeId} form="bulk-slips" aria-label={t("emps.selectRow", { name: p.employee.name })} /></td>}
                 <td><span className="code">{p.employee.empCode}</span></td>
                 <td>{p.employee.name}{p.warnings.includes("MISSED_PUNCH") && <span className="chip o" style={{ marginLeft: 6 }}>{t("common.status.MP")}</span>}</td>
