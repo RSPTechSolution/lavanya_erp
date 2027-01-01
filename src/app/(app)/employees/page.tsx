@@ -11,15 +11,16 @@ import { getT } from "@/i18n/server";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
 import { ListView } from "@/components/list/ListView";
 import type { ListRow } from "@/lib/ui/list";
+import { FlashToast } from "@/components/FlashToast";
 
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; dept?: string; page?: string; per?: string; show?: string; named?: string; deleted?: string; code?: string; removed?: string; kept?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
+  searchParams: Promise<{ bulk?: string; n?: string; v?: string; q?: string; dept?: string; page?: string; per?: string; show?: string; named?: string; deleted?: string; code?: string; removed?: string; kept?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
 }) {
   const user = await requireUser();
   const { lang, t } = await getT();
-  const { q = "", dept, page, per, show = "active", named, deleted, code, removed, kept, generated, skipped, eligible, loans, closed, check } = await searchParams;
+  const { bulk, n: bulkN, v: bulkV, q = "", dept, page, per, show = "active", named, deleted, code, removed, kept, generated, skipped, eligible, loans, closed, check } = await searchParams;
   const isHr = user.role === "HR";
 
   const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
@@ -56,6 +57,13 @@ export default async function EmployeesPage({
     dept: e.department ?? "",
     tags: [],
   }));
+  const shifts = await prisma.shift.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const departments = [...new Set(loaded.map((e) => e.department).filter((d): d is string => !!d))].sort();
+  const bulkMsg = bulk === "active" ? t("bulk.doneActive", { n: Number(bulkN) || 0 })
+    : bulk === "inactive" ? t("bulk.doneInactive", { n: Number(bulkN) || 0 })
+    : bulk === "department" ? t("bulk.doneDept", { n: Number(bulkN) || 0, d: bulkV ?? "" })
+    : bulk === "shift" ? t("bulk.doneShift", { n: Number(bulkN) || 0, s: bulkV ?? "" })
+    : null;
   const missing = employees.filter((e) => e.pfApplicable && !e.uan).length;
   const genCount = generated !== undefined ? Number(generated) : null;
   const skipCount = skipped !== undefined ? Number(skipped) : 0;
@@ -84,6 +92,7 @@ export default async function EmployeesPage({
           <Link className="btn p" href="/employees/new">{t("emp.add")}</Link>
         )}
       </div>
+      {bulkMsg && <FlashToast msg={bulkMsg} drop={["bulk", "n", "v"]} />}
       {removed !== undefined && Number(removed) > 0 && <div className="notice" role="status" style={{ marginBottom: 14 }}>{t("emps.deletedMany", { n: Number(removed) })}</div>}
       {kept && <div className="notice err" role="alert" style={{ marginBottom: 14 }}>{t("emps.keptMany", { list: kept })}</div>}
       {deleted && <div className="notice" role="status" style={{ marginBottom: 14 }}>{t("emps.deleted", { name: deleted, code: code ?? "" })}</div>}
@@ -124,7 +133,7 @@ export default async function EmployeesPage({
           </div>
         ) : (
           <>
-          <BulkDeleteBar hr={isHr} />
+          <BulkDeleteBar hr={isHr} shifts={shifts} departments={departments} />
           <ListView id="employees" rows={list} initial={{ q: q || undefined, dept, page: Number(page) || undefined, per: Number(per) || undefined }}>
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th className="pick-cell"><SelectAll /></th><th>{t("emps.code")}</th><th>{t("emps.name")}</th><th>{t("emp.department")}</th><th>{t("profile.designation")}</th><th>UAN</th><th>ESI IP</th><th className="r">{t("emps.grossMonth")}</th><th>PF/ESI</th><th className="r"><span className="sr-only">{t("emp.delete")}</span></th></tr></thead>

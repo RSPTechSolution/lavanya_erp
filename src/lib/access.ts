@@ -19,3 +19,13 @@ export async function getHrEmployeeForUser(_user: Pick<SessionUser, "role">, id:
   if (!e) notFound();
   return e;
 }
+
+/** Of the ids a bulk form sent, the people this user may change: HR gets HR copies, Admin gets employees in scope. */
+export async function scopeIds(user: Pick<SessionUser, "role">, asked: number[]): Promise<number[]> {
+  const ids = [...new Set(asked.filter((n) => Number.isInteger(n) && n > 0))];
+  if (!ids.length) return [];
+  const rows = user.role === "HR"
+    ? await prisma.hrEmployee.findMany({ where: { id: { in: ids } }, select: { id: true } })
+    : await prisma.employee.findMany({ where: { id: { in: ids }, ...employeeScope(user) }, select: { id: true } });
+  return rows.map((r) => r.id).sort((a, b) => a - b);
+}

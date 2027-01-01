@@ -14,6 +14,8 @@ import { listLeaveTypes, leaveName } from "@/lib/leave/types";
 import { loadBalances } from "@/lib/leave/balance";
 import type { LeaveOption } from "./LeaveRange";
 import { ListView } from "@/components/list/ListView";
+import { BulkDayBar } from "./BulkDayBar";
+import { SelectAll } from "@/components/bulk/SelectAll";
 import type { ListRow } from "@/lib/ui/list";
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string; q?: string; dept?: string; tab?: string; page?: string; per?: string }> }) {
@@ -96,12 +98,15 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         {rows.length === 0 ? (
           <div className="empty"><b>{t("att.noActive")}</b><Link href="/employees/new">{t("att.addFirst")}</Link></div>
         ) : (
+          <>
+          <BulkDayBar date={date} locked={locked} types={types.map((x) => ({ id: x.id, code: x.code, name: leaveName(x, lang) }))} />
           <ListView id="attendance" rows={list} tabs={tabs} initial={{ q: sp.q, dept: sp.dept, tab, page: Number(sp.page) || undefined, per: Number(sp.per) || undefined }}>
             <div className="tbl-wrap"><table className="tbl day-tbl">
-              <thead><tr><th>{t("att.employee")}</th><th>{t("emp.in")} – {t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("att.result")}</th><th>{t("att.setStatus")}</th><th></th></tr></thead>
+              <thead><tr><th className="pick-cell"><SelectAll form="bulk-att" /></th><th>{t("att.employee")}</th><th>{t("emp.in")} – {t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("att.result")}</th><th>{t("att.setStatus")}</th><th></th></tr></thead>
               <tbody>{rows.map((r) => <DayRow key={`${r.employeeId}-${date}`} r={r} date={date} locked={locked} leave={leaveFor(r.employeeId)} />)}</tbody>
             </table></div>
           </ListView>
+          </>
         )}
       </section>
     </>

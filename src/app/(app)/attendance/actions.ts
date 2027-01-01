@@ -2,12 +2,14 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
+import { getEmployeeForUser, getHrEmployeeForUser, scopeIds } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { assertMonthOpen, MonthLockedError } from "@/lib/payroll/lock";
 import { writeTypedDay, TypedDayError } from "@/lib/attendance/typedDay";
 import { getT } from "@/i18n/server";
 import { markLeaveDay, markLeaveRange } from "@/lib/leave/mark";
+import { bulkMarkDay, bulkFromPunches, type BulkStatus } from "@/lib/attendance/bulk";
+import type { MsgKey } from "@/i18n";
 
 export type RowState = { error?: string; ok?: boolean } | undefined;
 const STATUSES = ["P", "A", "HD", "L", "WO", "H"] as const;
@@ -93,4 +95,59 @@ export async function markLeaveRangeAction(_: RangeState, form: FormData): Promi
   revalidatePath(`/employees/${emp.id}`);
   if (!r.leave.length && !r.absent.length) return { done: t("leave.rangeNone") };
   return { done: [r.leave.length ? t("leave.rangeDone", { n: r.leave.length, code: type.code }) : "", r.absent.length ? t("leave.rangeAbsent", { n: r.absent.length, code: type.code }) : ""].filter(Boolean).join(" ") };
+}
+
+export type BulkState = { done?: string; error?: string; at?: number } | undefined;
+
+/**
+ * The day register's bulk bar. op=mark: one status, leave type or From punches for the ticked people on one day.
+ * op=range: one leave type over a date range for each of them, as the row's Add leave does.
+ */
+export async function bulkDayAction(_: BulkState, form: FormData): Promise<BulkState> {
+  const user = await requireUser();
+  const { t } = await getT();
+  const side = user.role === "HR" ? "HR" : "ADMIN";
+  const ids = await scopeIds(user, form.getAll("ids").map(Number));
+  if (!ids.length) return { error: t("bulk.noneChosen"), at: Date.now() };
+  const op = String(form.get("op") ?? "mark");
+
+  if (op === "range") {
+    const leaveTypeId = Number(form.get("leaveTypeId"));
+    const type = Number.isInteger(leaveTypeId) && leaveTypeId > 0 ? await prisma.leaveType.findUnique({ where: { id: leaveTypeId } }) : null;
+    if (!type) return { error: t("leave.badType"), at: Date.now() };
+    const from = String(form.get("from") ?? ""), to = String(form.get("to") ?? "");
+    let leave = 0, absent = 0;
+    for (const id of ids) {
+      const r = await markLeaveRange({ side, personId: id, leaveTypeId, from, to, userId: user.id, remarks: null });
+      if (!r.ok) return { error: r.reason === "locked" ? t("leave.rangeLocked", { month: r.month }) : t("leave.badRange"), at: Date.now() };
+      leave += r.leave.length; absent += r.absent.length;
+    }
+    await audit(user.id, side === "HR" ? "HrAttendanceDay" : "AttendanceDay", 0, "UPDATE", { bulk: "range", leaveType: type.code, from, to, ids, leave, absent });
+    revalidatePath("/attendance");
+    if (!leave && !absent) return { done: t("leave.rangeNone"), at: Date.now() };
+    return { done: [leave ? t("bulk.leaveDone", { n: leave, code: type.code }) : "", absent ? t("bulk.leaveAbsent", { n: absent, code: type.code }) : ""].filter(Boolean).join(" · "), at: Date.now() };
+  }
+
+  const date = String(form.get("date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: t("att.badDate"), at: Date.now() };
+  const status = String(form.get("status") ?? "");
+  if (status === "AUTO") {
+    const r = await bulkFromPunches({ side, ids, date });
+    if (!r.ok) return { error: t("bulk.locked"), at: Date.now() };
+    await audit(user.id, side === "HR" ? "HrAttendanceDay" : "AttendanceDay", 0, "UPDATE", { bulk: "fromPunches", date, ids });
+    revalidatePath("/attendance");
+    return { done: t("bulk.autoDone", { n: r.done }), at: Date.now() };
+  }
+  const leave = /^(L|HD):(\d+)$/.exec(status);
+  const plain = ["P", "HD", "A", "WO", "H"].includes(status) ? (status as BulkStatus) : null;
+  if (!leave && !plain) return { error: t("att.badDate"), at: Date.now() };
+  const leaveTypeId = leave ? Number(leave[2]) : null;
+  const type = leaveTypeId ? await prisma.leaveType.findUnique({ where: { id: leaveTypeId } }) : null;
+  if (leave && !type) return { error: t("leave.badType"), at: Date.now() };
+  const r = await bulkMarkDay({ side, ids, date, status: leave ? (leave[1] as BulkStatus) : plain!, leaveTypeId, userId: user.id });
+  if (!r.ok) return { error: t("bulk.locked"), at: Date.now() };
+  await audit(user.id, side === "HR" ? "HrAttendanceDay" : "AttendanceDay", 0, "UPDATE", { bulk: "mark", date, status, ids, absent: r.absent });
+  revalidatePath("/attendance");
+  const label = type ? (leave![1] === "HD" ? `½ ${type.code}` : type.code) : t(`common.status.${plain}` as MsgKey);
+  return { done: [t("bulk.markDone", { n: r.done - r.absent, s: label }), r.absent ? t("bulk.absentToo", { n: r.absent, code: type?.code ?? "" }) : ""].filter(Boolean).join(" · "), at: Date.now() };
 }

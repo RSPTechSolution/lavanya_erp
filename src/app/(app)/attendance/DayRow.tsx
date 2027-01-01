@@ -44,7 +44,7 @@ function chosen(r: DayRowData): string {
   return r.status;
 }
 
-export function DayRow({ r, date, locked, leave, pick }: { r: DayRowData; date: string; locked: boolean; leave: LeaveOption[]; pick?: React.ReactNode }) {
+export function DayRow({ r, date, locked, leave }: { r: DayRowData; date: string; locked: boolean; leave: LeaveOption[] }) {
   const [s, action, pending] = useActionState(saveDay, undefined);
   const { t } = useT();
   const fid = `day-${r.employeeId}`;
@@ -67,7 +67,7 @@ export function DayRow({ r, date, locked, leave, pick }: { r: DayRowData; date: 
 
   return (
     <tr ref={row} data-row={r.employeeId} className="day-row">
-      {pick}
+      <td className="pick-cell"><input type="checkbox" className="pick" name="ids" value={r.employeeId} form="bulk-att" disabled={locked} aria-label={t("emps.selectRow", { name: r.name })} /></td>
       <td className="dr-who">
         <div className="dr-name"><span className="code">{r.empCode}</span><b>{r.name}</b></div>
         <div className="dr-sub">
