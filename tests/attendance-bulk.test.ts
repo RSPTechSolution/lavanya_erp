@@ -47,11 +47,16 @@ describe("bulkMarkDay", () => {
   });
 
   it("changes nobody in a locked month", async () => {
-    await prisma.payrollRun.upsert({ where: { year_month: { year: 2047, month: 4 } }, update: { status: "LOCKED" }, create: { year: 2047, month: 4, status: "LOCKED", createdBy: 1 } });
-    const a = await makeEmployee();
-    expect(await bulkMarkDay({ side: "ADMIN", ids: [a.id], date: "2047-04-03", status: "A", leaveTypeId: null, userId: 1 })).toEqual({ ok: false, reason: "locked" });
-    expect(await bulkFromPunches({ side: "ADMIN", ids: [a.id], date: "2047-04-03" })).toEqual({ ok: false, reason: "locked" });
-    expect(await day(a.id, "2047-04-03")).toBeNull();
+    const run = await prisma.payrollRun.upsert({ where: { year_month: { year: 2047, month: 4 } }, update: { status: "LOCKED" }, create: { year: 2047, month: 4, status: "LOCKED", createdBy: 1 } });
+    try {
+      const a = await makeEmployee();
+      expect(await bulkMarkDay({ side: "ADMIN", ids: [a.id], date: "2047-04-03", status: "A", leaveTypeId: null, userId: 1 })).toEqual({ ok: false, reason: "locked" });
+      expect(await bulkFromPunches({ side: "ADMIN", ids: [a.id], date: "2047-04-03" })).toEqual({ ok: false, reason: "locked" });
+      expect(await day(a.id, "2047-04-03")).toBeNull();
+    } finally {
+      // Other tests read every closed month after theirs; leave none behind.
+      await prisma.payrollRun.delete({ where: { id: run.id } });
+    }
   });
 
   it("on the HR side writes HR days only", async () => {
