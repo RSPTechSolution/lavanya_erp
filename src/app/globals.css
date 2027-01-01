@@ -221,7 +221,7 @@ a.row-link { color: var(--orange2); text-decoration: none; font-weight: 600; }
 .adj-grid { display: grid; grid-template-columns: 200px 140px 1fr auto; gap: 12px; align-items: end; }
 .adjust-leave .field > span { font-size: 12.5px; font-weight: 600; color: var(--s5); }
 @media (max-width: 900px) { .adj-grid { grid-template-columns: 1fr 1fr; } .adj-grid .adj-reason { grid-column: 1 / -1; } }
-.sheet-dlg { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, var(--card2), var(--card)); color: var(--char); box-shadow: 0 30px 60px -20px #000; }
+.sheet-dlg { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, var(--card2), var(--card)); color: var(--char); box-shadow: 0 30px 60px -20px #000; }
 .sheet-dlg::backdrop { background: #05080699; backdrop-filter: blur(2px); }
 .dlg-form { display: flex; flex-direction: column; gap: 14px; padding: 22px; }
 .dlg-form h3 { margin: 0; font-size: 17px; }
