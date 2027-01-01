@@ -93,8 +93,13 @@ describe("markLeaveRange", () => {
     const t = await newType(7);
     const e = await makeEmployee();
     await prisma.payrollRun.upsert({ where: { year_month: { year: 2043, month: 9 } }, update: { status: "LOCKED" }, create: { year: 2043, month: 9, status: "LOCKED", createdBy: 1 } });
-    expect(await range("ADMIN", e.id, t, "2043-08-28", "2043-09-02")).toEqual({ ok: false, reason: "locked", month: "2043-09" });
-    expect(await prisma.attendanceDay.count({ where: { employeeId: e.id } })).toBe(0);
+    try {
+      expect(await range("ADMIN", e.id, t, "2043-08-28", "2043-09-02")).toEqual({ ok: false, reason: "locked", month: "2043-09" });
+      expect(await prisma.attendanceDay.count({ where: { employeeId: e.id } })).toBe(0);
+    } finally {
+      // Other test files look at every closed month; leave none behind.
+      await prisma.payrollRun.delete({ where: { year_month: { year: 2043, month: 9 } } });
+    }
   });
 
   it("refuses a backwards or year-long range", async () => {
