@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { pickSlips } from "@/lib/payroll/pick";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { payslipsForUser } from "@/lib/payroll/run";
@@ -56,7 +57,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ runId: s
       : file(await gridToXlsx(grid), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `wages-register-${tag}.xlsx`);
   }
   if (kind === "slips.pdf" || /^slip-\d+\.pdf$/.test(kind)) {
-    const only = kind === "slips.pdf" ? rows : rows.filter((_, i) => slips[i].employeeId === Number(kind.slice(5, -4)));
+    // slips.pdf?ids=1,2 prints only the people ticked on the run page.
+    const only = kind === "slips.pdf" ? pickSlips(rows.map((r, i) => ({ ...r, employeeId: slips[i].employeeId })), new URL(req.url).searchParams.get("ids")) : rows.filter((_, i) => slips[i].employeeId === Number(kind.slice(5, -4)));
     if (only.length === 0) return new Response("No such payslip", { status: 404 });
     // Each slip in its worker's language; a single slip may ask for another with ?lang=en|hi|pa.
     const ask = kind === "slips.pdf" ? null : new URL(req.url).searchParams.get("lang");
