@@ -132,6 +132,23 @@ a { color: inherit; }
 .btn.p:hover { filter: brightness(1.07); }
 .btn.dark { background: #0b100d; border-color: var(--line); color: #fff; }
 .btn.danger { color: var(--red); }
+/* Delete employee: a quiet icon in list rows that turns red on hover or focus; its refusal shows beside it. */
+.del-emp { position: relative; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.del-emp .notice.err { max-width: 340px; white-space: normal; text-align: left; margin: 0; }
+.del-emp.compact .notice.err { position: absolute; right: 0; top: calc(100% + 4px); z-index: 3; width: 320px; box-shadow: var(--shadow); }
+.btn.icon-btn { width: 30px; min-width: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.btn.icon-btn svg, .del-emp .btn svg { flex: none; }
+.del-cell .btn.icon-btn { color: var(--s5); background: transparent; border-color: transparent; }
+.del-cell .btn.icon-btn:hover, .del-cell .btn.icon-btn:focus-visible { color: var(--red); background: #ff5a5a14; border-color: #ff5a5a40; }
+.tbl td.del-cell { padding-top: 4px; padding-bottom: 4px; width: 1%; }
+.pick { accent-color: var(--orange); width: 16px; height: 16px; margin: 0; cursor: pointer; vertical-align: middle; }
+.tbl td.pick-cell, .tbl th.pick-cell { width: 1%; padding-right: 2px; }
+.tbl tbody tr:has(.pick:checked) { background: #ff7a2e14; }
+.bulk-bar { display: flex; align-items: center; gap: 10px; margin: 0 18px; padding: 0 12px; border-radius: 12px; background: var(--red-l); border: 1px solid transparent; max-height: 0; opacity: 0; overflow: hidden; visibility: hidden; transition: max-height .25s var(--ease), opacity .2s, margin .25s var(--ease), padding .25s var(--ease), visibility 0s .25s; }
+.bulk-bar.on { max-height: 60px; opacity: 1; visibility: visible; margin: 0 18px 12px; padding: 8px 12px; border-color: #ff849440; transition: max-height .25s var(--ease), opacity .2s, margin .25s var(--ease), padding .25s var(--ease); }
+.bulk-bar b { font-size: 13px; color: var(--char); margin-right: auto; }
+.bulk-bar .btn.danger { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .bulk-bar, .bulk-bar.on { transition: none; } }
 .btn.sm { height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
 .day-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 18px 12px; font-size: 12.5px; color: var(--s5); }
 .day-legend b { display: inline-block; min-width: 20px; padding: 1px 5px; margin-right: 2px; border-radius: 5px; text-align: center; font-weight: 700; }

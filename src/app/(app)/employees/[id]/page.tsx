@@ -7,6 +7,7 @@ import { inr, fmtTime, fmtMinutes } from "@/lib/format";
 import { EmployeeForm } from "../EmployeeForm";
 import { SalaryForm } from "../SalaryForm";
 import { DeleteSalary } from "../DeleteSalary";
+import { DeleteEmployee } from "../DeleteEmployee";
 import { getT } from "@/i18n/server";
 import { dateIn, type MsgKey } from "@/i18n";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
@@ -63,6 +64,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         <span className="sp" />
         {e.pfEsiCovered ? <span className="chip">{t("emp.pfEsiCovered")}</span> : <span className="chip g">{t("emps.notCovered")}</span>}
         {cur && <span className="chip dk">{t("emp.grossN", { amount: inr(cur.basic + cur.da + cur.hra + cur.conveyance + cur.otherAllowance) })}</span>}
+        <DeleteEmployee employeeId={e.id} name={head.name} code={e.empCode} hr={isHr} />
       </div>
       <section className="panel">
         <nav className="tabs">{TABS.map(([k, l]) => <Link key={k} href={`?tab=${k}`} className={tab === k ? "on" : ""}>{l ? t(l) : "PF / ESI"}</Link>)}</nav>

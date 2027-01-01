@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { Icon } from "@/components/Icon";
 import { generateEmployeesAction, fillMissingNamesAction } from "./actions";
+import { DeleteEmployee } from "./DeleteEmployee";
+import { SelectAll, BulkDeleteBar } from "./BulkDelete";
 import { loadTermsFor, personIn } from "@/lib/names/display";
 import { getT } from "@/i18n/server";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
@@ -12,11 +14,11 @@ import { newestSalaryFirst } from "@/lib/payroll/salary";
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; show?: string; named?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
+  searchParams: Promise<{ q?: string; show?: string; named?: string; deleted?: string; code?: string; removed?: string; kept?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
 }) {
   const user = await requireUser();
   const { lang, t } = await getT();
-  const { q = "", show = "active", named, generated, skipped, eligible, loans, closed, check } = await searchParams;
+  const { q = "", show = "active", named, deleted, code, removed, kept, generated, skipped, eligible, loans, closed, check } = await searchParams;
   const isHr = user.role === "HR";
 
   const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
@@ -73,6 +75,9 @@ export default async function EmployeesPage({
           <Link className="btn p" href="/employees/new">{t("emp.add")}</Link>
         )}
       </div>
+      {removed !== undefined && Number(removed) > 0 && <div className="notice" role="status" style={{ marginBottom: 14 }}>{t("emps.deletedMany", { n: Number(removed) })}</div>}
+      {kept && <div className="notice err" role="alert" style={{ marginBottom: 14 }}>{t("emps.keptMany", { list: kept })}</div>}
+      {deleted && <div className="notice" role="status" style={{ marginBottom: 14 }}>{t("emps.deleted", { name: deleted, code: code ?? "" })}</div>}
       {named !== undefined && !isNaN(Number(named)) && <div className="notice" style={{ marginBottom: 14 }}>{t("emps.namesFilled", { n: Number(named) })}</div>}
       {isHr && genCount !== null && !isNaN(genCount) && (
         <div className={`notice ${genCount > 0 || loansAdded > 0 || loansClosed > 0 ? "" : "warn"}`} style={{ marginBottom: 14 }}>
@@ -117,14 +122,17 @@ export default async function EmployeesPage({
             )}
           </div>
         ) : (
+          <>
+          <BulkDeleteBar hr={isHr} />
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>{t("emps.code")}</th><th>{t("emps.name")}</th><th>{t("emp.department")}</th><th>{t("profile.designation")}</th><th>UAN</th><th>ESI IP</th><th className="r">{t("emps.grossMonth")}</th><th>PF/ESI</th></tr></thead>
+            <thead><tr><th className="pick-cell"><SelectAll /></th><th>{t("emps.code")}</th><th>{t("emps.name")}</th><th>{t("emp.department")}</th><th>{t("profile.designation")}</th><th>UAN</th><th>ESI IP</th><th className="r">{t("emps.grossMonth")}</th><th>PF/ESI</th><th className="r"><span className="sr-only">{t("emp.delete")}</span></th></tr></thead>
             <tbody>
               {employees.map((e) => {
                 const s = e.salaries[0];
                 const gross = s ? s.basic + s.da + s.hra + s.conveyance + s.otherAllowance : 0;
                 return (
                   <tr key={e.id}>
+                    <td className="pick-cell"><input type="checkbox" className="pick" name="ids" value={e.id} form="bulk-del" aria-label={t("emps.selectRow", { name: e.name })} /></td>
                     <td><span className="code">{e.empCode}</span></td>
                     <td><Link className="row-link" href={`/employees/${e.id}`}>{e.name}</Link>{!e.active && <span className="chip g" style={{ marginLeft: 8 }}>{t("emps.left")}</span>}</td>
                     <td>{e.department ?? "—"}</td><td>{e.designation ?? "—"}</td>
@@ -132,11 +140,13 @@ export default async function EmployeesPage({
                     <td className="t">{e.esiIp ?? "—"}</td>
                     <td className="t r">{gross ? "₹" + gross.toLocaleString("en-IN") : <span className="chip y">{t("emps.noSalary")}</span>}</td>
                     <td>{e.pfEsiCovered ? <span className="chip">{t("emps.covered")}</span> : <span className="chip g">{t("emps.notCovered")}</span>}</td>
+                    <td className="r del-cell"><DeleteEmployee employeeId={e.id} name={e.name} code={e.empCode} hr={isHr} compact /></td>
                   </tr>
                 );
               })}
             </tbody>
           </table></div>
+          </>
         )}
       </section>
     </>
