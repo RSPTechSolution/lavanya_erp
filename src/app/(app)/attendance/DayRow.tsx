@@ -79,10 +79,12 @@ export function DayRow({ r, date, locked, leave, pick }: { r: DayRowData; date: 
           )}
         </div>
       </td>
-      <td className="dr-times">
+      <td>
+        <div className="dr-times">
         <input form={fid} className="input sm" type="time" name="in" defaultValue={r.inTime} disabled={locked} aria-label={t("att.inFor", { name: r.name })} />
         <span aria-hidden>–</span>
         <input form={fid} className="input sm" type="time" name="out" defaultValue={r.outTime} disabled={locked} aria-label={t("att.outFor", { name: r.name })} />
+        </div>
       </td>
       <td className="t dr-worked">{r.worked}</td>
       <td className="dr-result"><StatusChip status={r.status} late={r.late} ot={r.ot} leaveCode={r.leaveCode} /></td>
