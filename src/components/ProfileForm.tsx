@@ -1,4 +1,5 @@
 "use client";
+import { PasswordInput } from "@/components/PasswordInput";
 import { keepValues } from "./keepForm";
 import { BusyButton } from "@/components/Submit";
 /* eslint-disable @next/next/no-img-element -- preview is a local data URL */
@@ -118,9 +119,9 @@ export function PasswordForm({ action }: { action: (s: ProfileState, f: FormData
       {s?.error && <div className="notice err" role="alert">{s.error}</div>}
       {s?.ok && <div className="notice" role="status">{s.ok}</div>}
       <div className="form-grid">
-        <div className="field"><label htmlFor="pw-c">{t("auth.currentPassword")}</label><input className="input" id="pw-c" name="current" type="password" autoComplete="current-password" required /></div>
-        <div className="field"><label htmlFor="pw-n">{t("auth.newPassword")}</label><input className="input" id="pw-n" name="next" type="password" autoComplete="new-password" minLength={8} required /></div>
-        <div className="field"><label htmlFor="pw-r">{t("auth.repeatPassword")}</label><input className="input" id="pw-r" name="confirm" type="password" autoComplete="new-password" minLength={8} required /></div>
+        <div className="field"><label htmlFor="pw-c">{t("auth.currentPassword")}</label><PasswordInput id="pw-c" name="current" autoComplete="current-password" required /></div>
+        <div className="field"><label htmlFor="pw-n">{t("auth.newPassword")}</label><PasswordInput id="pw-n" name="next" autoComplete="new-password" minLength={8} required /></div>
+        <div className="field"><label htmlFor="pw-r">{t("auth.repeatPassword")}</label><PasswordInput id="pw-r" name="confirm" autoComplete="new-password" minLength={8} required /></div>
       </div>
       <div><BusyButton className="btn" pending={pending}>{pending ? t("common.saving") : t("auth.changePassword")}</BusyButton></div>
     </form>
