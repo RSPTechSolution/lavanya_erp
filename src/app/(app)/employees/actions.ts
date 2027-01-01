@@ -13,6 +13,7 @@ import { saveSalary, deleteSalary } from "@/lib/payroll/salary";
 import { monthIn } from "@/i18n";
 import { nameFieldsFor, fillMissingNames, type NameFields } from "@/lib/names/fill";
 import { removeEmployee, removeEmployees } from "@/lib/employees/remove";
+import { addAdjustment } from "@/lib/leave/balance";
 
 const NAME_KEYS = ["nameHi", "namePa", "fatherNameHi", "fatherNamePa"] as const;
 /** The Hindi and Punjabi names to save: the form's where it has them, else what is stored; the app fills the gaps. */
@@ -189,4 +190,26 @@ export async function deleteEmployeesAction(form: FormData) {
   const SHOWN = 15; // a long list would make the page address too long
   const kept = r.kept.slice(0, SHOWN).map((k) => `${k.name} (${k.empCode})`).join(", ") + (r.kept.length > SHOWN ? ` +${r.kept.length - SHOWN}` : "");
   redirect(`/employees?removed=${r.deleted}${kept ? `&kept=${encodeURIComponent(kept)}` : ""}`);
+}
+
+/** Add or take away leave days for one employee, one type and one year, with a reason. HR adjusts the HR balance. */
+export async function adjustLeaveAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { t } = await getT();
+  const hr = user.role === "HR";
+  const id = Number(form.get("employeeId"));
+  const person = hr ? await getHrEmployeeForUser(user, id) : await getEmployeeForUser(user, id);
+  const leaveTypeId = Number(form.get("leaveTypeId"));
+  const type = Number.isInteger(leaveTypeId) && leaveTypeId > 0 ? await prisma.leaveType.findUnique({ where: { id: leaveTypeId } }) : null;
+  if (!type) return { error: t("leave.badType") };
+  const year = Number(form.get("year"));
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) return { error: t("leave.err.badYear") };
+  const days = Number(String(form.get("days") ?? "").trim() || NaN);
+  const reason = String(form.get("reason") ?? "");
+  const r = await addAdjustment({ side: hr ? "HR" : "ADMIN", personId: person.id, leaveTypeId, year, days, reason, userId: user.id });
+  if (!r.ok) return { error: t(`leave.err.${r.error}`) };
+  await audit(user.id, "LeaveAdjustment", person.id, "CREATE", { side: hr ? "HR" : "ADMIN", leaveType: type.code, year, days, reason: reason.trim() });
+  revalidatePath(`/employees/${person.id}`);
+  revalidatePath("/attendance");
+  return { ok: t("leave.adjusted", { days: days > 0 ? `+${days}` : String(days), code: type.code, year }) };
 }

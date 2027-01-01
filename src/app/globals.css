@@ -207,6 +207,20 @@ a.row-link { color: var(--orange2); text-decoration: none; font-weight: 600; }
 .chip.dk { background: #ffffff17; color: #fff; }
 .chip.leave-code { background: #8fd14f1f; color: var(--leaf); letter-spacing: .03em; }
 .row-acts { display: flex; gap: 8px; align-items: center; }
+.leave-tab { display: flex; flex-direction: column; gap: 18px; padding-bottom: 18px; }
+.leave-year { align-self: flex-start; margin: 14px 18px 0; }
+.leave-year span.on { font-size: 12.5px; padding: 4px 12px; border-radius: 6px; font-weight: 700; background: #ffffff17; color: var(--char); }
+.leave-tab .bal { font-weight: 700; color: var(--leaf); }
+.leave-dates { padding: 0 18px; }
+.leave-dates h3, .adjust-leave h3 { font-size: 14px; margin: 0 0 10px; }
+.ld-row { display: flex; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.ld-type { min-width: 170px; font-size: 13px; font-weight: 600; }
+.ld-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.ld-day { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #ffffff0b; color: var(--s5); font-variant-numeric: tabular-nums; }
+.adjust-leave { margin: 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff05; display: flex; flex-direction: column; gap: 10px; }
+.adj-grid { display: grid; grid-template-columns: 200px 140px 1fr auto; gap: 12px; align-items: end; }
+.adjust-leave .field > span { font-size: 12.5px; font-weight: 600; color: var(--s5); }
+@media (max-width: 900px) { .adj-grid { grid-template-columns: 1fr 1fr; } .adj-grid .adj-reason { grid-column: 1 / -1; } }
 .sheet-dlg { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, var(--card2), var(--card)); color: var(--char); box-shadow: 0 30px 60px -20px #000; }
 .sheet-dlg::backdrop { background: #05080699; backdrop-filter: blur(2px); }
 .dlg-form { display: flex; flex-direction: column; gap: 14px; padding: 22px; }
