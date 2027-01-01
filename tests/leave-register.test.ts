@@ -27,6 +27,16 @@ describe("leaveRegisterGrid", () => {
   });
 });
 
+describe("leaveRegisterGrid page width", () => {
+  it("fits the A4 landscape page however many leave types there are", () => {
+    for (const n of [1, 3, 4, 5, 6, 8]) {
+      const many = Array.from({ length: n }, (_, i) => ({ ...types[0], id: i + 1, code: `T${i}` }));
+      const g = leaveRegisterGrid({ company: "X", lang: "en", year: 2046, month: null, types: many, people: [] });
+      expect(g.cols.reduce((a, b) => a + b, 0), `${n} types`).toBeLessThanOrEqual(806);
+    }
+  });
+});
+
 describe("loadLeaveRegister", () => {
   it("for a month: Taken counts that month only, Left is the balance at its end", async () => {
     const r = await saveLeaveType({ code: "RGA", nameEn: "Register Leave", quota: 10, carryMax: 0 });

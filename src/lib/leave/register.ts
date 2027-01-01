@@ -63,10 +63,12 @@ export async function loadLeaveRegister(user: Pick<SessionUser, "role">, year: n
 /** The Leave Register as a printed grid: landscape, a group of five figures per leave type, then the dates. */
 export function leaveRegisterGrid(o: { company: string; lang: Lang; year: number; month: number | null; types: LeaveTypeRow[]; people: RegisterPerson[] }): Grid {
   const L = o.lang;
-  const fig = o.types.length > 4 ? 22 : 27;
+  // The page is 806pt wide inside its margins: the figures shrink so the dates keep at least 100pt.
   const fixed = [24, 44, 120];
-  const used = fixed.reduce((a, b) => a + b, 0) + o.types.length * 5 * fig;
-  const cols = [...fixed, ...o.types.flatMap(() => Array(5).fill(fig)), Math.max(140, 806 - used)];
+  const base = fixed.reduce((a, b) => a + b, 0);
+  const fig = Math.min(27, Math.floor((806 - base - 100) / (5 * Math.max(1, o.types.length))));
+  const used = base + o.types.length * 5 * fig;
+  const cols = [...fixed, ...o.types.flatMap(() => Array(5).fill(fig)), 806 - used];
   const last = cols.length - 1;
   const period = o.month ? monthIn(L, o.year, o.month) : String(o.year);
   const head = (col: number, text: string | number, x: Partial<Cell> = {}): Cell => ({ col, text, bold: true, align: "center", ...x });
