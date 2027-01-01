@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "@/i18n/client";
 import { monthNames } from "@/i18n";
 import { monthGrid, shiftMonth, addDaysYmd, isYmd, isYm } from "@/lib/ui/calendar";
@@ -38,6 +39,8 @@ export function DateField({ kind = "date", name, id, defaultValue = "", value, o
   const val = value !== undefined ? (ok(value) ? value : "") : own;
   const today = todayYmd();
   const [open, setOpen] = useState(false);
+  // The popup lives outside the page flow (a moving or clipped parent would cut or shift it): in the open dialog it sits in, else in <body>.
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const [view, setView] = useState<"days" | "months">(kind === "date" ? "days" : "months");
   const [ym, setYm] = useState((val || today).slice(0, 7)); // the month shown (days view)
   const [year, setYear] = useState(Number((val || today).slice(0, 4))); // the year shown (months view)
@@ -71,6 +74,7 @@ export function DateField({ kind = "date", name, id, defaultValue = "", value, o
     const base = val || today;
     setYm(base.slice(0, 7)); setYear(Number(base.slice(0, 4))); setFocus(kind === "date" ? base : base.slice(0, 7));
     setView(kind === "date" ? "days" : "months");
+    setHost((trigger.current?.closest("dialog") as HTMLElement | null) ?? document.body);
     setOpen(true);
   }
   const close = useCallback((back = true) => { setOpen(false); if (back) trigger.current?.focus(); }, []);
@@ -132,9 +136,9 @@ export function DateField({ kind = "date", name, id, defaultValue = "", value, o
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
       </button>
       <input ref={hidden} className="df-val" tabIndex={-1} aria-hidden="true" name={name} value={val} required={required} onChange={() => {}} onFocus={() => { trigger.current?.focus(); show(); }} />
-      {open && (
+      {open && host && createPortal(
         <div ref={pop} className={`df-pop${pos.up ? " up" : ""}`} role="dialog" aria-label={aria["aria-label"] ?? t(kind === "date" ? "cal.pick" : "cal.pickMonth")}
-          style={{ left: pos.left, top: pos.top }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }}>
+          style={{ left: pos.left, top: pos.top }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}>
           {view === "days" ? (
             <>
               <div className="df-head">
@@ -189,7 +193,8 @@ export function DateField({ kind = "date", name, id, defaultValue = "", value, o
               </div>
             </>
           )}
-        </div>
+        </div>,
+        host,
       )}
     </span>
   );
