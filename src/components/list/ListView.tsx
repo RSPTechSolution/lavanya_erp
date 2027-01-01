@@ -37,7 +37,10 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
   const [s, setS] = useState<ListState>(() => ({ q: "", dept: "", tab: "all", page: 1, per: 25, ...Object.fromEntries(Object.entries(initial).filter(([, v]) => v !== undefined && v !== "")) }));
   const box = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const first = useRef(true);
+  const [ready, setReady] = useState(false);
+  // Rows rise in once, on the first paint; a search or page change shows them at once.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setSettled(true), 1100); return () => clearTimeout(id); }, []);
 
   // Come back to the last filter when the address carries none.
   useEffect(() => {
@@ -74,15 +77,12 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
   // Hide what is filtered out or on another page; number the visible rows for the rise-in stagger.
   useIso(() => {
     const trs = box.current?.querySelectorAll<HTMLTableRowElement>("tr[data-row]") ?? [];
-    let i = 0;
     for (const tr of trs) {
       const id = Number(tr.dataset.row);
       tr.toggleAttribute("data-match", matching.has(id));
-      const on = onPage.has(id);
-      tr.hidden = !on;
-      if (on) tr.style.setProperty("--i", String(Math.min(i++, 20)));
+      tr.hidden = !onPage.has(id);
     }
-    if (first.current) { first.current = false; box.current?.classList.add("rise"); }
+    if (!ready) setReady(true);
   });
 
   // The sliding pill under the chosen tab.
@@ -127,7 +127,8 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
           ))}
         </div>
       )}
-      <div ref={box} className="lv-body">{children}</div>
+      {/* Until the list has run, CSS keeps the page's worth of rows, so the whole list never flashes in. */}
+      <div ref={box} className={settled ? "lv-body" : "lv-body rise"} data-pre={ready ? undefined : s.per}>{children}</div>
       {shown.length === 0 && rows.length > 0 && (
         <div className="empty lv-empty">
           <b>{s.q ? t("list.noMatch", { q: s.q }) : t("list.noneHere")}</b>

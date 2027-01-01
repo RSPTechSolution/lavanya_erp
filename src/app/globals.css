@@ -508,7 +508,28 @@ a.kpi:hover { border-color: #ffffff26; transform: translateY(-2px); }
 .lv-per { display: flex; align-items: center; gap: 8px; }
 .lv-per .select { height: 32px; width: 76px; padding: 0 8px; font-size: 13px; }
 .lv-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.lv-body.rise tr[data-row]:not([hidden]) { animation: rowIn .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 18ms); }
+.lv-body.rise tr[data-row]:not([hidden]) { animation: rowIn .45s var(--ease) both; animation-delay: 360ms; }
+.lv-body.rise tr[data-row]:nth-child(1) { animation-delay: 0ms; }
+.lv-body.rise tr[data-row]:nth-child(2) { animation-delay: 36ms; }
+.lv-body.rise tr[data-row]:nth-child(3) { animation-delay: 54ms; }
+.lv-body.rise tr[data-row]:nth-child(4) { animation-delay: 72ms; }
+.lv-body.rise tr[data-row]:nth-child(5) { animation-delay: 90ms; }
+.lv-body.rise tr[data-row]:nth-child(6) { animation-delay: 108ms; }
+.lv-body.rise tr[data-row]:nth-child(7) { animation-delay: 126ms; }
+.lv-body.rise tr[data-row]:nth-child(8) { animation-delay: 144ms; }
+.lv-body.rise tr[data-row]:nth-child(9) { animation-delay: 162ms; }
+.lv-body.rise tr[data-row]:nth-child(10) { animation-delay: 180ms; }
+.lv-body.rise tr[data-row]:nth-child(11) { animation-delay: 198ms; }
+.lv-body.rise tr[data-row]:nth-child(12) { animation-delay: 216ms; }
+.lv-body.rise tr[data-row]:nth-child(13) { animation-delay: 234ms; }
+.lv-body.rise tr[data-row]:nth-child(14) { animation-delay: 252ms; }
+.lv-body.rise tr[data-row]:nth-child(15) { animation-delay: 270ms; }
+.lv-body.rise tr[data-row]:nth-child(16) { animation-delay: 288ms; }
+.lv-body.rise tr[data-row]:nth-child(17) { animation-delay: 306ms; }
+.lv-body.rise tr[data-row]:nth-child(18) { animation-delay: 324ms; }
+.lv-body.rise tr[data-row]:nth-child(19) { animation-delay: 342ms; }
+.lv-body.rise tr[data-row]:nth-child(20) { animation-delay: 360ms; }
+.lv-body[data-pre="25"] tr[data-row]:nth-child(n+26), .lv-body[data-pre="50"] tr[data-row]:nth-child(n+51), .lv-body[data-pre="100"] tr[data-row]:nth-child(n+101) { display: none; }
 @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } }
 
 /* toasts */
