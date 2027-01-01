@@ -1,6 +1,6 @@
 import { handshake, receiveAttlog, receiveOperlog, registerDevice } from "@/lib/essl/device";
 import { logHit } from "@/lib/essl/traffic";
-import { deviceReply } from "@/lib/essl/reply";
+import { deviceReply, machineRoute } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ async function drain(req: Request) {
 }
 
 /** Handshake: the machine says hello on start-up and every few minutes, and asks how to behave. */
-export async function GET(req: Request) {
+async function handshakeReply(req: Request) {
   const q = new URL(req.url).searchParams;
   const sn = q.get("SN");
   if (!sn) return text("ERROR: SN required", 400);
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
 }
 
 /** Uploads. ATTLOG = punches, OPERLOG/USERINFO = user list. Anything else (photos, templates) is acknowledged and dropped. */
-export async function POST(req: Request) {
+async function upload(req: Request) {
   const q = new URL(req.url).searchParams;
   const sn = q.get("SN");
   if (!sn) return text("ERROR: SN required", 400);
@@ -73,3 +73,6 @@ export async function POST(req: Request) {
   logHit(req, "OK (not used)", 0, table);
   return text("OK");
 }
+
+export const GET = machineRoute(handshakeReply);
+export const POST = machineRoute(upload);

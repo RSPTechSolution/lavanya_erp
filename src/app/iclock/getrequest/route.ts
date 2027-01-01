@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/db";
 import { nextCommands } from "@/lib/essl/device";
 import { logHit } from "@/lib/essl/traffic";
-import { deviceReply } from "@/lib/essl/reply";
+import { deviceReply, machineRoute } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
 /** Machines poll this every few seconds. We hand over queued commands, or "OK" for nothing to do. */
-export async function GET(req: Request) {
+async function poll(req: Request) {
   const q = new URL(req.url).searchParams;
   const sn = q.get("SN");
   if (!sn) return deviceReply("OK");
@@ -17,3 +17,5 @@ export async function GET(req: Request) {
   if (reply !== "OK" || info) logHit(req, reply);
   return deviceReply(reply);
 }
+
+export const GET = machineRoute(poll);
