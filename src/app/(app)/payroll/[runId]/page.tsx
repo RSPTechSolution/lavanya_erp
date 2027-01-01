@@ -1,4 +1,6 @@
 import { Submit } from "@/components/Submit";
+import { SlipsBar } from "./SlipsBar";
+import { SelectAll } from "@/components/bulk/SelectAll";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -110,10 +112,13 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <section className="panel">
         <div className="panel-h"><h2>{t("run.salarySheet")}</h2><span className="m">{draft ? t("run.editableNote") : t("run.readOnly")}</span></div>
         {slips.length === 0 ? <div className="empty"><b>{t("run.noPayslips")}</b>{t("run.addSalaries")}</div> : (
+          <>
+          {!draft && <SlipsBar runId={run.id} />}
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>{t("emps.code")}</th><th>{t("att.employee")}</th><th className="r">{t("slip.paidDaysLabel")}</th><th className="r">{t("slip.gross")}</th><th className="r">OT</th><th className="r">PF</th><th className="r">ESI</th><th className="r">LWF</th><th className="r">{t("run.loan")}</th><th className="r">{t("slip.advance")}</th><th className="r">{t("slip.other")}</th><th className="r">{t("slip.netPay")}</th><th></th></tr></thead>
+            <thead><tr>{!draft && <th className="pick-cell"><SelectAll form="bulk-slips" /></th>}<th>{t("emps.code")}</th><th>{t("att.employee")}</th><th className="r">{t("slip.paidDaysLabel")}</th><th className="r">{t("slip.gross")}</th><th className="r">OT</th><th className="r">PF</th><th className="r">ESI</th><th className="r">LWF</th><th className="r">{t("run.loan")}</th><th className="r">{t("slip.advance")}</th><th className="r">{t("slip.other")}</th><th className="r">{t("slip.netPay")}</th><th></th></tr></thead>
             <tbody>{slips.map((p) => (
               <tr key={p.id}>
+                {!draft && <td className="pick-cell"><input type="checkbox" className="pick" name="ids" value={p.employeeId} form="bulk-slips" aria-label={t("emps.selectRow", { name: p.employee.name })} /></td>}
                 <td><span className="code">{p.employee.empCode}</span></td>
                 <td>{p.employee.name}{p.warnings.includes("MISSED_PUNCH") && <span className="chip o" style={{ marginLeft: 6 }}>{t("common.status.MP")}</span>}</td>
                 <td className="t r">{p.paidDays} / {p.daysInMonth}</td><td className="t r">{inr(p.gross)}</td><td className="t r">{p.otPay ? inr(p.otPay) : "—"}</td>
@@ -145,8 +150,9 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                 </td>
               </tr>
             ))}</tbody>
-            <tfoot><tr><td></td><td>{t("run.total")}</td><td></td><td className="t r">{inr(sum("gross"))}</td><td className="t r">{inr(sum("otPay"))}</td><td className="t r">{inr(sum("pfEmployee"))}</td><td className="t r">{inr(sum("esiEmployee"))}</td><td className="t r">{inr(sum("lwfEmployee"))}</td><td className="t r">{inr(sum("loanDeduction"))}</td><td className="t r">{inr(sum("advanceDeduction"))}</td><td className="t r">{inr(sum("otherDeduction"))}</td><td className="t r">{inr(sum("netPay"))}</td><td></td></tr></tfoot>
+            <tfoot><tr>{!draft && <td></td>}<td></td><td>{t("run.total")}</td><td></td><td className="t r">{inr(sum("gross"))}</td><td className="t r">{inr(sum("otPay"))}</td><td className="t r">{inr(sum("pfEmployee"))}</td><td className="t r">{inr(sum("esiEmployee"))}</td><td className="t r">{inr(sum("lwfEmployee"))}</td><td className="t r">{inr(sum("loanDeduction"))}</td><td className="t r">{inr(sum("advanceDeduction"))}</td><td className="t r">{inr(sum("otherDeduction"))}</td><td className="t r">{inr(sum("netPay"))}</td><td></td></tr></tfoot>
           </table></div>
+          </>
         )}
       </section>
       <section className="panel">

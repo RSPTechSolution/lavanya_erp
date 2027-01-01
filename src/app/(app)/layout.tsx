@@ -9,6 +9,7 @@ import { LogoMark } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
 import { Avatar } from "@/components/Avatar";
 import { RouteProgress } from "@/components/RouteProgress";
+import { Toasts } from "@/components/Toasts";
 import { logout } from "../login/actions";
 import { LangSwitch } from "@/components/LangSwitch";
 import { getT } from "@/i18n/server";
@@ -43,6 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="app">
       <RouteProgress />
+      <Toasts />
       <aside className="rail">
         <Link href="/" className="brand"><LogoMark /><div><b>lavanya</b><small>INTERNATIONAL</small></div></Link>
         <Nav main={main} monthEnd={monthEnd} admin={admin} titles={{ monthEnd: t("nav.monthEnd"), admin: t("nav.admin"), nav: t("nav.main") }} />

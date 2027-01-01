@@ -23,7 +23,6 @@ export const attendance = {
   "att.outFor": { en: "Out time for {name}", hi: "{name} के जाने का समय", pa: "{name} ਦੇ ਜਾਣ ਦਾ ਸਮਾਂ" },
   "att.statusFor": { en: "Status for {name}", hi: "{name} की स्थिति", pa: "{name} ਦੀ ਸਥਿਤੀ" },
   "att.noteFor": { en: "Note for {name}", hi: "{name} के लिए नोट", pa: "{name} ਲਈ ਨੋਟ" },
-  "att.byHand": { en: "set by hand", hi: "हाथ से बदला", pa: "ਹੱਥ ਨਾਲ ਬਦਲਿਆ" },
   "att.fromPunches": { en: "From punches", hi: "पंच से", pa: "ਪੰਚ ਤੋਂ" },
   "att.note": { en: "Note", hi: "नोट", pa: "ਨੋਟ" },
   "att.saved": { en: "Saved", hi: "सहेजा", pa: "ਸੰਭਾਲਿਆ" },
@@ -80,4 +79,8 @@ export const attendance = {
   "att.pdfSkipped": { en: "Skipped {count} not in HR table: {list}", hi: "HR तालिका में न होने से {count} छोड़े गए: {list}", pa: "HR ਟੇਬਲ ਵਿੱਚ ਨਾ ਹੋਣ ਕਰਕੇ {count} ਛੱਡੇ ਗਏ: {list}" },
   "att.adminExcelTitle": { en: "Admin In/Out Sheet (Excel)", hi: "एडमिन आने-जाने की शीट (Excel)", pa: "ਐਡਮਿਨ ਆਉਣ-ਜਾਣ ਦੀ ਸ਼ੀਟ (Excel)" },
   "att.adminScope": { en: "Admin main tables", hi: "एडमिन मुख्य तालिकाएँ", pa: "ਐਡਮਿਨ ਮੁੱਖ ਟੇਬਲ" },
+  "att.savedFor": { en: "Saved · {name}", hi: "सहेजा · {name}", pa: "ਸੰਭਾਲਿਆ · {name}" },
+  "att.tabAbsent": { en: "Absent", hi: "गैरहाज़िर", pa: "ਗੈਰਹਾਜ਼ਰ" },
+  "att.tabLate": { en: "Late", hi: "देर से", pa: "ਦੇਰ ਨਾਲ" },
+  "att.tabLeave": { en: "On leave", hi: "छुट्टी पर", pa: "ਛੁੱਟੀ 'ਤੇ" },
 } satisfies Record<string, Phrase>;

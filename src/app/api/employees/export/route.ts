@@ -4,17 +4,21 @@ import { employeeScope } from "@/lib/access";
 import { buildEmployeeWorkbook } from "@/lib/excel/employees";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) return new Response("Sign in first", { status: 401 });
+  // ?ids=1,2,3 keeps only those people (the list's bulk bar); without it, everyone.
+  const ids = (new URL(req.url).searchParams.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const only = ids.length ? { id: { in: ids } } : {};
   const list =
     user.role === "HR"
       ? await prisma.hrEmployee.findMany({
+          where: only,
           orderBy: { empCode: "asc" },
           include: { shift: true, salaries: { orderBy: newestSalaryFirst, take: 1 } },
         })
       : await prisma.employee.findMany({
-          where: employeeScope(user),
+          where: { ...employeeScope(user), ...only },
           orderBy: { empCode: "asc" },
           include: { shift: true, salaries: { orderBy: newestSalaryFirst, take: 1 } },
         });

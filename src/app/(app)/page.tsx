@@ -1,4 +1,5 @@
 import { Submit } from "@/components/Submit";
+import { onLeaveToday } from "@/lib/leave/today";
 import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -71,7 +72,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const now = new Date();
   const today = ymd(now);
 
-  const wm = await workingMonth(now, isHr);
+  const [wm, leaveToday] = await Promise.all([workingMonth(now, isHr), onLeaveToday(user, today)]);
   const mStart = new Date(wm.year, wm.month - 1, 1);
   const mEnd = new Date(wm.year, wm.month, 0);
   const mFrom = ymd(mStart), mTo = ymd(mEnd);
@@ -299,7 +300,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Link>
         <Link className="card kpi" href="/loans">
           <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#d0566a" strokeWidth="1.8"><path d="M4 7h16v10H4zM12 10v4" /></svg></i>{t("dash.loans")}</small>
-          <b className="n">{inr(loanTotal)}</b>
+          <b className="n"><CountUp to={Math.round(loanTotal)} format="inr" /></b>
           <em>{loanPeople === 1 ? t("dash.oneEmployee") : t("dash.nEmployees", { n: loanPeople })}{loanEmi ? ` · ${t("dash.dueMonth", { amount: inr(loanEmi) })}` : ""}</em>
           {loanSpark && <svg className="spark" viewBox="0 0 110 42" aria-hidden="true"><path className="draw" stroke="#d0566a" d={loanSpark} pathLength={1} style={{ ["--len" as string]: 1, ["--d" as string]: ".7s" }} /></svg>}
         </Link>
@@ -333,6 +334,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           ))}
         </div>
         <div className="card mini"><GateFeed initial={feed} /></div>
+        <div className="card mini leave-today">
+          <h4>{t("dash.onLeave")} <span>{leaveToday.length === 1 ? t("dash.onLeaveOne") : t("dash.onLeaveN", { n: leaveToday.length })}</span></h4>
+          {leaveToday.length === 0 ? <div className="lt-none"><span className="lt-ok" aria-hidden>✓</span>{t("dash.onLeaveNone")}</div> : (
+            <ul className="lt-list">
+              {leaveToday.slice(0, 8).map((p, i) => (
+                <li key={p.id} style={{ ["--i" as string]: i }}><span className="chip leave-code">{p.half ? "½ " : ""}{p.leaveCode ?? "L"}</span><span className="lt-name">{p.name}</span><span className="code">{p.code}</span></li>
+              ))}
+            </ul>
+          )}
+          <div className="lt-foot">
+            {leaveToday.length > 8 && <span className="muted">{t("dash.onLeaveMore", { n: leaveToday.length - 8 })}</span>}
+            <Link className="row-link" href={`/attendance?date=${today}&tab=leave`}>{t("dash.onLeaveOpen")} →</Link>
+          </div>
+        </div>
         <div className="card mini">
           <h4>{t("dash.nextFiling")} <span>EPFO + ESIC · {mName}</span></h4>
           <div className="due">

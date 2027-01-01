@@ -1,5 +1,6 @@
 "use client";
 import { keepValues } from "@/components/keepForm";
+import { BusyButton } from "@/components/Submit";
 import { useActionState } from "react";
 import { createUser } from "./actions";
 import { useT } from "@/i18n/client";
@@ -16,7 +17,7 @@ export function UserForm() {
       <div className="field"><label htmlFor="u-pass">{t("users.startingPassword")}</label><input className="input" id="u-pass" name="password" type="text" minLength={8} required /></div>
       <div className="field"><label htmlFor="u-role">{t("users.role")}</label>
         <select className="select" id="u-role" name="role" defaultValue="HR"><option value="HR">{t("users.roleHr")}</option><option value="ADMIN">{t("users.roleAdmin")}</option></select></div>
-      <button className="btn p" disabled={pending} aria-busy={pending} style={{ justifyContent: "center" }}>{pending ? t("users.adding") : t("users.add")}</button>
+      <BusyButton className="btn p" pending={pending} style={{ justifyContent: "center" }}>{pending ? t("users.adding") : t("users.add")}</BusyButton>
     </form>
   );
 }

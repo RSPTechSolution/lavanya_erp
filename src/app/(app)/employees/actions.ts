@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { getEmployeeForUser, getHrEmployeeForUser, employeeScope } from "@/lib/access";
+import { getEmployeeForUser, getHrEmployeeForUser, employeeScope, scopeIds } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { generateHrEmployees } from "@/lib/hr/generate";
 import { employeeSchema, salarySchema } from "@/lib/validation/employee";
@@ -14,6 +14,8 @@ import { monthIn } from "@/i18n";
 import { nameFieldsFor, fillMissingNames, type NameFields } from "@/lib/names/fill";
 import { removeEmployee, removeEmployees } from "@/lib/employees/remove";
 import { addAdjustment } from "@/lib/leave/balance";
+import { bulkSetActive, bulkSetDepartment, bulkAssignShift } from "@/lib/employees/bulk";
+import { ymd } from "@/lib/format";
 
 const NAME_KEYS = ["nameHi", "namePa", "fatherNameHi", "fatherNamePa"] as const;
 /** The Hindi and Punjabi names to save: the form's where it has them, else what is stored; the app fills the gaps. */
@@ -212,4 +214,31 @@ export async function adjustLeaveAction(_: FormState, form: FormData): Promise<F
   revalidatePath(`/employees/${person.id}`);
   revalidatePath("/attendance");
   return { ok: t("leave.adjusted", { days: days > 0 ? `+${days}` : String(days), code: type.code, year }) };
+}
+
+/** The bulk bar's other actions: active, inactive, department or shift for the ticked people. */
+export async function bulkEmployeesAction(form: FormData) {
+  const user = await requireUser();
+  const hr = user.role === "HR";
+  const side = hr ? "HR" : "ADMIN";
+  const op = String(form.get("op") ?? "");
+  const ids = await scopeIds(user, form.getAll("ids").map(Number));
+  let n = 0;
+  let v = "";
+  if (op === "active" || op === "inactive") n = await bulkSetActive(side, ids, op === "active");
+  else if (op === "department") {
+    v = String(form.get("department") ?? "").trim();
+    if (!v) redirect("/employees");
+    n = await bulkSetDepartment(side, ids, v);
+  } else if (op === "shift") {
+    const shift = await prisma.shift.findUnique({ where: { id: Number(form.get("shiftId")) } });
+    if (!shift) redirect("/employees");
+    v = shift.name;
+    n = await bulkAssignShift(side, ids, shift.id, ymd(new Date()));
+  } else redirect("/employees");
+  await audit(user.id, hr ? "HrEmployee" : "Employee", 0, "UPDATE", { bulk: op, value: v, ids });
+  revalidatePath("/employees");
+  revalidatePath("/attendance");
+  revalidatePath("/");
+  redirect(`/employees?bulk=${op}&n=${n}${v ? `&v=${encodeURIComponent(v)}` : ""}`);
 }
