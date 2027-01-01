@@ -1,6 +1,6 @@
 import { handshake, registerDevice } from "@/lib/essl/device";
 import { logHit } from "@/lib/essl/traffic";
-import { deviceReply } from "@/lib/essl/reply";
+import { deviceReply, machineRoute } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
@@ -13,4 +13,5 @@ async function options(req: Request) {
   logHit(req, reply);
   return deviceReply(reply);
 }
-export { options as GET, options as POST };
+const reply = machineRoute(options);
+export { reply as GET, reply as POST };

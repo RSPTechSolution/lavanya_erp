@@ -1,5 +1,5 @@
 import { logHit } from "@/lib/essl/traffic";
-import { deviceReply } from "@/lib/essl/reply";
+import { deviceReply, machineRoute } from "@/lib/essl/reply";
 
 export const dynamic = "force-dynamic";
 
@@ -9,4 +9,5 @@ async function other(req: Request) {
   logHit(req, "OK (not used)");
   return deviceReply("OK");
 }
-export { other as GET, other as POST };
+const reply = machineRoute(other);
+export { reply as GET, reply as POST };
