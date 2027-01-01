@@ -3,26 +3,28 @@ import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
-import { Icon } from "@/components/Icon";
 import { generateEmployeesAction, fillMissingNamesAction } from "./actions";
 import { DeleteEmployee } from "./DeleteEmployee";
 import { SelectAll, BulkDeleteBar } from "./BulkDelete";
 import { loadTermsFor, personIn } from "@/lib/names/display";
 import { getT } from "@/i18n/server";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
+import { ListView } from "@/components/list/ListView";
+import type { ListRow } from "@/lib/ui/list";
 
 export default async function EmployeesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; show?: string; named?: string; deleted?: string; code?: string; removed?: string; kept?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
+  searchParams: Promise<{ q?: string; dept?: string; page?: string; per?: string; show?: string; named?: string; deleted?: string; code?: string; removed?: string; kept?: string; generated?: string; skipped?: string; eligible?: string; loans?: string; closed?: string; check?: string }>;
 }) {
   const user = await requireUser();
   const { lang, t } = await getT();
-  const { q = "", show = "active", named, deleted, code, removed, kept, generated, skipped, eligible, loans, closed, check } = await searchParams;
+  const { q = "", dept, page, per, show = "active", named, deleted, code, removed, kept, generated, skipped, eligible, loans, closed, check } = await searchParams;
   const isHr = user.role === "HR";
 
   const statusFilter = show === "active" ? { active: true } : show === "left" ? { active: false } : {};
-  const searchFilter = q ? { OR: [{ name: { contains: q } }, { empCode: { contains: q } }, { department: { contains: q } }] } : {};
+  // Search happens in the list on screen; an old ?q= link opens with that search typed in.
+  const searchFilter = {};
 
   const [loaded, counts] = isHr
     ? await Promise.all([
@@ -47,6 +49,13 @@ export default async function EmployeesPage({
   const employees = loaded.map((e) => personIn(lang, e, terms));
   const active = counts.find((c) => c.active)?._count ?? 0;
   const left = counts.find((c) => !c.active)?._count ?? 0;
+  const englishOf = new Map(loaded.map((e) => [e.id, e]));
+  const list: ListRow[] = employees.map((e) => ({
+    id: e.id,
+    text: [e.empCode, e.name, englishOf.get(e.id)?.name ?? "", e.department ?? "", englishOf.get(e.id)?.department ?? "", e.designation ?? ""].join(" ").toLowerCase(),
+    dept: e.department ?? "",
+    tags: [],
+  }));
   const missing = employees.filter((e) => e.pfApplicable && !e.uan).length;
   const genCount = generated !== undefined ? Number(generated) : null;
   const skipCount = skipped !== undefined ? Number(skipped) : 0;
@@ -93,26 +102,18 @@ export default async function EmployeesPage({
       {isHr && genCount !== null && check && <div className="notice warn">{t("emps.loansCheck", { codes: check })} <Link className="row-link" href="/loans">{t("nav.loans")}</Link></div>}
       <section className="panel">
         <div className="panel-h">
-          <form className="toolbar" style={{ flex: 1 }}>
-            <div style={{ position: "relative", width: 300 }}>
-              <span style={{ position: "absolute", left: 11, top: 10, color: "var(--s4)" }}><Icon name="search" size={16} /></span>
-              <input className="input" name="q" defaultValue={q} placeholder={t("emps.search")} style={{ paddingLeft: 34 }} />
-              <input type="hidden" name="show" value={show} />
-            </div>
-            <div className="seg">
-              <Link className={show === "active" ? "on" : ""} href={`?show=active&q=${encodeURIComponent(q)}`}>{t("emps.active")} {active}</Link>
-              <Link className={show === "left" ? "on" : ""} href={`?show=left&q=${encodeURIComponent(q)}`}>{t("emps.left")} {left}</Link>
-              <Link className={show === "all" ? "on" : ""} href={`?show=all&q=${encodeURIComponent(q)}`}>{t("emps.all")}</Link>
-            </div>
-          </form>
+          <div className="seg">
+            <Link className={show === "active" ? "on" : ""} href="?show=active">{t("emps.active")} {active}</Link>
+            <Link className={show === "left" ? "on" : ""} href="?show=left">{t("emps.left")} {left}</Link>
+            <Link className={show === "all" ? "on" : ""} href="?show=all">{t("emps.all")}</Link>
+          </div>
+          <span className="sp" style={{ flex: 1 }} />
           {missing > 0 && <span className="chip o">{t("emps.missingUan", { n: missing })}</span>}
         </div>
         {employees.length === 0 ? (
           <div className="empty">
-            <b>{q ? t("emps.noMatch") : isHr ? t("emps.noneHr") : t("emps.none")}</b>
-            {q ? (
-              t("emps.tryShorter")
-            ) : isHr ? (
+            <b>{isHr ? t("emps.noneHr") : t("emps.none")}</b>
+            {isHr ? (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 6 }}>
                 <span>{t("emps.generateHint")}</span>
                 <form action={generateEmployeesAction}><Submit className="btn p">{t("emps.generate")}</Submit></form>
@@ -124,6 +125,7 @@ export default async function EmployeesPage({
         ) : (
           <>
           <BulkDeleteBar hr={isHr} />
+          <ListView id="employees" rows={list} initial={{ q: q || undefined, dept, page: Number(page) || undefined, per: Number(per) || undefined }}>
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th className="pick-cell"><SelectAll /></th><th>{t("emps.code")}</th><th>{t("emps.name")}</th><th>{t("emp.department")}</th><th>{t("profile.designation")}</th><th>UAN</th><th>ESI IP</th><th className="r">{t("emps.grossMonth")}</th><th>PF/ESI</th><th className="r"><span className="sr-only">{t("emp.delete")}</span></th></tr></thead>
             <tbody>
@@ -131,7 +133,7 @@ export default async function EmployeesPage({
                 const s = e.salaries[0];
                 const gross = s ? s.basic + s.da + s.hra + s.conveyance + s.otherAllowance : 0;
                 return (
-                  <tr key={e.id}>
+                  <tr key={e.id} data-row={e.id}>
                     <td className="pick-cell"><input type="checkbox" className="pick" name="ids" value={e.id} form="bulk-del" aria-label={t("emps.selectRow", { name: e.name })} /></td>
                     <td><span className="code">{e.empCode}</span></td>
                     <td><Link className="row-link" href={`/employees/${e.id}`}>{e.name}</Link>{!e.active && <span className="chip g" style={{ marginLeft: 8 }}>{t("emps.left")}</span>}</td>
@@ -146,6 +148,7 @@ export default async function EmployeesPage({
               })}
             </tbody>
           </table></div>
+          </ListView>
           </>
         )}
       </section>

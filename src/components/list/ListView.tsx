@@ -68,6 +68,7 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [rows, s.q, s.tab]);
   const pg = pageOf(shown.length, s.page, s.per);
+  const matching = useMemo(() => new Set(shown.map((r) => r.id)), [shown]);
   const onPage = useMemo(() => new Set(shown.slice(pg.from, pg.to).map((r) => r.id)), [shown, pg.from, pg.to]);
 
   // Hide what is filtered out or on another page; number the visible rows for the rise-in stagger.
@@ -75,7 +76,9 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
     const trs = box.current?.querySelectorAll<HTMLTableRowElement>("tr[data-row]") ?? [];
     let i = 0;
     for (const tr of trs) {
-      const on = onPage.has(Number(tr.dataset.row));
+      const id = Number(tr.dataset.row);
+      tr.toggleAttribute("data-match", matching.has(id));
+      const on = onPage.has(id);
       tr.hidden = !on;
       if (on) tr.style.setProperty("--i", String(Math.min(i++, 20)));
     }

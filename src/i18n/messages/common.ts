@@ -35,4 +35,5 @@ export const common = {
   "list.prev": { en: "Previous page", hi: "पिछला पेज", pa: "ਪਿਛਲਾ ਪੰਨਾ" },
   "list.next": { en: "Next page", hi: "अगला पेज", pa: "ਅਗਲਾ ਪੰਨਾ" },
   "list.page": { en: "Page {n}", hi: "पेज {n}", pa: "ਪੰਨਾ {n}" },
+  "list.selectAllMatching": { en: "Select all {n} that match", hi: "मिलते हुए सभी {n} चुनें", pa: "ਮਿਲਦੇ ਸਾਰੇ {n} ਚੁਣੋ" },
 } satisfies Record<string, Phrase>;
