@@ -708,3 +708,59 @@ a.kpi:hover { border-color: #ffffff26; transform: translateY(-2px); }
 .run-find { padding: 0 20px 12px; }
 .tbl tr.row-found > td { animation: rowFound 2.2s ease-out; }
 @keyframes rowFound { 0%, 35% { background: #ff7a2e33; } 100% { background: transparent; } }
+
+/* password box with a show / hide eye (components/PasswordInput.tsx) */
+.pw { position: relative; display: block; }
+.pw-input { padding-right: 42px; }
+.pw-eye { position: absolute; right: 4px; top: 50%; translate: 0 -50%; width: 34px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--s4); cursor: pointer; transition: color .2s, background .2s, transform .15s var(--ease); }
+.pw-eye:hover { color: var(--char); background: #ffffff0d; }
+.pw-eye:active { transform: scale(.88); }
+.pw-eye.on { color: var(--or); }
+.pw-eye .pw-slash { stroke-dasharray: 23; stroke-dashoffset: 23; transition: stroke-dashoffset .25s var(--ease); }
+.pw-eye.on .pw-slash { stroke-dashoffset: 0; }
+.pw-caps { position: absolute; right: 0; top: calc(100% + 5px); font-size: 11.5px; font-weight: 600; color: var(--amber-d); animation: popIn .2s var(--ease); }
+
+/* login: living art on the left, a glass card on the right */
+.login-art { isolation: isolate; }
+.la-glow { position: absolute; z-index: -1; border-radius: 50%; filter: blur(70px); pointer-events: none; animation: laFloat 18s ease-in-out infinite alternate; }
+.la-glow.a { width: 520px; height: 420px; left: -120px; top: -80px; background: radial-gradient(closest-side, #e8641e66, transparent); }
+.la-glow.b { width: 560px; height: 460px; right: -200px; bottom: -160px; background: radial-gradient(closest-side, #7d9c7755, transparent); animation-duration: 24s; animation-direction: alternate-reverse; }
+@keyframes laFloat { to { transform: translate(80px, 60px) scale(1.15); } }
+.la-brand { position: relative; display: flex; gap: 14px; align-items: center; animation: laUp .7s var(--ease) both; }
+.la-brand b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.la-brand small { font-size: 12px; color: var(--s5); letter-spacing: .06em; }
+.la-hero { position: relative; max-width: 420px; }
+.la-hero h2 { margin: 26px 0 0; font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; animation: laUp .7s .12s var(--ease) both; }
+.la-hero p { color: var(--s5); margin: 10px 0 0; font-size: 15px; animation: laUp .7s .2s var(--ease) both; }
+@keyframes laUp { from { opacity: 0; transform: translateY(16px); } }
+.la-ring { position: relative; width: 132px; height: 132px; display: grid; place-items: center; animation: laUp .8s var(--ease) both; }
+.la-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.la-ring circle { fill: none; stroke: url(#la-g); stroke-linecap: round; transform-origin: 100px 100px; }
+.la-ring .r1 { stroke-width: 2.5; stroke-dasharray: 120 460; animation: spin 7s linear infinite; }
+.la-ring .r2 { stroke-width: 2; stroke-dasharray: 60 180; opacity: .7; animation: spin 5s linear infinite reverse; }
+.la-ring .r3 { stroke-width: 1.5; stroke-dasharray: 3 10; opacity: .5; animation: spin 14s linear infinite; }
+.la-ring span { position: relative; width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center; background: #ffffff0a; border: 1px solid #ffffff1a; backdrop-filter: blur(8px); box-shadow: 0 0 40px -8px #e8641e88; animation: heat 3s ease-in-out infinite; }
+.la-s1 { stop-color: #ff9a4d; } .la-s2 { stop-color: #e8641e; } .la-s3 { stop-color: #8fd14f; }
+.la-feats { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.la-feats li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: #ffffff08; border: 1px solid #ffffff14; backdrop-filter: blur(10px); font-size: 14px; color: var(--char); animation: laUp .6s var(--ease) both; animation-delay: calc(.35s + var(--i) * .12s); transition: transform .25s var(--ease), border-color .25s, background .25s; }
+.la-feats li:hover { transform: translateX(6px); border-color: #ff7a2e55; background: #ff7a2e12; }
+.la-feats i { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--or); background: #ff7a2e1f; }
+.la-sparks { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.la-sparks i { position: absolute; bottom: -10px; left: calc(8% + var(--i) * 10.5%); width: 4px; height: 4px; border-radius: 50%; background: #ffd08a; box-shadow: 0 0 8px #ff9a4d; opacity: 0; animation: laSpark 7s linear infinite; animation-delay: calc(var(--i) * -.8s); }
+@keyframes laSpark { 0% { opacity: 0; transform: translateY(0); } 10% { opacity: .9; } 80% { opacity: .5; } 100% { opacity: 0; transform: translateY(-90vh) translateX(30px); } }
+.login-form { position: relative; }
+.login-form form.login-card { max-width: 400px; padding: 34px 32px 30px; border-radius: 24px; background: linear-gradient(180deg, #ffffff0c, #ffffff05); border: 1px solid #ffffff17; box-shadow: 0 40px 80px -40px #000, inset 0 1px 0 #ffffff14; backdrop-filter: blur(16px); gap: 18px; animation: laCard .7s .1s var(--ease) both; }
+@keyframes laCard { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+.login-card h1 { margin: 0; font-size: 28px; letter-spacing: -.03em; }
+.login-card p { margin: 6px 0 0; }
+.lc-logo { width: 56px; height: 56px; border-radius: 17px; display: grid; place-items: center; background: #ffffff0a; border: 1px solid #ffffff1a; box-shadow: 0 0 30px -10px #e8641e99; }
+.lc-in { position: relative; display: block; }
+.lc-in > svg { position: absolute; left: 13px; top: 50%; translate: 0 -50%; z-index: 1; color: var(--s4); pointer-events: none; transition: color .2s; }
+.lc-in:focus-within > svg { color: var(--or); }
+.lc-in .input { height: 46px; padding-left: 40px; font-size: 14.5px; border-radius: 12px; }
+.lc-err { animation: shake .4s; }
+.lc-go { height: 48px; justify-content: center; font-size: 15px; border-radius: 13px; margin-top: 4px; }
+.lc-go svg { transition: transform .25s var(--ease); }
+.lc-go:hover svg { transform: translateX(4px); }
+@media (max-width: 800px) { .login-form form.login-card { padding: 26px 22px; } }
+

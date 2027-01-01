@@ -3,6 +3,13 @@ import type { Phrase } from "../langs";
 export const auth = {
   "auth.tagline": { en: "Payroll, attendance and PF/ESI in one place.", hi: "वेतन, हाज़िरी और PF/ESI एक ही जगह।", pa: "ਤਨਖਾਹ, ਹਾਜ਼ਰੀ ਅਤੇ PF/ESI ਇੱਕੋ ਥਾਂ।" },
   "auth.motto": { en: "The art of upsurging tools…", hi: "औज़ार बनाने की कला…", pa: "ਔਜ਼ਾਰ ਬਣਾਉਣ ਦੀ ਕਲਾ…" },
+  "auth.welcome": { en: "Welcome back", hi: "फिर से स्वागत है", pa: "ਮੁੜ ਜੀ ਆਇਆਂ ਨੂੰ" },
+  "auth.feat1": { en: "Punches straight from the eSSL machine", hi: "हाज़िरी सीधे eSSL मशीन से", pa: "ਹਾਜ਼ਰੀ ਸਿੱਧੀ eSSL ਮਸ਼ੀਨ ਤੋਂ" },
+  "auth.feat2": { en: "Salary, PF and ESI worked out for you", hi: "वेतन, PF और ESI अपने आप", pa: "ਤਨਖਾਹ, PF ਅਤੇ ESI ਆਪਣੇ ਆਪ" },
+  "auth.feat3": { en: "Slips and registers in Hindi, Punjabi and English", hi: "पर्चियां और रजिस्टर हिंदी, पंजाबी और अंग्रेज़ी में", pa: "ਪਰਚੀਆਂ ਅਤੇ ਰਜਿਸਟਰ ਹਿੰਦੀ, ਪੰਜਾਬੀ ਅਤੇ ਅੰਗਰੇਜ਼ੀ ਵਿੱਚ" },
+  "auth.showPassword": { en: "Show password", hi: "पासवर्ड दिखाएं", pa: "ਪਾਸਵਰਡ ਦਿਖਾਓ" },
+  "auth.hidePassword": { en: "Hide password", hi: "पासवर्ड छिपाएं", pa: "ਪਾਸਵਰਡ ਲੁਕਾਓ" },
+  "auth.capsOn": { en: "Caps Lock is on", hi: "Caps Lock चालू है", pa: "Caps Lock ਚਾਲੂ ਹੈ" },
   "auth.signIn": { en: "Sign in", hi: "लॉग इन", pa: "ਲੌਗ ਇਨ" },
   "auth.signingIn": { en: "Signing in…", hi: "लॉग इन हो रहा है…", pa: "ਲੌਗ ਇਨ ਹੋ ਰਿਹਾ ਹੈ…" },
   "auth.useAccount": { en: "Use the account your admin gave you.", hi: "एडमिन का दिया हुआ अकाउंट इस्तेमाल करें।", pa: "ਐਡਮਿਨ ਦਾ ਦਿੱਤਾ ਅਕਾਊਂਟ ਵਰਤੋ।" },
