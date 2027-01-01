@@ -205,6 +205,16 @@ a.row-link { color: var(--orange2); text-decoration: none; font-weight: 600; }
 .chip.g { background: #ffffff0d; color: var(--s5); }
 .chip.r { background: var(--red-l); color: var(--red); }
 .chip.dk { background: #ffffff17; color: #fff; }
+.chip.leave-code { background: #8fd14f1f; color: var(--leaf); letter-spacing: .03em; }
+.row-acts { display: flex; gap: 8px; align-items: center; }
+.sheet-dlg { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, var(--card2), var(--card)); color: var(--char); box-shadow: 0 30px 60px -20px #000; }
+.sheet-dlg::backdrop { background: #05080699; backdrop-filter: blur(2px); }
+.dlg-form { display: flex; flex-direction: column; gap: 14px; padding: 22px; }
+.dlg-form h3 { margin: 0; font-size: 17px; }
+.dlg-form p { margin: -6px 0 0; font-size: 12.5px; line-height: 1.45; }
+.dlg-form .field > span { font-size: 12.5px; font-weight: 600; color: var(--s5); }
+.dlg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 /* ---------- temper bar (month-end stages) ---------- */
 .temper { padding: 18px 22px; display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: center; }
