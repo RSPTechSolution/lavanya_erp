@@ -1,3 +1,4 @@
+import { DateField } from "@/components/DateField";
 import { Submit } from "@/components/Submit";
 import Link from "@/components/Link";
 import { prisma } from "@/lib/db";
@@ -33,7 +34,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         <div><h1>{t("nav.payroll")}</h1><div className="sub">{t("pay.sub")}</div></div>
         <span className="sp" />
         <form action={runMonth} className="toolbar">
-          <input className="input" type="month" name="month" defaultValue={defMonth} required style={{ width: 170 }} aria-label={t("pay.month")} />
+          <DateField kind="month" name="month" defaultValue={defMonth} required style={{ width: 170 }} aria-label={t("pay.month")} />
           <Submit className="btn p">{t("pay.run")}</Submit>
         </form>
       </div>

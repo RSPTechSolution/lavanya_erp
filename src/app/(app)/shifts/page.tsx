@@ -1,3 +1,4 @@
+import { DateField } from "@/components/DateField";
 import { Submit } from "@/components/Submit";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -87,7 +88,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
         <div className="panel-h"><h2>{t("shift.holidays")}</h2><span className="m">{t("shift.holidaysNote")}</span></div>
         <div className="panel-b">
           <form action={addHoliday} className="toolbar" style={{ marginBottom: 12 }}>
-            <input className="input" type="date" name="date" required style={{ width: 170 }} aria-label={t("shift.holidayDate")} />
+            <DateField name="date" required style={{ width: 170 }} aria-label={t("shift.holidayDate")} />
             <input className="input" name="name" placeholder={t("shift.holidayExample")} required style={{ width: 280 }} aria-label={t("shift.holidayName")} />
             <Submit className="btn p">{t("shift.addHoliday")}</Submit>
           </form>

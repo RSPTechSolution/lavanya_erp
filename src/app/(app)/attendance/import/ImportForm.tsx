@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 import Link from "@/components/Link";
 import { BusyButton } from "@/components/Submit";
 import { useActionState, useState } from "react";
@@ -67,7 +68,7 @@ export default function ImportForm({ month: initial }: { month: string }) {
             <h3 style={{ margin: "0 0 4px" }}>{t("att.getSheet")}</h3>
             <p className="muted" style={{ margin: "0 0 12px" }}>{t("att.getSheetHint")}</p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
-              <div className="field"><label htmlFor="month">{t("pay.month")}</label><input className="input" id="month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
+              <div className="field"><label htmlFor="month">{t("pay.month")}</label><DateField kind="month" id="month" value={month} onChange={setMonth} /></div>
               {month && <a className="btn" href={`/api/attendance/sheet?month=${month}`}>{t("att.download")}</a>}
               {month && <a className="btn" href={`/api/attendance/sheet?month=${month}&sample=1`}>{t("att.downloadSample")}</a>}
             </div>

@@ -136,3 +136,11 @@ html[data-theme="aurora"] .rail .stripes i { animation: drift 5s linear infinite
 /* tables: the row under the pointer gets a glowing edge */
 html[data-theme="aurora"] .tbl tbody tr:hover { box-shadow: inset 3px 0 0 #ff6fa3; }
 html[data-theme="aurora"] .lv-chip:hover, html[data-theme="aurora"] .lv-pg:hover:not(:disabled) { transform: translateY(-1px); }
+
+/* the date picker in Aurora: glass, gradient selection, glowing today */
+html[data-theme="aurora"] .df-pop { background: #14151df2; backdrop-filter: blur(18px); border-color: #ff8c5033; box-shadow: 0 30px 70px -24px #000, 0 0 40px -18px #ff3d7f88; }
+html[data-theme="aurora"] .df-day.sel, html[data-theme="aurora"] .df-mon.sel { background: var(--aur); box-shadow: 0 8px 20px -8px #ff3d7fcc; }
+html[data-theme="aurora"] .df-day.today { box-shadow: inset 0 0 0 1.5px #ff6fa3, 0 0 12px -4px #ff3d7f; }
+html[data-theme="aurora"] .df-mon.today { border-color: #ff6fa3; }
+html[data-theme="aurora"] .df-trigger.open { border-color: #ff6fa3; box-shadow: 0 0 0 3px #ff3d7f2e; }
+html[data-theme="aurora"] .df-title { font-family: var(--font-sora), var(--font-onest), var(--font-deva), var(--font-guru), sans-serif; }

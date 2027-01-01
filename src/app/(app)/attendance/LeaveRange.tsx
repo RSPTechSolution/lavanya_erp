@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 import { useActionState, useEffect, useRef } from "react";
 import { markLeaveRangeAction } from "./actions";
 import { Submit } from "@/components/Submit";
@@ -40,8 +41,8 @@ export function LeaveRange({ employeeId, name, date, options, disabled, compact 
             </select>
           </label>
           <div className="dlg-row">
-            <label className="field"><span>{t("leave.from")}</span><input className="input" type="date" name="from" defaultValue={date} required /></label>
-            <label className="field"><span>{t("leave.to")}</span><input className="input" type="date" name="to" defaultValue={date} required /></label>
+            <label className="field"><span>{t("leave.from")}</span><DateField name="from" defaultValue={date} required /></label>
+            <label className="field"><span>{t("leave.to")}</span><DateField name="to" defaultValue={date} required /></label>
           </div>
           <label className="field"><span>{t("leave.remark")}</span><input className="input" name="remarks" maxLength={120} /></label>
           {s?.error && <div className="notice err" role="alert">{s.error}</div>}

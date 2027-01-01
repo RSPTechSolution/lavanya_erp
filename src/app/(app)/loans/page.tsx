@@ -1,3 +1,4 @@
+import { DateField } from "@/components/DateField";
 import { Submit } from "@/components/Submit";
 import { revalidatePath } from "next/cache";
 import Link from "@/components/Link";
@@ -107,7 +108,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
             <div className="field"><label htmlFor="l-type">{t("emp.type")}</label><select className="select" id="l-type" name="type"><option value="LOAN">{t("loan.typeLoan")}</option><option value="ADVANCE">{t("loan.typeAdvance")}</option></select></div>
             <div className="field"><label htmlFor="l-amt">{t("loan.amount")}</label><input className="input" id="l-amt" name="amount" type="number" min={1} required /></div>
             <div className="field"><label htmlFor="l-emi">{t("loan.emi")}</label><input className="input" id="l-emi" name="emi" type="number" min={0} placeholder={t("loan.emiHint")} /></div>
-            <div className="field"><label htmlFor="l-start">{t("loan.firstMonth")}</label><input className="input" id="l-start" name="startMonth" type="month" defaultValue={thisMonth} required /></div>
+            <div className="field"><label htmlFor="l-start">{t("loan.firstMonth")}</label><DateField kind="month" id="l-start" name="startMonth" defaultValue={thisMonth} required /></div>
             <div className="field"><label htmlFor="l-rem">{t("att.note")}</label><input className="input" id="l-rem" name="remarks" /></div>
             <Submit className="btn p" style={{ justifyContent: "center" }}>{t("common.save")}</Submit>
           </form>

@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 import { keepValues } from "@/components/keepForm";
 import { BusyButton } from "@/components/Submit";
 import { useActionState } from "react";
@@ -21,7 +22,7 @@ export function SalaryForm({ employeeId, current }: { employeeId: number; curren
       {s?.error && <div className="notice err" style={{ marginBottom: 12 }}>{s.error}</div>}
       {s?.ok && <div className="notice" style={{ marginBottom: 12 }}>{s.ok}</div>}
       <div className="form-grid">
-        <div className="field"><label htmlFor="s-eff">{t("sal.appliesFrom")}</label><input className="input" id="s-eff" name="effectiveFrom" type="date" defaultValue={firstOfMonth} required /></div>
+        <div className="field"><label htmlFor="s-eff">{t("sal.appliesFrom")}</label><DateField id="s-eff" name="effectiveFrom" defaultValue={firstOfMonth} required /></div>
         {f("basic", t("sal.basic"))}
         {f("da", t("sal.da"))}
         {f("hra", t("sal.hra"))}
