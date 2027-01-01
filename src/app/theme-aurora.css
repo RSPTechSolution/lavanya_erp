@@ -1,0 +1,84 @@
+/* Aurora Forge — the second look. Every rule here is scoped to html[data-theme="aurora"],
+   so with the classic theme (Forge Night) this file does nothing at all. */
+
+html[data-theme="aurora"] {
+  --bg: #0a0b10;
+  --card: #14151d;
+  --card2: #191a24;
+  --line: #ffffff12;
+  --shell: #08090d;
+  --orange: #ff6a2b;
+  --or: #ff7a3d;
+  --orange2: #ff9a62;
+  --orange-l: #ff7a3d22;
+  --char: #ecedf2;
+  --s3: #3a3c4c;
+  --s4: #8d90a6;
+  --s5: #a9acbd;
+  --shadow: 0 1px 0 #ffffff0d inset, 0 22px 44px -26px #000;
+  --aur: linear-gradient(135deg, #ff7a1a, #ff3d7f 55%, #8b5cf6);
+}
+html[data-theme="aurora"] body { background: var(--bg); }
+html[data-theme="aurora"] ::selection { background: #ff3d7f66; }
+
+/* the slow aurora glow behind everything */
+html[data-theme="aurora"] body::before,
+html[data-theme="aurora"] body::after { content: ""; position: fixed; z-index: -1; pointer-events: none; border-radius: 50%; filter: blur(70px); opacity: .55; animation: auroraDrift 22s ease-in-out infinite alternate; }
+html[data-theme="aurora"] body::before { top: -30vh; left: 12vw; width: 50vw; height: 55vh; background: radial-gradient(closest-side, #ff7a1a99, transparent); }
+html[data-theme="aurora"] body::after { top: -25vh; right: -10vw; width: 55vw; height: 60vh; background: radial-gradient(closest-side, #8b5cf68c, #ff3d7f40 60%, transparent); animation-duration: 28s; animation-direction: alternate-reverse; }
+@keyframes auroraDrift { to { transform: translate(6vw, 4vh) scale(1.15); } }
+
+/* glass sidebar */
+html[data-theme="aurora"] .rail { background: #0a0b108c; backdrop-filter: blur(16px); }
+html[data-theme="aurora"] .rail .stripes .o { background-image: linear-gradient(90deg, #ff7a1a, #ff3d7f, #8b5cf6, #ff7a1a); }
+html[data-theme="aurora"] .rail .stripes .s { background-image: linear-gradient(90deg, #4c2f9e, #8b5cf6, #4c2f9e); opacity: .55; }
+html[data-theme="aurora"] .nav a.on { background: linear-gradient(90deg, #ff7a1a33, #ff3d7f12); box-shadow: inset 0 0 0 1px #ff8c5055; }
+html[data-theme="aurora"] .nav a.on svg { color: #ffb27a; }
+html[data-theme="aurora"] .nav a[data-going] { background: linear-gradient(90deg, #ff7a1a55, #ff3d7f22); }
+html[data-theme="aurora"] .nav em, html[data-theme="aurora"] .lang-switch button.on { background: var(--aur); }
+html[data-theme="aurora"] .avatar { background: linear-gradient(135deg, #ff7a1a, #8b5cf6); }
+
+/* buttons and selected things wear the gradient */
+html[data-theme="aurora"] .btn.p { background: var(--aur); border-color: #ff8c5066; box-shadow: 0 10px 28px -10px #ff3d7fa6, 0 1px 0 #ffffff40 inset; }
+html[data-theme="aurora"] .btn.p:hover { filter: brightness(1.1); }
+html[data-theme="aurora"] .btn.dark { background: #08090d; }
+html[data-theme="aurora"] .lv-pg.on { background: var(--aur); box-shadow: 0 6px 18px -8px #ff3d7fcc; }
+html[data-theme="aurora"] .lv-pill { background: linear-gradient(135deg, #ff7a1a40, #ff3d7f33); box-shadow: inset 0 0 0 1px #ff8c5066; }
+html[data-theme="aurora"] .seg .on .lv-n { background: #ff3d7f44; }
+html[data-theme="aurora"] .tabs a.on { border-color: #ff6fa3; }
+html[data-theme="aurora"] .lv-chip.on { background: #ff3d7f1f; border-color: #ff6fa377; color: #ffd0e0; }
+html[data-theme="aurora"] .input, html[data-theme="aurora"] .select, html[data-theme="aurora"] .textarea { background: #08090d80; }
+html[data-theme="aurora"] .input:focus, html[data-theme="aurora"] .select:focus, html[data-theme="aurora"] .textarea:focus { box-shadow: 0 0 0 3px #ff3d7f2e; }
+html[data-theme="aurora"] .pick, html[data-theme="aurora"] .check input { accent-color: #ff3d7f; }
+
+/* cards: quiet glass, a soft glow when pointed at */
+html[data-theme="aurora"] .card, html[data-theme="aurora"] .panel, html[data-theme="aurora"] .temper, html[data-theme="aurora"] .st { background: linear-gradient(180deg, #1b1c27, #14151d); }
+html[data-theme="aurora"] .card.mini:hover, html[data-theme="aurora"] a.kpi:hover, html[data-theme="aurora"] a.st:hover { border-color: #ff8c5066; box-shadow: 0 0 0 1px #ff8c5022, 0 18px 40px -20px #ff3d7f66; }
+html[data-theme="aurora"] .stg.hot { background: linear-gradient(90deg, #ff7a1a, #ff3d7f, #8b5cf6, #ff7a1a); background-size: 200% 100%; }
+
+/* tables */
+html[data-theme="aurora"] .tbl tbody tr:hover { background: #ffffff07; }
+html[data-theme="aurora"] .tbl tbody tr:has(.pick:checked) { background: #ff3d7f14; }
+html[data-theme="aurora"] .bulk-bar.multi { background: linear-gradient(90deg, #ff7a1a29, #ff3d7f1c, #8b5cf626); }
+html[data-theme="aurora"] .bulk-bar.multi.on { border-color: #ff8c5066; }
+html[data-theme="aurora"] .bb-pop-box { background: #191a24f5; }
+html[data-theme="aurora"] .tip { background: #0a0b10ee; }
+
+/* dashboard */
+html[data-theme="aurora"] .hello h1 { background: linear-gradient(90deg, #fff 35%, #ffb27a, #ff6fa3, #b69cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-theme="aurora"] .hello p { color: #c9cbd8; }
+html[data-theme="aurora"] .dash-hero .bands .b { background: #8b5cf6; }
+html[data-theme="aurora"] .dash-hero .bands .c { background: #ff3d7f; }
+
+/* toasts, loading and the login page */
+html[data-theme="aurora"] .toast { background: #14151dee; }
+html[data-theme="aurora"] .route-bar i { background: linear-gradient(90deg, #ff7a1a, #ff3d7f 60%, #b69cff); box-shadow: 0 0 12px #ff3d7fcc; }
+html[data-theme="aurora"] .route-veil { background: #0a0b10a6; }
+html[data-theme="aurora"] .forge-load { background: radial-gradient(closest-side, #191a24f2, #14151de6 70%, #14151d00); }
+html[data-theme="aurora"] .login-art { background: #08090d; }
+html[data-theme="aurora"] .login-art .band1 { background-image: linear-gradient(90deg, #ff7a1a, #ff3d7f, #8b5cf6, #ff7a1a); }
+html[data-theme="aurora"] .login-art .band2 { background: #4c2f9e; }
+
+/* type: Sora for headings and big figures, JetBrains Mono for codes */
+html[data-theme="aurora"] :is(.ph-head h1, .hello h1, .panel-h h2, .panel-h h3, .ch h3, .mini h4, .temper h2, .brand b, .st b, .kpi b, .big, .gauge .mid b, .due .k b, .dlg-form h3) { font-family: var(--font-sora), var(--font-onest), var(--font-deva), var(--font-guru), sans-serif; letter-spacing: -.025em; }
+html[data-theme="aurora"] .code { font-family: var(--font-jbm), ui-monospace, monospace; }

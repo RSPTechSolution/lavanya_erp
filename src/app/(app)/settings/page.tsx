@@ -10,6 +10,7 @@ import { weekdayNames, type MsgKey } from "@/i18n";
 import { redirect } from "next/navigation";
 import { Fragment } from "react";
 import { termRows, saveTerms, type TermRow } from "@/lib/names/terms";
+import { setTheme, toTheme, THEMES } from "@/lib/theme";
 
 // Hints that are only numbers stay as they are; the rest are phrase keys.
 const FIELDS: { key: string; label: MsgKey; hint?: MsgKey | `${number} = ${string}`; type?: string }[] = [
@@ -49,6 +50,14 @@ async function save(form: FormData) {
   revalidatePath("/settings");
 }
 
+/** Theme: each card is its own submit button, so switching (or going back) is one click. */
+async function saveTheme(form: FormData) {
+  "use server";
+  const me = await requireAdmin();
+  await setTheme(me.id, String(form.get("ui.theme") ?? ""));
+  revalidatePath("/", "layout");
+}
+
 /** The Hindi and Punjabi boxes of the departments and designations list. */
 async function saveWords(form: FormData) {
   "use server";
@@ -76,6 +85,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <>
       <div className="ph-head"><div><h1>{t("nav.settings")}</h1><div className="sub">{t("set.sub")}</div></div>
         <a className="btn" href="/api/wording" title={t("set.wordingHint")}>{t("set.wording")}</a></div>
+      <section className="panel" id="theme">
+        <div className="panel-h"><h2>{t("set.theme")}</h2><span className="m">{t("set.themeHint")}</span></div>
+        <form action={saveTheme} className="panel-b theme-picks">
+          {THEMES.map((th) => {
+            const on = toTheme(s["ui.theme"]) === th;
+            return (
+              <button key={th} type="submit" name="ui.theme" value={th} className={`theme-pick tp-${th}${on ? " on" : ""}`} aria-pressed={on}>
+                <span className="tp-swatch" aria-hidden="true"><i /><i /><i /></span>
+                <span className="tp-text"><b>{t(th === "forge" ? "set.themeForge" : "set.themeAurora")}</b><small>{t(th === "forge" ? "set.themeForgeSub" : "set.themeAuroraSub")}</small></span>
+                {on && <span className="chip tp-on">{t("set.themeOn")}</span>}
+              </button>
+            );
+          })}
+        </form>
+      </section>
       <section className="panel">
         <form action={save} className="panel-b" style={{ paddingTop: 18 }}>
           <div className="form-grid">
