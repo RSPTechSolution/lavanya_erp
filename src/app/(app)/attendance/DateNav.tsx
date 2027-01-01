@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 import Link from "@/components/Link";
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -32,16 +33,7 @@ export function DateNav({ date }: { date: string }) {
   return (
     <>
       <Link className="btn" href={href(addDays(date, -1))} aria-label={t("common.previousDay")} onClick={cancel}>←</Link>
-      <input
-        key={date}
-        className="input"
-        type="date"
-        defaultValue={date}
-        style={{ width: 160 }}
-        aria-label={t("common.date")}
-        onChange={(e) => go(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") go(e.currentTarget.value, true); }}
-      />
+      <DateField key={date} value={date} onChange={(v) => go(v, true)} style={{ width: 160 }} aria-label={t("common.date")} />
       <Link className="btn" href={href(addDays(date, 1))} aria-label={t("common.nextDay")} onClick={cancel}>→</Link>
     </>
   );

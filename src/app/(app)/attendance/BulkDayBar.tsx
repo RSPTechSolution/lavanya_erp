@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { bulkDayAction } from "./actions";
 import { Submit } from "@/components/Submit";
@@ -61,8 +62,8 @@ export function BulkDayBar({ date, locked, types }: { date: string; locked: bool
               <label className="field"><span>{t("leave.type")}</span>
                 <select className="select" name="leaveTypeId" defaultValue={types[0].id}>{types.map((o) => <option key={o.id} value={o.id}>{o.code} · {o.name}</option>)}</select>
               </label>
-              <label className="field"><span>{t("leave.from")}</span><input className="input" type="date" name="from" defaultValue={date} required /></label>
-              <label className="field"><span>{t("leave.to")}</span><input className="input" type="date" name="to" defaultValue={date} required /></label>
+              <label className="field"><span>{t("leave.from")}</span><DateField name="from" defaultValue={date} required /></label>
+              <label className="field"><span>{t("leave.to")}</span><DateField name="to" defaultValue={date} required /></label>
               <Submit className="btn sm p" name="op" value="range">{t("leave.mark")}</Submit>
             </div>
           )}

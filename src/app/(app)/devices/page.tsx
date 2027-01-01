@@ -1,3 +1,4 @@
+import { DateField } from "@/components/DateField";
 import { Submit } from "@/components/Submit";
 import os from "node:os";
 import Link from "@/components/Link";
@@ -231,7 +232,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
                 <form action={pullPunches} style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <input type="hidden" name="id" value={d.id} />
                   <span className="muted" style={{ fontSize: 13 }}>{t("dev.sendAgain")}</span>
-                  <input className="input sm" type="date" name="from" defaultValue={ymd(monthAgo)} style={{ width: 150 }} aria-label={t("dev.fromDate")} />
+                  <DateField className="input sm" name="from" defaultValue={ymd(monthAgo)} style={{ width: 150 }} aria-label={t("dev.fromDate")} />
                   <Submit className="btn sm">{t("dev.ask")}</Submit>
                 </form>
                 <form action={fetchUsers}><input type="hidden" name="id" value={d.id} /><Submit className="btn sm">{t("dev.getUsers")}</Submit></form>

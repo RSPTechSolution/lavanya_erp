@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 import { keepValues } from "@/components/keepForm";
 import { BusyButton } from "@/components/Submit";
 import { useActionState } from "react";
@@ -15,7 +16,9 @@ function F({ name, label, e, s, type = "text", cls = "", lang }: { name: string;
   return (
     <div className={`field ${cls}`}>
       <label htmlFor={`f-${name}`}>{label}</label>
-      <input className="input" id={`f-${name}`} name={name} type={type} defaultValue={v} aria-invalid={!!err} lang={lang} />
+      {type === "date"
+        ? <DateField id={`f-${name}`} name={name} defaultValue={v} aria-invalid={!!err} clearable />
+        : <input className="input" id={`f-${name}`} name={name} type={type} defaultValue={v} aria-invalid={!!err} lang={lang} />}
       {err && <span className="err">{err}</span>}
     </div>
   );

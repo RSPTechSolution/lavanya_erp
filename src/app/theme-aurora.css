@@ -1,0 +1,146 @@
+/* Aurora Forge — the second look. Every rule here is scoped to html[data-theme="aurora"],
+   so with the classic theme (Forge Night) this file does nothing at all. */
+
+html[data-theme="aurora"] {
+  --bg: #0a0b10;
+  --card: #14151d;
+  --card2: #191a24;
+  --line: #ffffff12;
+  --shell: #08090d;
+  --orange: #ff6a2b;
+  --or: #ff7a3d;
+  --orange2: #ff9a62;
+  --orange-l: #ff7a3d22;
+  --char: #ecedf2;
+  --s3: #3a3c4c;
+  --s4: #8d90a6;
+  --s5: #a9acbd;
+  --shadow: 0 1px 0 #ffffff0d inset, 0 22px 44px -26px #000;
+  --aur: linear-gradient(135deg, #ff7a1a, #ff3d7f 55%, #8b5cf6);
+}
+html[data-theme="aurora"] body { background: var(--bg); }
+html[data-theme="aurora"] ::selection { background: #ff3d7f66; }
+
+/* the slow aurora glow behind everything */
+html[data-theme="aurora"] body::before,
+html[data-theme="aurora"] body::after { content: ""; position: fixed; z-index: -1; pointer-events: none; border-radius: 50%; filter: blur(70px); opacity: .55; animation: auroraDrift 22s ease-in-out infinite alternate; }
+html[data-theme="aurora"] body::before { top: -30vh; left: 12vw; width: 50vw; height: 55vh; background: radial-gradient(closest-side, #ff7a1a99, transparent); }
+html[data-theme="aurora"] body::after { top: -25vh; right: -10vw; width: 55vw; height: 60vh; background: radial-gradient(closest-side, #8b5cf68c, #ff3d7f40 60%, transparent); animation-duration: 28s; animation-direction: alternate-reverse; }
+@keyframes auroraDrift { to { transform: translate(6vw, 4vh) scale(1.15); } }
+
+/* glass sidebar */
+html[data-theme="aurora"] .rail { background: #0a0b108c; backdrop-filter: blur(16px); }
+html[data-theme="aurora"] .rail .stripes .o { background-image: linear-gradient(90deg, #ff7a1a, #ff3d7f, #8b5cf6, #ff7a1a); }
+html[data-theme="aurora"] .rail .stripes .s { background-image: linear-gradient(90deg, #4c2f9e, #8b5cf6, #4c2f9e); opacity: .55; }
+html[data-theme="aurora"] .nav a.on { background: linear-gradient(90deg, #ff7a1a33, #ff3d7f12); box-shadow: inset 0 0 0 1px #ff8c5055; }
+html[data-theme="aurora"] .nav a.on svg { color: #ffb27a; }
+html[data-theme="aurora"] .nav a[data-going] { background: linear-gradient(90deg, #ff7a1a55, #ff3d7f22); }
+html[data-theme="aurora"] .nav em, html[data-theme="aurora"] .lang-switch button.on { background: var(--aur); }
+html[data-theme="aurora"] .avatar { background: linear-gradient(135deg, #ff7a1a, #8b5cf6); }
+
+/* buttons and selected things wear the gradient */
+html[data-theme="aurora"] .btn.p { background: var(--aur); border-color: #ff8c5066; box-shadow: 0 10px 28px -10px #ff3d7fa6, 0 1px 0 #ffffff40 inset; }
+html[data-theme="aurora"] .btn.p:hover { filter: brightness(1.1); }
+html[data-theme="aurora"] .btn.dark { background: #08090d; }
+html[data-theme="aurora"] .lv-pg.on { background: var(--aur); box-shadow: 0 6px 18px -8px #ff3d7fcc; }
+html[data-theme="aurora"] .lv-pill { background: linear-gradient(135deg, #ff7a1a40, #ff3d7f33); box-shadow: inset 0 0 0 1px #ff8c5066; }
+html[data-theme="aurora"] .seg .on .lv-n { background: #ff3d7f44; }
+html[data-theme="aurora"] .tabs a.on { border-color: #ff6fa3; }
+html[data-theme="aurora"] .lv-chip.on { background: #ff3d7f1f; border-color: #ff6fa377; color: #ffd0e0; }
+html[data-theme="aurora"] .input, html[data-theme="aurora"] .select, html[data-theme="aurora"] .textarea { background: #08090d80; }
+html[data-theme="aurora"] .input:focus, html[data-theme="aurora"] .select:focus, html[data-theme="aurora"] .textarea:focus { box-shadow: 0 0 0 3px #ff3d7f2e; }
+html[data-theme="aurora"] .pick, html[data-theme="aurora"] .check input { accent-color: #ff3d7f; }
+
+/* cards: quiet glass, a soft glow when pointed at */
+html[data-theme="aurora"] .card, html[data-theme="aurora"] .panel, html[data-theme="aurora"] .temper, html[data-theme="aurora"] .st { background: linear-gradient(180deg, #1b1c27, #14151d); }
+html[data-theme="aurora"] .card.mini:hover, html[data-theme="aurora"] a.kpi:hover, html[data-theme="aurora"] a.st:hover { border-color: #ff8c5066; box-shadow: 0 0 0 1px #ff8c5022, 0 18px 40px -20px #ff3d7f66; }
+html[data-theme="aurora"] .stg.hot { background: linear-gradient(90deg, #ff7a1a, #ff3d7f, #8b5cf6, #ff7a1a); background-size: 200% 100%; }
+
+/* tables */
+html[data-theme="aurora"] .tbl tbody tr:hover { background: #ffffff07; }
+html[data-theme="aurora"] .tbl tbody tr:has(.pick:checked) { background: #ff3d7f14; }
+html[data-theme="aurora"] .bulk-bar.multi { background: linear-gradient(90deg, #ff7a1a29, #ff3d7f1c, #8b5cf626); }
+html[data-theme="aurora"] .bulk-bar.multi.on { border-color: #ff8c5066; }
+html[data-theme="aurora"] .bb-pop-box { background: #191a24f5; }
+html[data-theme="aurora"] .tip { background: #0a0b10ee; }
+
+/* dashboard */
+html[data-theme="aurora"] .hello h1 { background: linear-gradient(90deg, #fff 35%, #ffb27a, #ff6fa3, #b69cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-theme="aurora"] .hello p { color: #c9cbd8; }
+html[data-theme="aurora"] .dash-hero .bands .b { background: #8b5cf6; }
+html[data-theme="aurora"] .dash-hero .bands .c { background: #ff3d7f; }
+
+/* toasts, loading and the login page */
+html[data-theme="aurora"] .toast { background: #14151dee; }
+html[data-theme="aurora"] .route-bar i { background: linear-gradient(90deg, #ff7a1a, #ff3d7f 60%, #b69cff); box-shadow: 0 0 12px #ff3d7fcc; }
+html[data-theme="aurora"] .route-veil { background: #0a0b10a6; }
+html[data-theme="aurora"] .forge-load { background: radial-gradient(closest-side, #191a24f2, #14151de6 70%, #14151d00); }
+html[data-theme="aurora"] .login-art { background: #08090d; }
+html[data-theme="aurora"] .login-art .band1 { background-image: linear-gradient(90deg, #ff7a1a, #ff3d7f, #8b5cf6, #ff7a1a); }
+html[data-theme="aurora"] .login-art .band2 { background: #4c2f9e; }
+
+/* type: Sora for headings and big figures, JetBrains Mono for codes */
+html[data-theme="aurora"] :is(.ph-head h1, .hello h1, .panel-h h2, .panel-h h3, .ch h3, .mini h4, .temper h2, .brand b, .st b, .kpi b, .big, .gauge .mid b, .due .k b, .dlg-form h3) { font-family: var(--font-sora), var(--font-onest), var(--font-deva), var(--font-guru), sans-serif; letter-spacing: -.025em; }
+html[data-theme="aurora"] .code { font-family: var(--font-jbm), ui-monospace, monospace; }
+
+/* ---------- motion ---------- */
+/* a stronger, livelier glow, with a third light drifting low on the left */
+html[data-theme="aurora"] body::before, html[data-theme="aurora"] body::after { opacity: .8; animation-duration: 16s; }
+html[data-theme="aurora"] body::after { animation-duration: 21s; }
+html[data-theme="aurora"] .app::before { content: ""; position: fixed; z-index: -1; pointer-events: none; left: -12vw; bottom: -30vh; width: 45vw; height: 55vh; border-radius: 50%; background: radial-gradient(closest-side, #ff3d7f59, transparent); filter: blur(80px); animation: auroraLow 19s ease-in-out infinite alternate; }
+@keyframes auroraLow { to { transform: translate(18vw, -10vh) scale(1.2); } }
+
+/* pages come in: each block rises out of a soft blur, one after the other */
+html[data-theme="aurora"] .main > * { animation: auroraIn .55s var(--ease) both; }
+html[data-theme="aurora"] .main > :nth-child(2) { animation-delay: .06s; }
+html[data-theme="aurora"] .main > :nth-child(3) { animation-delay: .12s; }
+html[data-theme="aurora"] .main > :nth-child(4) { animation-delay: .18s; }
+html[data-theme="aurora"] .main > :nth-child(n+5) { animation-delay: .24s; }
+html[data-theme="aurora"] :is(.kpis, .dash-bot, .stats, .dash-row) > * { animation: auroraIn .6s var(--ease) both; }
+html[data-theme="aurora"] :is(.kpis, .dash-bot, .stats, .dash-row) > :nth-child(2) { animation-delay: .08s; }
+html[data-theme="aurora"] :is(.kpis, .dash-bot, .stats, .dash-row) > :nth-child(3) { animation-delay: .16s; }
+html[data-theme="aurora"] :is(.kpis, .dash-bot, .stats, .dash-row) > :nth-child(4) { animation-delay: .24s; }
+@keyframes auroraIn { from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(6px); } }
+
+/* a light that runs round the edge: always on the dashboard hero, on hover for KPI cards */
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+html[data-theme="aurora"] :is(.dash-hero, a.kpi:hover, .theme-pick.on, .bulk-bar.multi.on)::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 1.5px; background: conic-gradient(from var(--ang), transparent 0 55%, #ff7a1a, #ff3d7f, #8b5cf6, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: angSpin 5s linear infinite; }
+html[data-theme="aurora"] :is(a.kpi, .theme-pick) { position: relative; }
+@keyframes angSpin { to { --ang: 360deg; } }
+
+/* headings shimmer */
+html[data-theme="aurora"] .hello h1 { background-size: 220% 100%; animation: shimmer 7s linear infinite; }
+html[data-theme="aurora"] .ph-head h1 { background: linear-gradient(90deg, #fff 30%, #ffc9a3 45%, #ffb0cc 52%, #fff 68%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 9s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+
+/* primary buttons: a sheen sweeps across now and then, and on hover */
+html[data-theme="aurora"] .btn.p { position: relative; overflow: hidden; }
+html[data-theme="aurora"] .btn.p::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, #ffffff66 50%, transparent 65%); transform: translateX(-130%); animation: sheen 6s 1.5s ease-in-out infinite; }
+html[data-theme="aurora"] .btn.p:hover::before { animation: sheenNow .8s ease-out; }
+@keyframes sheen { 0%, 80% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+@keyframes sheenNow { from { transform: translateX(-130%); } to { transform: translateX(130%); } }
+
+/* the light that follows the pointer over cards (set by components/Spotlight.tsx) */
+html[data-theme="aurora"] [data-lit]:is(.card, .panel, .st, .temper) { background-image: radial-gradient(360px circle at var(--mx) var(--my), #ff7a1a1f, #ff3d7f0d 40%, transparent 70%), linear-gradient(180deg, #1b1c27, #14151d); }
+html[data-theme="aurora"] .theme-pick[data-lit] { background-image: radial-gradient(240px circle at var(--mx) var(--my), #ff7a1a26, transparent 70%); }
+
+/* nav: the open page glows, its badge breathes */
+html[data-theme="aurora"] .nav a { position: relative; transition: background .2s, color .2s, transform .2s var(--ease); }
+html[data-theme="aurora"] .nav a:hover { transform: translateX(3px); }
+html[data-theme="aurora"] .nav a.on::before { content: ""; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: linear-gradient(180deg, #ff7a1a, #ff3d7f, #8b5cf6); box-shadow: 0 0 12px #ff3d7f; animation: barGlow 2.4s ease-in-out infinite; }
+@keyframes barGlow { 50% { box-shadow: 0 0 20px 2px #ff3d7f; } }
+html[data-theme="aurora"] .nav em { animation: badgeBreathe 2.2s ease-in-out infinite; }
+@keyframes badgeBreathe { 50% { box-shadow: 0 0 0 4px #ff3d7f33; } }
+html[data-theme="aurora"] .rail .stripes i { animation: drift 5s linear infinite; }
+
+/* tables: the row under the pointer gets a glowing edge */
+html[data-theme="aurora"] .tbl tbody tr:hover { box-shadow: inset 3px 0 0 #ff6fa3; }
+html[data-theme="aurora"] .lv-chip:hover, html[data-theme="aurora"] .lv-pg:hover:not(:disabled) { transform: translateY(-1px); }
+
+/* the date picker in Aurora: glass, gradient selection, glowing today */
+html[data-theme="aurora"] .df-pop { background: #14151df2; backdrop-filter: blur(18px); border-color: #ff8c5033; box-shadow: 0 30px 70px -24px #000, 0 0 40px -18px #ff3d7f88; }
+html[data-theme="aurora"] .df-day.sel, html[data-theme="aurora"] .df-mon.sel { background: var(--aur); box-shadow: 0 8px 20px -8px #ff3d7fcc; }
+html[data-theme="aurora"] .df-day.today { box-shadow: inset 0 0 0 1.5px #ff6fa3, 0 0 12px -4px #ff3d7f; }
+html[data-theme="aurora"] .df-mon.today { border-color: #ff6fa3; }
+html[data-theme="aurora"] .df-trigger.open { border-color: #ff6fa3; box-shadow: 0 0 0 3px #ff3d7f2e; }
+html[data-theme="aurora"] .df-title { font-family: var(--font-sora), var(--font-onest), var(--font-deva), var(--font-guru), sans-serif; }
