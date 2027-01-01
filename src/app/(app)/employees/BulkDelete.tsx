@@ -44,10 +44,13 @@ export function BulkDeleteBar({ hr, shifts, departments }: { hr: boolean; shifts
   const off = n ? 0 : -1;
   const dept = useRef<HTMLInputElement>(null);
   const shift = useRef<HTMLSelectElement>(null);
+  const opField = useRef<HTMLInputElement>(null);
 
   function ask(e: React.FormEvent<HTMLFormElement>) {
     const by = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const op = by?.name === "op" ? by.value : "delete";
+    // React leaves out the name and value of a button that has its own formAction, so the op rides in a hidden field.
+    if (opField.current) opField.current.value = op;
     const msg =
       op === "active" ? t("bulk.confirmActive", { n })
       : op === "inactive" ? t("bulk.confirmInactive", { n })
@@ -59,6 +62,7 @@ export function BulkDeleteBar({ hr, shifts, departments }: { hr: boolean; shifts
 
   return (
     <form id={FORM} action={deleteEmployeesAction} className={`bulk-bar multi${n ? " on" : ""}`} aria-hidden={!n} onSubmit={ask}>
+      <input ref={opField} type="hidden" name="op" defaultValue="" />
       <b role="status" key={n} className="bb-count">{t("emps.selected", { n })}</b>
       {more && <button type="button" className="btn sm ghost" tabIndex={off} onClick={() => { for (const b of matchingBoxesOf(FORM)) b.checked = true; announceTicks(); }}>{t("list.selectAllMatching", { n: matching })}</button>}
       <span className="sp" />
