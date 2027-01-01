@@ -1,5 +1,6 @@
 "use client";
 import { keepValues } from "@/components/keepForm";
+import { BusyButton } from "@/components/Submit";
 import { useActionState } from "react";
 import { saveSalaryStructure } from "./actions";
 import { useT } from "@/i18n/client";
@@ -28,7 +29,7 @@ export function SalaryForm({ employeeId, current }: { employeeId: number; curren
         {f("otherAllowance", t("sal.otherAllowance"))}
         {f("otRatePerHour", t("sal.otRate"))}
       </div>
-      <div style={{ marginTop: 16 }}><button className="btn p" disabled={pending} aria-busy={pending}>{pending ? t("common.saving") : t("sal.save")}</button></div>
+      <div style={{ marginTop: 16 }}><BusyButton className="btn p" pending={pending}>{pending ? t("common.saving") : t("sal.save")}</BusyButton></div>
     </form>
   );
 }
