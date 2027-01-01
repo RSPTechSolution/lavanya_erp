@@ -104,7 +104,7 @@ html[data-theme="aurora"] :is(.kpis, .dash-bot, .stats, .dash-row) > :nth-child(
 
 /* border beam: a light runs round the edge of the hero, every KPI and stat card (faster when pointed at) */
 @property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-html[data-theme="aurora"] :is(.dash-hero, .kpi, .st, .theme-pick.on, .bulk-bar.multi.on)::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 1.5px; background: conic-gradient(from var(--ang), transparent 0 55%, #ff7a1a, #ff3d7f, #8b5cf6, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: angSpin 5s linear infinite; }
+html[data-theme="aurora"] :where(.dash-hero, .kpi, .st, .theme-pick.on, .bulk-bar.multi.on)::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 1.5px; background: conic-gradient(from var(--ang), transparent 0 55%, #ff7a1a, #ff3d7f, #8b5cf6, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: angSpin 5s linear infinite; }
 html[data-theme="aurora"] :is(a.kpi, .theme-pick) { position: relative; }
 html[data-theme="aurora"] :is(a.kpi, a.st):hover::before { animation-duration: 1.6s; }
 html[data-theme="aurora"] :is(.kpis, .stats) > :nth-child(4n+2)::before { animation-delay: -1.3s; }
