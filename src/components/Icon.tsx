@@ -11,6 +11,7 @@ const paths: Record<string, string> = {
   users: "M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6",
   device: "M7 3h10v18H7zM10 18h4",
   search: "M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4",
+  trash: "M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5",
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths | string; size?: number }) {

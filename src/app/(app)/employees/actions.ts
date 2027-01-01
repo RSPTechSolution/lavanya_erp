@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { getEmployeeForUser, getHrEmployeeForUser } from "@/lib/access";
+import { getEmployeeForUser, getHrEmployeeForUser, employeeScope } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { generateHrEmployees } from "@/lib/hr/generate";
 import { employeeSchema, salarySchema } from "@/lib/validation/employee";
@@ -12,6 +12,7 @@ import { getT } from "@/i18n/server";
 import { saveSalary, deleteSalary } from "@/lib/payroll/salary";
 import { monthIn } from "@/i18n";
 import { nameFieldsFor, fillMissingNames, type NameFields } from "@/lib/names/fill";
+import { removeEmployee, removeEmployees } from "@/lib/employees/remove";
 
 const NAME_KEYS = ["nameHi", "namePa", "fatherNameHi", "fatherNamePa"] as const;
 /** The Hindi and Punjabi names to save: the form's where it has them, else what is stored; the app fills the gaps. */
@@ -150,4 +151,42 @@ export async function deleteSalaryStructure(_: FormState, form: FormData): Promi
   await audit(user.id, hr ? "HrSalaryStructure" : "SalaryStructure", id, "DELETE", { employeeId });
   revalidatePath(`/employees/${employeeId}`);
   return { ok: t("sal.deleted") };
+}
+
+/** Delete an employee with all their data (Admin), or an HR copy with its HR data (HR); refused for final or locked months. */
+export async function deleteEmployeeAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const { t, lang } = await getT();
+  const id = Number(form.get("employeeId"));
+  const hr = user.role === "HR";
+  if (hr) await getHrEmployeeForUser(user, id);
+  else await getEmployeeForUser(user, id);
+  const r = await removeEmployee(hr ? "HR" : "ADMIN", id);
+  if (!r.ok) return { error: r.reason === "closed" ? t("emp.deleteBlocked", { months: r.months.map((m) => monthIn(lang, Number(m.slice(0, 4)), Number(m.slice(5)))).join(", ") }) : t("emp.deleteGone") };
+  await audit(user.id, hr ? "HrEmployee" : "Employee", id, "DELETE", { empCode: r.empCode, name: r.name });
+  revalidatePath("/employees");
+  revalidatePath("/attendance");
+  revalidatePath("/loans");
+  revalidatePath("/");
+  redirect(`/employees?deleted=${encodeURIComponent(r.name)}&code=${encodeURIComponent(r.empCode)}`);
+}
+
+/** Delete the employees ticked in the list. Those a final or locked month keeps are named on the page. */
+export async function deleteEmployeesAction(form: FormData) {
+  const user = await requireUser();
+  const hr = user.role === "HR";
+  const asked = form.getAll("ids").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  // Only rows this user can see in the list.
+  const ids = hr
+    ? (await prisma.hrEmployee.findMany({ where: { id: { in: asked } }, select: { id: true } })).map((e) => e.id)
+    : (await prisma.employee.findMany({ where: { id: { in: asked }, ...employeeScope(user) }, select: { id: true } })).map((e) => e.id);
+  const r = await removeEmployees(hr ? "HR" : "ADMIN", ids);
+  await audit(user.id, hr ? "HrEmployee" : "Employee", 0, "DELETE", { ids, deleted: r.deleted, kept: r.kept.map((k) => k.empCode) });
+  revalidatePath("/employees");
+  revalidatePath("/attendance");
+  revalidatePath("/loans");
+  revalidatePath("/");
+  const SHOWN = 15; // a long list would make the page address too long
+  const kept = r.kept.slice(0, SHOWN).map((k) => `${k.name} (${k.empCode})`).join(", ") + (r.kept.length > SHOWN ? ` +${r.kept.length - SHOWN}` : "");
+  redirect(`/employees?removed=${r.deleted}${kept ? `&kept=${encodeURIComponent(kept)}` : ""}`);
 }
