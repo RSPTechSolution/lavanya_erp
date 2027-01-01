@@ -23,11 +23,16 @@ describe("saveLeaveTypeAction", () => {
     expect(await prisma.leaveType.findUnique({ where: { code: "ACA" } })).toMatchObject({ quota: 4, carryMax: 2 });
   });
 
-  it("refuses HR, and changes nothing", async () => {
+  it("lets HR add and edit a type too, and audits it under HR", async () => {
     session.user = HR;
     const r = await saveLeaveTypeAction(undefined, form({ code: "ACB", nameEn: "HR Leave", quota: "4", carryMax: "0" }));
-    expect(r?.error).toBeTruthy();
-    expect(await prisma.leaveType.findUnique({ where: { code: "ACB" } })).toBeNull();
+    expect(r).toMatchObject({ ok: expect.any(String) });
+    const t = (await prisma.leaveType.findUnique({ where: { code: "ACB" } }))!;
+    expect(t).toMatchObject({ quota: 4 });
+    const r2 = await saveLeaveTypeAction(undefined, form({ id: String(t.id), code: "ACB", nameEn: "HR Leave", quota: "6", carryMax: "3" }));
+    expect(r2).toMatchObject({ ok: expect.any(String) });
+    expect(await prisma.leaveType.findUnique({ where: { id: t.id } })).toMatchObject({ quota: 6, carryMax: 3 });
+    expect(await prisma.auditLog.findFirst({ where: { entity: "LeaveType", entityId: t.id, action: "UPDATE", userId: HR.id } })).not.toBeNull();
   });
 
   it("says what is wrong with the input", async () => {
@@ -48,10 +53,11 @@ describe("deleteLeaveTypeAction", () => {
     expect(a).not.toBeNull();
   });
 
-  it("refuses HR", async () => {
-    const t = (await prisma.leaveType.findUnique({ where: { code: "CL" } }))!;
+  it("lets HR delete a type too", async () => {
+    await saveLeaveTypeAction(undefined, form({ code: "ACE", nameEn: "HR Doomed", quota: "2", carryMax: "0" }));
+    const t = (await prisma.leaveType.findUnique({ where: { code: "ACE" } }))!;
     session.user = HR;
-    await expect(deleteLeaveTypeAction(form({ id: String(t.id) }))).rejects.toThrow();
-    expect(await prisma.leaveType.findUnique({ where: { id: t.id } })).not.toBeNull();
+    await expect(deleteLeaveTypeAction(form({ id: String(t.id) }))).rejects.toThrow("REDIRECT /leave?deleted=ACE&days=0");
+    expect(await prisma.leaveType.findUnique({ where: { id: t.id } })).toBeNull();
   });
 });
