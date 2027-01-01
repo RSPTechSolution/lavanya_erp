@@ -300,7 +300,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Link>
         <Link className="card kpi" href="/loans">
           <small><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#d0566a" strokeWidth="1.8"><path d="M4 7h16v10H4zM12 10v4" /></svg></i>{t("dash.loans")}</small>
-          <b className="n">{inr(loanTotal)}</b>
+          <b className="n"><CountUp to={Math.round(loanTotal)} format="inr" /></b>
           <em>{loanPeople === 1 ? t("dash.oneEmployee") : t("dash.nEmployees", { n: loanPeople })}{loanEmi ? ` · ${t("dash.dueMonth", { amount: inr(loanEmi) })}` : ""}</em>
           {loanSpark && <svg className="spark" viewBox="0 0 110 42" aria-hidden="true"><path className="draw" stroke="#d0566a" d={loanSpark} pathLength={1} style={{ ["--len" as string]: 1, ["--d" as string]: ".7s" }} /></svg>}
         </Link>

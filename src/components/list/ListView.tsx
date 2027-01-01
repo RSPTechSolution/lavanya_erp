@@ -113,7 +113,7 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
             {pill && <span className="lv-pill" style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} aria-hidden />}
             {tabs.map((x) => (
               <button key={x.key} type="button" role="tab" aria-selected={s.tab === x.key} className={s.tab === x.key ? "on" : ""} onClick={() => update({ tab: x.key })}>
-                {x.label} <span className="lv-n">{tabCount(x.key)}</span>
+                {x.label} <Count n={tabCount(x.key)} />
               </button>
             ))}
           </div>
@@ -123,7 +123,7 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
         <div className="lv-depts" role="group" aria-label={t("list.allDepts")}>
           <button type="button" className={`lv-chip${s.dept === "" ? " on" : ""}`} onClick={() => update({ dept: "" })}>{t("list.allDepts")}</button>
           {depts.map(([d, n]) => (
-            <button key={d} type="button" className={`lv-chip${s.dept === d ? " on" : ""}`} onClick={() => update({ dept: s.dept === d ? "" : d })}>{d} <span className="lv-n">{n}</span></button>
+            <button key={d} type="button" className={`lv-chip${s.dept === d ? " on" : ""}${n === 0 ? " zero" : ""}`} onClick={() => update({ dept: s.dept === d ? "" : d })}>{d} <Count n={n} /></button>
           ))}
         </div>
       )}
@@ -157,6 +157,11 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
       )}
     </>
   );
+}
+
+/** A count that pops when it changes (the key remounts it, which replays the animation). */
+function Count({ n }: { n: number }) {
+  return <span className="lv-n" key={n}>{n}</span>;
 }
 
 /** Page numbers to show: first, last, and two either side of the current; 0 marks a gap. */
