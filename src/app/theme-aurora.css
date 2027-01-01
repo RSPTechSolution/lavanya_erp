@@ -102,10 +102,14 @@ html[data-theme="aurora"] :is(.kpis, .dash-bot, .stats, .dash-row) > :nth-child(
 html[data-theme="aurora"] :is(.kpis, .dash-bot, .stats, .dash-row) > :nth-child(4) { animation-delay: .24s; }
 @keyframes auroraIn { from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(6px); } }
 
-/* a light that runs round the edge: always on the dashboard hero, on hover for KPI cards */
+/* border beam: a light runs round the edge of the hero, every KPI and stat card (faster when pointed at) */
 @property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-html[data-theme="aurora"] :is(.dash-hero, a.kpi:hover, .theme-pick.on, .bulk-bar.multi.on)::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 1.5px; background: conic-gradient(from var(--ang), transparent 0 55%, #ff7a1a, #ff3d7f, #8b5cf6, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: angSpin 5s linear infinite; }
+html[data-theme="aurora"] :is(.dash-hero, .kpi, .st, .theme-pick.on, .bulk-bar.multi.on)::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 1.5px; background: conic-gradient(from var(--ang), transparent 0 55%, #ff7a1a, #ff3d7f, #8b5cf6, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: angSpin 5s linear infinite; }
 html[data-theme="aurora"] :is(a.kpi, .theme-pick) { position: relative; }
+html[data-theme="aurora"] :is(a.kpi, a.st):hover::before { animation-duration: 1.6s; }
+html[data-theme="aurora"] :is(.kpis, .stats) > :nth-child(4n+2)::before { animation-delay: -1.3s; }
+html[data-theme="aurora"] :is(.kpis, .stats) > :nth-child(4n+3)::before { animation-delay: -2.6s; }
+html[data-theme="aurora"] :is(.kpis, .stats) > :nth-child(4n+4)::before { animation-delay: -3.9s; }
 @keyframes angSpin { to { --ang: 360deg; } }
 
 /* headings shimmer */
@@ -164,3 +168,8 @@ html[data-theme="aurora"] .la-hero h2 { background: linear-gradient(90deg, #fff 
 html[data-theme="aurora"] .login-form form.login-card { border-color: #ff8c5026; box-shadow: 0 40px 80px -40px #000, 0 0 60px -30px #ff3d7f66, inset 0 1px 0 #ffffff14; }
 html[data-theme="aurora"] .lc-in:focus-within > svg, html[data-theme="aurora"] .pw-eye.on { color: #ff6fa3; }
 html[data-theme="aurora"] :is(.login-card h1, .la-brand b, .la-hero h2) { font-family: var(--font-sora), var(--font-onest), var(--font-deva), var(--font-guru), sans-serif; }
+
+/* soft press: cards stand up out of the page, and sink in when a clickable one is pressed */
+html[data-theme="aurora"] :is(.card, .panel, .temper, .st, .kpi) { border-color: #ffffff0a; box-shadow: 10px 10px 22px #020203d9, -7px -7px 18px #ffffff09, inset 0 1px 0 #ffffff12; transition: box-shadow .25s var(--ease), transform .25s var(--ease), border-color .2s; }
+html[data-theme="aurora"] :is(a.kpi, a.st, a.card, .card.mini):hover { border-color: #ff8c5040; transform: translateY(-3px); box-shadow: 14px 16px 30px #020203e6, -8px -8px 20px #ffffff0b, inset 0 1px 0 #ffffff17, 0 0 36px -14px #ff3d7f77; }
+html[data-theme="aurora"] :is(a.kpi, a.st, a.card, .card.mini, .theme-pick):active { filter: none; transform: translateY(1px) scale(.985); transition-duration: .08s; box-shadow: inset 7px 7px 16px #020203e6, inset -5px -5px 12px #ffffff0b; }
