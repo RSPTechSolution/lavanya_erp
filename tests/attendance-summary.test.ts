@@ -34,3 +34,13 @@ describe("summarizeMonth", () => {
     expect(s.notEmployed).toBe(25);
   });
 });
+
+describe("a half day with leave", () => {
+  it("counts half present and half paid leave, so the day is paid in full", () => {
+    const s = summarizeMonth({ ...base, days: [
+      { date: "2026-11-03", status: "HD", otMinutes: 0, leaveTypeId: 1 },
+      { date: "2026-11-04", status: "HD", otMinutes: 0, leaveTypeId: null },
+    ] });
+    expect(s).toMatchObject({ halfDays: 1, present: 0.5, paidLeave: 0.5 });
+  });
+});
