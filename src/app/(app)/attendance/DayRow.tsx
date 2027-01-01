@@ -1,16 +1,21 @@
 "use client";
 import { keepValues } from "@/components/keepForm";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveDay } from "./actions";
 import { useT } from "@/i18n/client";
 import type { MsgKey } from "@/i18n";
 import { LeaveRange, type LeaveOption } from "./LeaveRange";
+import { BusyButton } from "@/components/Submit";
+import { toast } from "@/components/Toasts";
+import { Icon } from "@/components/Icon";
 
 const CHIP: Record<string, string> = { P: "chip", A: "chip g", HD: "chip y", L: "chip g", WO: "chip g", H: "chip g", MP: "chip o" };
 const STATUSES = ["P", "HD", "A", "WO", "H"] as const;
 
 export type DayRowData = {
   employeeId: number; empCode: string; name: string; department: string | null;
+  /** The English name and department, so search finds a person in any screen language. */
+  englishName: string; englishDepartment: string | null;
   shift: { name: string; start: string; end: string; night: boolean } | null;
   inTime: string; outTime: string; worked: string; status: string | null; override: boolean; late: number; ot: string; remarks: string;
   /** The leave type on an L or HD day; null = none (or Leave without a type). */
@@ -39,16 +44,33 @@ function chosen(r: DayRowData): string {
   return r.status;
 }
 
-export function DayRow({ r, date, locked, leave }: { r: DayRowData; date: string; locked: boolean; leave: LeaveOption[] }) {
+export function DayRow({ r, date, locked, leave, pick }: { r: DayRowData; date: string; locked: boolean; leave: LeaveOption[]; pick?: React.ReactNode }) {
   const [s, action, pending] = useActionState(saveDay, undefined);
   const { t } = useT();
   const fid = `day-${r.employeeId}`;
+  const row = useRef<HTMLTableRowElement>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState(r.remarks);
+
+  // A save that went through: a toast and a short glow on the row.
+  useEffect(() => {
+    if (!s?.ok) return;
+    toast(t("att.savedFor", { name: r.name }));
+    const tr = row.current;
+    if (!tr) return;
+    tr.classList.remove("just-saved");
+    void tr.offsetWidth;
+    tr.classList.add("just-saved");
+    const id = setTimeout(() => tr.classList.remove("just-saved"), 1200);
+    return () => clearTimeout(id);
+  }, [s, r.name, t]);
+
   return (
-    <tr>
-      <td><span className="code">{r.empCode}</span></td>
-      <td>
-        <b style={{ fontWeight: 600 }}>{r.name}</b>
-        <div className="muted" style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+    <tr ref={row} data-row={r.employeeId} className="day-row">
+      {pick}
+      <td className="dr-who">
+        <div className="dr-name"><span className="code">{r.empCode}</span><b>{r.name}</b></div>
+        <div className="dr-sub">
           {r.department ?? ""}
           {r.shift && r.shift.name !== "General" && (
             <span className={r.shift.night ? "chip shift-night" : "chip"} title={r.shift.night ? t("att.nightShift") : undefined}>
@@ -57,12 +79,15 @@ export function DayRow({ r, date, locked, leave }: { r: DayRowData; date: string
           )}
         </div>
       </td>
-      <td><input form={fid} className="input sm" type="time" name="in" defaultValue={r.inTime} disabled={locked} style={{ width: 124, padding: "0 8px" }} aria-label={t("att.inFor", { name: r.name })} /></td>
-      <td><input form={fid} className="input sm" type="time" name="out" defaultValue={r.outTime} disabled={locked} style={{ width: 124, padding: "0 8px" }} aria-label={t("att.outFor", { name: r.name })} /></td>
-      <td className="t">{r.worked}</td>
-      <td><StatusChip status={r.status} late={r.late} ot={r.ot} leaveCode={r.leaveCode} />{r.override && <span className="muted" style={{ fontSize: 11.5, marginLeft: 6 }}>{t("att.byHand")}</span>}</td>
-      <td>
-        <select form={fid} name="status" className="select" defaultValue={chosen(r)} disabled={locked} style={{ height: 32, width: 124, fontSize: 13, padding: "0 8px" }} aria-label={t("att.statusFor", { name: r.name })}>
+      <td className="dr-times">
+        <input form={fid} className="input sm" type="time" name="in" defaultValue={r.inTime} disabled={locked} aria-label={t("att.inFor", { name: r.name })} />
+        <span aria-hidden>–</span>
+        <input form={fid} className="input sm" type="time" name="out" defaultValue={r.outTime} disabled={locked} aria-label={t("att.outFor", { name: r.name })} />
+      </td>
+      <td className="t dr-worked">{r.worked}</td>
+      <td className="dr-result"><StatusChip status={r.status} late={r.late} ot={r.ot} leaveCode={r.leaveCode} /></td>
+      <td className="dr-status">
+        <select form={fid} name="status" className="select" defaultValue={chosen(r)} disabled={locked} aria-label={t("att.statusFor", { name: r.name })}>
           <option value="AUTO">{t("att.fromPunches")}</option>{STATUSES.map((x) => <option key={x} value={x}>{t(`common.status.${x}`)}</option>)}
           {r.status === "L" && r.leaveTypeId == null && <option value="L">{t("leave.untyped")}</option>}
           {leave.length > 0 && (
@@ -77,16 +102,24 @@ export function DayRow({ r, date, locked, leave }: { r: DayRowData; date: string
           )}
         </select>
       </td>
-      <td>
+      <td className="dr-acts">
         <div className="row-acts">
-        <LeaveRange employeeId={r.employeeId} name={r.name} date={date} options={leave} disabled={locked} />
-        <form id={fid} onSubmit={keepValues(action)} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="hidden" name="employeeId" value={r.employeeId} /><input type="hidden" name="date" value={date} />
-          <input className="input sm" name="remarks" defaultValue={r.remarks} placeholder={t("att.note")} disabled={locked} style={{ width: 96 }} aria-label={t("att.noteFor", { name: r.name })} />
-          <button className="btn sm" disabled={pending || locked} aria-busy={pending}>{pending ? "…" : t("common.save")}</button>
-          {s?.ok && <span className="chip" role="status">{t("att.saved")}</span>}
+          <LeaveRange employeeId={r.employeeId} name={r.name} date={date} options={leave} disabled={locked} compact />
+          <div className="dr-note">
+            <button type="button" className={`btn sm icon-btn${note ? " has-note" : ""}`} disabled={locked} aria-expanded={noteOpen}
+              aria-label={t("att.noteFor", { name: r.name })} title={note || t("att.note")} onClick={() => setNoteOpen((o) => !o)}>
+              <Icon name="note" size={15} />
+            </button>
+            <div className="dr-note-pop" hidden={!noteOpen}>
+              <input form={fid} className="input sm" name="remarks" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("att.note")} disabled={locked}
+                aria-label={t("att.noteFor", { name: r.name })} onKeyDown={(e) => { if (e.key === "Escape") setNoteOpen(false); }} autoFocus={noteOpen} />
+            </div>
+          </div>
+          <form id={fid} onSubmit={(e) => { setNoteOpen(false); keepValues(action)(e); }}>
+            <input type="hidden" name="employeeId" value={r.employeeId} /><input type="hidden" name="date" value={date} />
+            <BusyButton className="btn sm" pending={pending} disabled={locked}>{t("common.save")}</BusyButton>
+          </form>
           {s?.error && <span className="chip r" role="alert">{s.error}</span>}
-        </form>
         </div>
       </td>
     </tr>

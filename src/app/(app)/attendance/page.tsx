@@ -13,13 +13,16 @@ import { loadTermsFor, personIn } from "@/lib/names/display";
 import { listLeaveTypes, leaveName } from "@/lib/leave/types";
 import { loadBalances } from "@/lib/leave/balance";
 import type { LeaveOption } from "./LeaveRange";
+import { ListView } from "@/components/list/ListView";
+import type { ListRow } from "@/lib/ui/list";
 
-export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string }> }) {
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string; q?: string; dept?: string; tab?: string; page?: string; per?: string }> }) {
   const user = await requireUser();
   const { lang, t } = await getT();
   const sp = await searchParams;
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : ymd(new Date());
-  const show = sp.show ?? "all";
+  // Old ?show= links still open the same tab.
+  const tab = sp.tab ?? (sp.show === "attention" || sp.show === "mp" ? sp.show : undefined);
   const isHr = user.role === "HR";
 
   const [employees, byEmp, locked, holiday] = await (async () => {
@@ -46,11 +49,11 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const [types, balances] = await Promise.all([listLeaveTypes(), loadBalances(isHr ? "HR" : "ADMIN", employees.map((e) => e.id), Number(date.slice(0, 4)))]);
   const codeOf = new Map(types.map((x) => [x.id, x.code]));
   const leaveFor = (id: number): LeaveOption[] => types.map((x) => ({ id: x.id, code: x.code, name: leaveName(x, lang), left: balances.get(id)?.get(x.id)?.balance ?? 0 }));
-  let rows: DayRowData[] = employees.map((e) => {
+  const rows: DayRowData[] = employees.map((e) => {
     const d = byEmp.get(e.id);
     const shown = personIn(lang, e, terms);
     return {
-      employeeId: e.id, empCode: e.empCode, name: shown.name, department: shown.department,
+      employeeId: e.id, empCode: e.empCode, name: shown.name, department: shown.department, englishName: e.name, englishDepartment: e.department,
       shift: e.shift ? { name: e.shift.name, start: e.shift.start, end: e.shift.end, night: e.shift.end < e.shift.start } : null,
       inTime: d?.inTime ? fmtTime(d.inTime) : "", outTime: d?.outTime ? fmtTime(d.outTime) : "",
       worked: d ? fmtMinutes(d.workedMinutes) : "—", status: d?.status ?? null, override: d?.manualOverride ?? false,
@@ -58,17 +61,29 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       leaveTypeId: d?.leaveTypeId ?? null, leaveCode: d?.leaveTypeId != null ? (codeOf.get(d.leaveTypeId) ?? null) : null,
     };
   });
-  const count = (f: (r: DayRowData) => boolean) => rows.filter(f).length;
-  const counts = { all: rows.length, attention: count((r) => r.status === "MP" || !r.status || r.status === "A"), mp: count((r) => r.status === "MP"), present: count((r) => r.status === "P" || r.status === "HD") };
-  if (show === "attention") rows = rows.filter((r) => r.status === "MP" || !r.status || r.status === "A");
-  if (show === "mp") rows = rows.filter((r) => r.status === "MP");
+  const attention = (r: DayRowData) => r.status === "MP" || !r.status || r.status === "A";
+  const list: ListRow[] = rows.map((r) => ({
+    id: r.employeeId,
+    text: [r.empCode, r.name, r.englishName, r.department ?? "", r.englishDepartment ?? ""].join(" ").toLowerCase(),
+    dept: r.department ?? "",
+    tags: [
+      attention(r) ? "attention" : "", r.status === "MP" ? "mp" : "", r.status === "A" ? "absent" : "", r.late > 0 ? "late" : "",
+      r.status === "L" || (r.status === "HD" && r.leaveTypeId != null) ? "leave" : "",
+    ].filter(Boolean),
+  }));
+  const present = rows.filter((r) => r.status === "P" || r.status === "HD").length;
+  const mp = rows.filter((r) => r.status === "MP").length;
+  const tabs = [
+    { key: "all", label: t("att.all") }, { key: "attention", label: t("att.needsAttention") }, { key: "mp", label: t("common.status.MP") },
+    { key: "absent", label: t("att.tabAbsent") }, { key: "late", label: t("att.tabLate") }, { key: "leave", label: t("att.tabLeave") },
+  ];
   const nice = longDateIn(lang, new Date(`${date}T00:00:00`));
   return (
     <>
       <div className="ph-head">
         <div><h1>{t("nav.attendance")}</h1><div className="sub">{nice}{holiday ? ` · ${t("att.holidayName", { name: holiday.name })}` : ""}</div></div>
         <span className="sp" />
-        <DateNav date={date} show={show} />
+        <DateNav date={date} />
         <Link className="btn" href={`/attendance/monthly?month=${date.slice(0, 7)}`}>{t("att.monthlyGrid")}</Link>
         <Link className="btn" href="/attendance/exceptions">{t("att.exceptions")}</Link>
         {!isHr && <Link className="btn p" href={`/attendance/import?month=${date.slice(0, 7)}`}>{t("att.import")}</Link>}
@@ -76,20 +91,17 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       {locked && <div className="notice warn">{t("att.locked")}</div>}
       <section className="panel">
         <div className="panel-h">
-          <h2>{t("att.dayRegister")}</h2><span className="m">{t("att.dayHint", { present: counts.present, mp: counts.mp })}</span>
-          <div className="r seg">
-            <Link className={show === "all" ? "on" : ""} href={`?date=${date}&show=all`}>{t("att.all")} {counts.all}</Link>
-            <Link className={show === "attention" ? "on" : ""} href={`?date=${date}&show=attention`}>{t("att.needsAttention")} {counts.attention}</Link>
-            <Link className={show === "mp" ? "on" : ""} href={`?date=${date}&show=mp`}>{t("common.status.MP")} {counts.mp}</Link>
-          </div>
+          <h2>{t("att.dayRegister")}</h2><span className="m">{t("att.dayHint", { present, mp })}</span>
         </div>
         {rows.length === 0 ? (
-          <div className="empty"><b>{employees.length === 0 ? t("att.noActive") : t("att.nothingNeeds")}</b>{employees.length === 0 ? <Link href="/employees/new">{t("att.addFirst")}</Link> : t("att.switchAll")}</div>
+          <div className="empty"><b>{t("att.noActive")}</b><Link href="/employees/new">{t("att.addFirst")}</Link></div>
         ) : (
-          <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>{t("emps.code")}</th><th>{t("att.employee")}</th><th>{t("emp.in")}</th><th>{t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("att.result")}</th><th>{t("att.setStatus")}</th><th></th></tr></thead>
-            <tbody>{rows.map((r) => <DayRow key={`${r.employeeId}-${date}`} r={r} date={date} locked={locked} leave={leaveFor(r.employeeId)} />)}</tbody>
-          </table></div>
+          <ListView id="attendance" rows={list} tabs={tabs} initial={{ q: sp.q, dept: sp.dept, tab, page: Number(sp.page) || undefined, per: Number(sp.per) || undefined }}>
+            <div className="tbl-wrap"><table className="tbl day-tbl">
+              <thead><tr><th>{t("att.employee")}</th><th>{t("emp.in")} – {t("emp.out")}</th><th>{t("emp.worked")}</th><th>{t("att.result")}</th><th>{t("att.setStatus")}</th><th></th></tr></thead>
+              <tbody>{rows.map((r) => <DayRow key={`${r.employeeId}-${date}`} r={r} date={date} locked={locked} leave={leaveFor(r.employeeId)} />)}</tbody>
+            </table></div>
+          </ListView>
         )}
       </section>
     </>

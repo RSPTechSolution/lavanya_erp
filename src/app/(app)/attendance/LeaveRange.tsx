@@ -3,20 +3,31 @@ import { useActionState, useEffect, useRef } from "react";
 import { markLeaveRangeAction } from "./actions";
 import { Submit } from "@/components/Submit";
 import { useT } from "@/i18n/client";
+import { toast } from "@/components/Toasts";
+import { Icon } from "@/components/Icon";
 
 export type LeaveOption = { id: number; code: string; name: string; left: number };
 
 /** "Add leave" for one employee: a type and a date range, in a small dialog. */
-export function LeaveRange({ employeeId, name, date, options, disabled }: { employeeId: number; name: string; date: string; options: LeaveOption[]; disabled: boolean }) {
+/** `compact` shows the trigger as a calendar icon (the day register); the result then comes as a toast. */
+export function LeaveRange({ employeeId, name, date, options, disabled, compact }: { employeeId: number; name: string; date: string; options: LeaveOption[]; disabled: boolean; compact?: boolean }) {
   const { t } = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [s, action] = useActionState(markLeaveRangeAction, undefined);
-  useEffect(() => { if (s?.done) ref.current?.close(); }, [s]);
+  useEffect(() => {
+    if (!s?.done) return;
+    ref.current?.close();
+    if (compact) toast(s.done);
+  }, [s, compact]);
   if (!options.length) return null;
   return (
     <>
-      <button type="button" className="btn sm" disabled={disabled} onClick={() => ref.current?.showModal()} aria-label={t("leave.applyFor", { name })}>{t("leave.apply")}</button>
-      {s?.done && <span className="chip" role="status">{s.done}</span>}
+      {compact ? (
+        <button type="button" className="btn sm icon-btn" disabled={disabled} onClick={() => ref.current?.showModal()} aria-label={t("leave.applyFor", { name })} title={t("leave.apply")}><Icon name="leave" size={15} /></button>
+      ) : (
+        <button type="button" className="btn sm" disabled={disabled} onClick={() => ref.current?.showModal()} aria-label={t("leave.applyFor", { name })}>{t("leave.apply")}</button>
+      )}
+      {s?.done && !compact && <span className="chip" role="status">{s.done}</span>}
       <dialog ref={ref} className="sheet-dlg" aria-labelledby={`lr-${employeeId}`}>
         <form action={action} className="dlg-form">
           <h3 id={`lr-${employeeId}`}>{t("leave.applyFor", { name })}</h3>

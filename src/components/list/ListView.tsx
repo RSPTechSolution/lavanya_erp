@@ -34,7 +34,7 @@ export function ListView({ id, rows, tabs, initial, children, showDepts = true }
   id: string; rows: ListRow[]; tabs?: Tab[]; initial: Partial<ListState>; children: ReactNode; showDepts?: boolean;
 }) {
   const { t } = useT();
-  const [s, setS] = useState<ListState>({ q: "", dept: "", tab: "all", page: 1, per: 25, ...initial });
+  const [s, setS] = useState<ListState>(() => ({ q: "", dept: "", tab: "all", page: 1, per: 25, ...Object.fromEntries(Object.entries(initial).filter(([, v]) => v !== undefined && v !== "")) }));
   const box = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const first = useRef(true);
