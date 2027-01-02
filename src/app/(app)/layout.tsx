@@ -33,15 +33,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/payroll", label: t("nav.payroll"), icon: "payroll" },
     { href: "/loans", label: t("nav.loans"), icon: "loans" },
   ];
-  const admin =
-    user.role === "ADMIN"
+  // Shifts and holidays are one list for both sides, and HR may change them too.
+  const admin = [
+    { href: "/shifts", label: t("nav.shifts"), icon: "shifts" },
+    ...(user.role === "ADMIN"
       ? [
-          { href: "/shifts", label: t("nav.shifts"), icon: "shifts" },
           { href: "/devices", label: t("nav.devices"), icon: "device" },
           { href: "/users", label: t("nav.users"), icon: "users" },
           { href: "/settings", label: t("nav.settings"), icon: "settings" },
         ]
-      : [];
+      : []),
+  ];
   return (
     <div className="app">
       <RouteProgress />
