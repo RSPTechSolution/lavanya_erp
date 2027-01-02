@@ -8,6 +8,7 @@ import { buildAttendanceRegister } from "@/lib/reports/attendanceRegister";
 import { getLang } from "@/i18n/server";
 import { loadTerms, personIn } from "@/lib/names/display";
 import { listLeaveTypes, leaveName } from "@/lib/leave/types";
+import { sortByCode } from "@/lib/empCode";
 
 export async function GET(req: Request) {
   const user = await getSessionUser();
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
   const [employees, days, hol, settings] = await (async () => {
     if (user.role === "HR") {
       const [emps, h, s] = await Promise.all([
-        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" } }),
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" } }).then((r) => sortByCode(r)),
         prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
         getSettingsMap(),
       ]);
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
       return [emps, d.map((x) => ({ ...x, employeeId: x.hrEmployeeId })), h, s] as const;
     }
     return Promise.all([
-      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }).then((r) => sortByCode(r)),
       prisma.attendanceDay.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] }, employee: employeeScope(user) } }),
       prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
       getSettingsMap(),

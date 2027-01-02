@@ -8,6 +8,7 @@ import { loadTerms, personIn } from "@/lib/names/display";
 import type { Grid, Row, Cell } from "@/lib/reports/grid";
 import { listLeaveTypes, type LeaveTypeRow } from "./types";
 import { loadBalances, loadLeaveDays, leaveDayValue, type BalanceRow } from "./balance";
+import { sortByCode } from "@/lib/empCode";
 
 export type RegisterPerson = { empCode: string; name: string; rows: Map<number, BalanceRow>; dates: string };
 const FIGURES = ["leave.col.carried", "leave.col.quota", "leave.col.adj", "leave.col.taken", "leave.col.left"] as const;
@@ -29,8 +30,8 @@ export async function loadLeaveRegister(user: Pick<SessionUser, "role">, year: n
     getSettingsMap(),
     listLeaveTypes(),
     hr
-      ? prisma.hrEmployee.findMany({ where: who, orderBy: { empCode: "asc" } })
-      : prisma.employee.findMany({ where: { AND: [who, employeeScope(user)] }, orderBy: { empCode: "asc" } }),
+      ? prisma.hrEmployee.findMany({ where: who, orderBy: { empCode: "asc" } }).then((r) => sortByCode(r))
+      : prisma.employee.findMany({ where: { AND: [who, employeeScope(user)] }, orderBy: { empCode: "asc" } }).then((r) => sortByCode(r)),
   ]);
   const ids = people.map((p) => p.id);
   const [balances, days, terms] = await Promise.all([

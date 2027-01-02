@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getSettingsMap } from "@/lib/settings";
 import { addDays, DEFAULT_SHIFT } from "@/lib/attendance/rebuild";
 import { deviceTime, unknownUsers } from "./device";
+import { sortByCode } from "@/lib/empCode";
 
 type Hours = { start: string; end: string };
 type DayTimes = { inTime: Date | null; outTime: Date | null; status: DayStatus };
@@ -37,7 +38,7 @@ export async function todayBoard(now = new Date(), lang: Lang = "en"): Promise<T
   const date = deviceTime(now).slice(0, 10);
   const yesterday = addDays(date, -1);
   const [employees, days, open, holiday, settings, general] = await Promise.all([
-    prisma.employee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, deviceUserId: true, shift: true } }),
+    prisma.employee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, deviceUserId: true, shift: true } }).then((r) => sortByCode(r)),
     prisma.attendanceDay.findMany({ where: { date, employee: { active: true } } }),
     prisma.attendanceDay.findMany({ where: { date: yesterday, status: "MP", employee: { active: true } }, select: { employeeId: true } }),
     prisma.holiday.findUnique({ where: { date } }),

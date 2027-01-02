@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/session";
 import { employeeScope } from "@/lib/access";
 import { buildEmployeeWorkbook } from "@/lib/excel/employees";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
+import { sortByCode } from "@/lib/empCode";
 
 export async function GET(req: Request) {
   const user = await getSessionUser();
@@ -16,12 +17,12 @@ export async function GET(req: Request) {
           where: only,
           orderBy: { empCode: "asc" },
           include: { shift: true, salaries: { orderBy: newestSalaryFirst, take: 1 } },
-        })
+        }).then((r) => sortByCode(r))
       : await prisma.employee.findMany({
           where: { ...employeeScope(user), ...only },
           orderBy: { empCode: "asc" },
           include: { shift: true, salaries: { orderBy: newestSalaryFirst, take: 1 } },
-        });
+        }).then((r) => sortByCode(r));
   const buf = await buildEmployeeWorkbook(list.map((e) => ({ ...e, shiftName: e.shift?.name ?? null, salary: e.salaries[0] ?? null })));
   return new Response(new Uint8Array(buf), {
     headers: {

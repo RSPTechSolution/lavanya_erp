@@ -15,6 +15,7 @@ import { loadTermsFor, personIn, termIn } from "@/lib/names/display";
 import { inr, fmtTime, fmtMinutes, ymd } from "@/lib/format";
 import { getT, type T } from "@/i18n/server";
 import { longDateIn, monthNames, type MsgKey } from "@/i18n";
+import { sortByCode } from "@/lib/empCode";
 
 type View = "attention" | "all" | "ot";
 
@@ -84,7 +85,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       if (isHr) {
         const [s, emps, ls, lr, ws, nu, ni, devs, hol, gs, hols, rec, gf] = await Promise.all([
           getSettingsMap(),
-          prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
+          prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }).then((r) => sortByCode(r)),
           prisma.hrLoan.findMany({ where: { status: "OPEN" }, select: { balance: true, emi: true, hrEmployeeId: true } }),
           prisma.hrPayrollRun.findFirst({ where: { status: { in: ["FINAL", "LOCKED"] } }, orderBy: [{ year: "desc" }, { month: "desc" }], include: { payslips: true } }),
           wm.run ? prisma.hrPayslip.findMany({ where: { runId: wm.run.id } }) : Promise.resolve([]),
@@ -134,7 +135,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       const [s, emps, td, om, oma, ls, lr, ws, nu, ni, devs, hol, gs, md, rd, hols, rec, gf, mpByDay] = await Promise.all([
         getSettingsMap(),
-        prisma.employee.findMany({ where: { ...scope, active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
+        prisma.employee.findMany({ where: { ...scope, active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }).then((r) => sortByCode(r)),
         prisma.attendanceDay.findMany({ where: { date: today, employee: scope } }),
         prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom, lte: mTo }, employee: scope } }),
         prisma.attendanceDay.count({ where: { status: "MP", date: { gte: mFrom }, employee: scope } }),

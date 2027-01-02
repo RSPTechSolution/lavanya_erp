@@ -10,6 +10,7 @@ import { assertMonthOpen, MonthLockedError } from "./lock";
 import { monthName } from "@/lib/format";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
 
+import { sortByCode } from "@/lib/empCode";
 type U = Pick<SessionUser, "id" | "role">;
 export const ym = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
 
@@ -41,7 +42,7 @@ export async function createOrRefreshRun(year: number, month: number, user: U) {
       days: { where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } },
     },
     orderBy: { empCode: "asc" },
-  });
+  }).then((r) => sortByCode(r));
   const run = existing ?? (await prisma.payrollRun.create({ data: { year, month, createdBy: user.id } }));
   const keptOther = new Map((await prisma.payslip.findMany({ where: { runId: run.id } })).map((p) => [p.employeeId, p.otherDeduction]));
   const skipped: { id: number; name: string; empCode: string }[] = [];
@@ -178,5 +179,5 @@ export async function lockRun(runId: number, user: U) {
 }
 
 export async function payslipsForUser(user: Pick<SessionUser, "role">, runId: number) {
-  return prisma.payslip.findMany({ where: { runId, employee: employeeScope(user) }, include: { employee: true }, orderBy: { employee: { empCode: "asc" } } });
+  return prisma.payslip.findMany({ where: { runId, employee: employeeScope(user) }, include: { employee: true }, orderBy: { employee: { empCode: "asc" } } }).then((r) => sortByCode(r, (x) => x.employee.empCode));
 }

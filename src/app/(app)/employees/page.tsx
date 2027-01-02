@@ -12,6 +12,7 @@ import { newestSalaryFirst } from "@/lib/payroll/salary";
 import { ListView } from "@/components/list/ListView";
 import type { ListRow } from "@/lib/ui/list";
 import { FlashToast } from "@/components/FlashToast";
+import { sortByCode } from "@/lib/empCode";
 
 export default async function EmployeesPage({
   searchParams,
@@ -33,7 +34,7 @@ export default async function EmployeesPage({
           where: { ...statusFilter, ...searchFilter },
           orderBy: { empCode: "asc" },
           include: { salaries: { orderBy: newestSalaryFirst, take: 1 } },
-        }),
+        }).then((r) => sortByCode(r)),
         prisma.hrEmployee.groupBy({ by: ["active"], _count: true }),
       ])
     : await Promise.all([
@@ -41,7 +42,7 @@ export default async function EmployeesPage({
           where: { ...employeeScope(user), ...statusFilter, ...searchFilter },
           orderBy: { empCode: "asc" },
           include: { salaries: { orderBy: newestSalaryFirst, take: 1 } },
-        }),
+        }).then((r) => sortByCode(r)),
         prisma.employee.groupBy({ by: ["active"], where: employeeScope(user), _count: true }),
       ]);
 

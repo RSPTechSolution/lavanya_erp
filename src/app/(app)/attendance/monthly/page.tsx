@@ -12,6 +12,7 @@ import { monthIn, type MsgKey } from "@/i18n";
 import { loadTermsFor, personIn } from "@/lib/names/display";
 import { cellTimes } from "@/lib/attendance/cellTimes";
 import { listLeaveTypes } from "@/lib/leave/types";
+import { sortByCode } from "@/lib/empCode";
 
 const CELL: Record<string, { t: string; bg: string; c: string }> = {
   P: { t: "P", bg: "var(--sage-l)", c: "var(--sage-d)" },
@@ -39,7 +40,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
   const [employees, days, hol, settings] = await (async () => {
     if (isHr) {
       const [emps, h, s] = await Promise.all([
-        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" } }),
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" } }).then((r) => sortByCode(r)),
         prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
         getSettingsMap(),
       ]);
@@ -47,7 +48,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
       return [emps, d.map((x) => ({ ...x, employeeId: x.hrEmployeeId })), h, s] as const;
     }
     return Promise.all([
-      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }),
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" } }).then((r) => sortByCode(r)),
       prisma.attendanceDay.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] }, employee: employeeScope(user) } }),
       prisma.holiday.findMany({ where: { date: { gte: dates[0], lte: dates[dates.length - 1] } } }),
       getSettingsMap(),

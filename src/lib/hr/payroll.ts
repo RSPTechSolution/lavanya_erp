@@ -10,6 +10,7 @@ import { assertMonthOpen, MonthLockedError } from "@/lib/payroll/lock";
 import { RunStateError, ym } from "@/lib/payroll/run";
 import { getHrAttendanceDays } from "./attendance";
 import { newestSalaryFirst } from "@/lib/payroll/salary";
+import { sortByCode } from "@/lib/empCode";
 
 type U = Pick<SessionUser, "id" | "role">;
 
@@ -43,7 +44,7 @@ export async function createOrRefreshHrRun(year: number, month: number, user: U)
       loans: { where: { status: "OPEN" }, include: { skips: true } },
     },
     orderBy: { empCode: "asc" },
-  });
+  }).then((r) => sortByCode(r));
 
   const allDays = await getHrAttendanceDays(
     employees.map((e) => ({ id: e.id, sourceEmployeeId: e.sourceEmployeeId })),
@@ -210,5 +211,5 @@ export async function payslipsForHrRun(runId: number) {
     where: { runId },
     include: { hrEmployee: true },
     orderBy: { hrEmployee: { empCode: "asc" } },
-  });
+  }).then((r) => sortByCode(r, (x) => x.hrEmployee.empCode));
 }

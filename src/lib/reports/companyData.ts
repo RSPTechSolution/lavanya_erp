@@ -10,6 +10,7 @@ import { countDays, performanceDays, type DayRecord, type PersonMonth, type Shee
 import { oldestSalaryFirst } from "@/lib/payroll/salary";
 import { loadTerms, personIn } from "@/lib/names/display";
 import type { Lang } from "@/i18n/langs";
+import { sortByCode } from "@/lib/empCode";
 
 type U = Pick<SessionUser, "role">;
 
@@ -29,11 +30,11 @@ export async function loadPeople(user: U, year: number, month: number, ids?: num
   const leaveCodes = new Map(types.map((x) => [x.id, x.code]));
   const [employees, days] = await (async () => {
     if (user.role === "HR") {
-      const emps = await prisma.hrEmployee.findMany(args);
+      const emps = sortByCode(await prisma.hrEmployee.findMany(args));
       const d = await getHrAttendanceDays(emps, { from: between.gte, to: between.lte });
       return [emps, d.map((x) => ({ ...x, employeeId: x.hrEmployeeId }))] as const;
     }
-    const emps = await prisma.employee.findMany({ ...args, where: { AND: [who, employeeScope(user)] } });
+    const emps = sortByCode(await prisma.employee.findMany({ ...args, where: { AND: [who, employeeScope(user)] } }));
     return [emps, await prisma.attendanceDay.findMany({ where: { date: between, employeeId: { in: emps.map((e) => e.id) } } })] as const;
   })();
   const byPerson = new Map<number, DayRecord[]>();

@@ -17,6 +17,7 @@ import { ListView } from "@/components/list/ListView";
 import { BulkDayBar } from "./BulkDayBar";
 import { SelectAll } from "@/components/bulk/SelectAll";
 import type { ListRow } from "@/lib/ui/list";
+import { sortByCode } from "@/lib/empCode";
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string; q?: string; dept?: string; tab?: string; page?: string; per?: string }> }) {
   const user = await requireUser();
@@ -32,7 +33,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     const month = Number(date.slice(5, 7));
     if (isHr) {
       const [emps, lck, hol] = await Promise.all([
-        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }).then((r) => sortByCode(r)),
         isMonthLocked(year, month, "HR"),
         prisma.holiday.findUnique({ where: { date } }),
       ]);
@@ -40,7 +41,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       return [emps, new Map(days.map((d) => [d.hrEmployeeId, d])), lck, hol] as const;
     }
     const [emps, days, lck, hol] = await Promise.all([
-      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }),
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, include: { shift: true } }).then((r) => sortByCode(r)),
       prisma.attendanceDay.findMany({ where: { date, employee: employeeScope(user) } }),
       isMonthLocked(year, month, "ADMIN"),
       prisma.holiday.findUnique({ where: { date } }),

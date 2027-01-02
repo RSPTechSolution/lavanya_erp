@@ -11,6 +11,7 @@ import { inr, ymd } from "@/lib/format";
 import { getT } from "@/i18n/server";
 import { monthIn } from "@/i18n";
 import { loadTermsFor, personIn } from "@/lib/names/display";
+import { sortByCode } from "@/lib/empCode";
 
 async function addLoan(form: FormData) {
   "use server";
@@ -65,13 +66,13 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
   const [employeesRaw, loansRaw] = await (async () => {
     if (user.role === "HR") {
       const [emps, ls] = await Promise.all([
-        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, department: true } }),
+        prisma.hrEmployee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, department: true } }).then((r) => sortByCode(r)),
         prisma.hrLoan.findMany({ where: show === "open" ? { status: "OPEN" } : {}, include: { hrEmployee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
       ]);
       return [emps, ls.map((l) => ({ ...l, employeeId: l.hrEmployeeId, employee: l.hrEmployee }))] as const;
     }
     return Promise.all([
-      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, department: true } }),
+      prisma.employee.findMany({ where: { ...employeeScope(user), active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, nameHi: true, namePa: true, department: true } }).then((r) => sortByCode(r)),
       prisma.loan.findMany({ where: { employee: employeeScope(user), ...(show === "open" ? { status: "OPEN" } : {}) }, include: { employee: true, repayments: true, skips: { orderBy: { month: "asc" } } }, orderBy: { createdAt: "desc" } }),
     ]);
   })();

@@ -16,6 +16,7 @@ import { saveDevice, pullPunches, fetchUsers, sendEmployees, cancelQueued, linkU
 import { getT, type T } from "@/i18n/server";
 import { dateIn, longDateIn, viaIn } from "@/i18n";
 import type { Lang } from "@/i18n/langs";
+import { sortByCode } from "@/lib/empCode";
 
 /** Words as the machine's own menu prints them; they stay English in every language. */
 const MENU_PATH = "Menu → Comm. → Cloud Server Setting (ADMS)";
@@ -84,7 +85,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const ips = lanAddresses();
   const [devices, allEmployees, noIdCount] = await Promise.all([
     prisma.device.findMany({ orderBy: { id: "asc" } }),
-    prisma.employee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, deviceUserId: true } }),
+    prisma.employee.findMany({ where: { active: true }, orderBy: { empCode: "asc" }, select: { id: true, empCode: true, name: true, deviceUserId: true } }).then((r) => sortByCode(r)),
     prisma.employee.count({ where: { active: true, OR: [{ deviceUserId: null }, { deviceUserId: "" }] } }),
   ]);
   const perDevice = await Promise.all(devices.map(async (d) => {
