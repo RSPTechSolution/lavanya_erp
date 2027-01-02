@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/session";
+import { requireAdmin, requireUser } from "@/lib/session";
 import { audit } from "@/lib/audit";
 import { importMonthSheet, type MonthImport } from "@/lib/excel/monthSheet";
 import { importHrMusterPdf, type PdfImportResult } from "@/lib/hr/importPdfAttendance";
@@ -20,8 +20,9 @@ export async function importHrPdfAttendance(_: PdfImportResult | undefined, form
   return res;
 }
 
+/** The month's in/out sheet, saved on the importer's own side: Admin tables for the admin, HR tables for HR. */
 export async function importAttendance(_: MonthImport | undefined, form: FormData): Promise<MonthImport> {
-  const user = await requireAdmin();
+  const user = await requireUser();
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { errors: [{ row: 0, message: "Choose an .xlsx file first." }] };
   const res = await importMonthSheet(Buffer.from(await file.arrayBuffer()), user);

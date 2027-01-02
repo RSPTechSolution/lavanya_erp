@@ -7,7 +7,7 @@ import { importAttendance, importHrPdfAttendance } from "./actions";
 import { useT } from "@/i18n/client";
 import { monthIn } from "@/i18n";
 
-export default function ImportForm({ month: initial }: { month: string }) {
+export default function ImportForm({ month: initial, hr = false }: { month: string; hr?: boolean }) {
   const [month, setMonth] = useState(initial);
   const [pdf, pdfAction, pdfPending] = useActionState(importHrPdfAttendance, undefined);
   const [s, action, pending] = useActionState(importAttendance, undefined);
@@ -16,7 +16,8 @@ export default function ImportForm({ month: initial }: { month: string }) {
   const pdfNice = pdf?.month ? monthIn(lang, Number(pdf.month.slice(0, 4)), Number(pdf.month.slice(5, 7))) : "";
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 820 }}>
-      <section className="panel">
+      {/* The muster roll PDF import stays with the admin; HR imports the in/out sheet below. */}
+      {!hr && <section className="panel">
         <div className="panel-h">
           <h2>{t("att.pdfTitle")}</h2>
           <span className="chip">{t("att.pdfScope")}</span>
@@ -56,12 +57,12 @@ export default function ImportForm({ month: initial }: { month: string }) {
             )}
           </form>
         </div>
-      </section>
+      </section>}
 
       <section className="panel">
         <div className="panel-h">
-          <h2>{t("att.adminExcelTitle")}</h2>
-          <span className="chip g">{t("att.adminScope")}</span>
+          <h2>{t(hr ? "att.hrExcelTitle" : "att.adminExcelTitle")}</h2>
+          <span className="chip g">{t(hr ? "att.hrScope" : "att.adminScope")}</span>
         </div>
         <div className="panel-b" style={{ paddingTop: 16, display: "flex", flexDirection: "column", gap: 20 }}>
           <div>
